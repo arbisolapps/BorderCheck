@@ -1,14 +1,15 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Realism pass, overnight. Done in code: brighter blue-hour lighting (sky 0.55, ambient 1.05, moon 0.95, fog #465264), light cones removed, thinner and fainter rain, street lamps at 70 (distance-squared falloff), darker foliage and bark. Vehicle prefabs come from `Editor/VehiclePrefabs.cs` (BuildAll) and are wired into the queue; two vehicles are parked as dressing.
-Pushed through d99f05e. The compound is placed: customs office (MidCity_Commercial_4), detention block (Rural_StoreSmall_3), search hangar (Quonset), staff trailer.
-Device check, Pixel 7 at 02:43: High 60 FPS with luma 70, Low 30 FPS with luma 93. Both full screen on a cold launch (crop not seen). Ground flicker with the camera still: 1 pixel (blink fixed). Device test script: scratchpad `devtest.ps1 -Tier high|low` plus `flicker.py`.
-Next realism targets: birch crowns are still blobby cards; the wide flat mud field; editor shots show white cars (paint is applied at runtime, fine on device).
-Earlier: pushed as 5414cff. Shot brightness went from 8-41 to 29-85 (mean luma of 0-255); the vehicles read as real.
-Next: `Editor/BuildingKit.cs` (uncommitted until it compiles) has menu `BorderCheck/Render Building Catalog`, which writes `Builds/Shots/catalog_buildings.png` and logs `Catalog i: name size`. Pick pieces (customs office, detention hut, site trailer), place them with `BuildingKit.Place(piece, parent, pos, yaw)` from the scene builder, and call `BuildingKit.Prepare()` next to `PostDressing.Prepare()`. Then build to the Pixel (`BorderCheck/Build and Run on Android Device`), record 15 s at High and Low, and check blinking, crop and brightness on the device.
-Cycle script: scratchpad `cycle.ps1` (focus Unity, wait for compile, build scene, shots, print luma). `-NoShots -Extra "<menu path>"` runs an extra menu item.
-Known weak spots: blobby birch crowns (PostDressing.Birch); the wide flat mud field in the middle distance; editor shots show cars white because paint is applied in Awake.
+Overnight realism pass done and pushed (latest f3163b1). Pixel 7 at 02:50: High 60 FPS (luma 76), Low 30 FPS (luma 99), full screen on cold launch at both, no ground flicker with the camera still.
+Next safe item: the in-game credits screen listing `CREDITS.md`. Everything else waits on the user (see below).
+Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unity refreshes; waits for a fresh DLL; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker.py <mp4>` (frames downscaled; the devtest's own video step hits OOM, which is harmless).
+
+## Done (overnight 2026-12-17)
+- Vehicles: 7 real prefabs (`Editor/VehiclePrefabs.cs`) in the queue; impounded estate and pulled-over flatbed parked.
+- Lighting: blue-hour brightness in the light setup (works on Low without post); lamps at 70 so pools show; fake light cones removed; thinner, fainter rain.
+- Compound: customs office, detention block, search hangar, staff trailer (`Editor/BuildingKit.cs`, catalog menu).
+- Birches: sparse autumn crowns; field grass on open ground; orphaned old birch meshes removed.
 
 ## Queue
 - Place buildings: Midcity block as customs office, Rural arched hut as detention, trailer as site office.
