@@ -218,3 +218,20 @@ Sources: Google Play listing `com.playway.contrabandpolicemobile` (2 store scree
 **Takeaways for BorderCheck**
 - Match: one-thumb landscape UI, big readable buttons, side-on car shot with the driver visible, top-down engine view, draggable UV spot, a flat ledger for documents.
 - Beat: their look is flat overcast daylight; ours is dusk, rain and amber light. Their wait is minutes with nothing to do; ours keeps the next car visible in the fog and lets the player read the decree or radio while waiting. No ads on navigation taps.
+
+### 6b. Two other border sims (played on Pixel 7, 2026-12-17)
+
+| | Shockwave "Border Patrol Police Simulator" | Ironbyte "Border Patrol Simulator" |
+|---|---|---|
+| Camera | First-person free roam, virtual joystick | First-person free roam, joystick + crosshair + interact button |
+| Look | Bright summer daylight, saturated, semi-cartoon faces | Sunny snow, flat unlit black car, low-poly |
+| Flow | Mission card "Vehicle 2/3: check the driver's documents"; interactables outlined in yellow | Task card "CHECK DOCUMENTS", "Day 1", cars 0/3; raw prompts like "OPEN LEFTFRONTDOOR" |
+| Documents | Ledger with Vehicle Card + passport; drag a line between fields to mark MATCH (green) | Not reached |
+| Extras | Guard in watchtower, caravan, clock and calendar props | Sniffer dog, guards on the tower |
+| Ads | Permanent top banner | Permanent top banner with a fake "reward received" ad |
+
+**Decisions for BorderCheck**
+- Keep fixed inspection cameras (Contraband Police style). Free-roam walking on a phone is slow and fiddly in both sims; the joystick covers a quarter of the screen.
+- Borrow: drag-to-link fields on documents (a satisfying, physical way to flag a mismatch, but the player finds it; the game never auto-highlights the answer).
+- Borrow later (v1.1 candidate): a sniffer dog as an upgrade at the kennel, sniffs one stash per car.
+- Never: permanent banner ads over the play view, debug-style prompt text, unlit vehicles.
