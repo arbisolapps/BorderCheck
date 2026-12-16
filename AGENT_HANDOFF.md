@@ -15,6 +15,7 @@
 | **Target Platforms** | Android (Google Play first, tested on Pixel 7 `panther`) → iOS App Store later from same codebase |
 | **Cash Budget** | **\$0** (User already has Google Play Console, Claude, Gemini, Git, and Android testing device) |
 | **Time Commitment** | **8–12 hours/day** (Target: **21-day sprint** to polished Play Store Closed Testing MVP) |
+| **Setting (decided 2026-12-16)** | **Early-1990s post-Soviet border post**: crumbling ex-Soviet checkpoint of a brand-new fictional country, dusk after rain, mixed Soviet/Western traffic, 90s smuggling boom. Deliberately the *collapse* era, not the 1980s regime of the reference game. Replaces the earlier alpine "Kessel Pass" idea. Full spec in `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` §1. |
 | **Quality Bar** | **High visual polish required** — user explicitly rejected "vibe-coded" / cheap low-poly looks. Use cohesive gritty semi-realistic dusk lighting, real 1K–2K CC0 PBR materials, tactile desk UI, and strong audio/haptic game feel. |
 | **3D Workflow** | Prefer free cars/props that **already have separate doors/hood/trunk/wheels** so Blender UI isn't needed. Use Python (`trimesh` / headless Blender script) for simple scale/pivot fixes if ever required. |
 

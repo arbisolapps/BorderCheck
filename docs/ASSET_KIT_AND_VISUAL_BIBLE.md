@@ -1,8 +1,56 @@
 # BorderCheck — Asset Kit & Visual Bible (\$0 Budget)
 
-## 1. Visual Direction (Locked In)
-**Gritty Semi-Realistic Dusk Checkpoint**
-- **Palette:** Cool blue-grey evening fog (`#1D2836`), dark wet asphalt, weathered Soviet/Eastern-European concrete, warm amber checkpoint floodlights (`#FFAE52`), crisp white/warm-yellow car headlights, red/white striped barrier arm, and high-contrast neon-purple **UV flashlight** (`#8A2BE2`).
+## 1. Visual Direction (Locked In, 2026-12-16)
+**Early-1990s Post-Soviet Border Post: Gritty Semi-Realistic Dusk**
+
+A crumbling ex-Soviet checkpoint in the first months after the union collapsed, now the border post of a brand-new fictional country. Dusk into night, just after rain. The player is the officer of the new state, keeping order while the old system falls apart. Mood: uncertain, lawless, transitional; tense rather than oppressive.
+
+**How this differs from the reference game (Contraband Police, 1980s authoritarian state):** the era is the *collapse*, not the regime. Old symbols are being painted over, rules change daily because the country is new, the queue mixes old Soviet sedans with Western cars, and the 90s smuggling boom (cash, alcohol, tobacco, drugs) drives the contraband. No military parades, no propaganda, no soldiers with guns.
+
+### Scene Layout
+| Zone | Contents |
+|---|---|
+| **Road** | Cracked, patched wet asphalt with tar-filled cracks and a faded centre line. Pothole puddle at the stop line (every arriving car splashes through it). Muddy gravel shoulders, wet birch leaves at the kerb. Oil stain and skid marks at the stop line. |
+| **Mud tracks (gameplay clue)** | Brown tyre tracks dragged onto the tarmac from a forest side track. Muddy vehicles took the back route and deserve a closer inspection. |
+| **Barrier** | Red/white striped arm with a visible hand-made repair, rusty counterweight, small red/green light controlled by the player. A new bilingual STOP sign bolted over an old Cyrillic one. |
+| **Booth** | Weathered concrete guard booth, rust streaks, peeling grey-green paint. Faded old state emblem on the wall, half painted over with the hand-painted new national flag. Inside: small CRT TV, cassette radio, kettle, handwritten notices and wanted posters taped to the glass, sliding document hatch. |
+| **Inspection bay** | Covered lane beside the booth, flickering fluorescent tubes, oil-stained concrete floor. Hood / trunk / cargo checks happen here. |
+| **Roadside kiosk** | Small metal kiosk selling cigarettes and vodka, hand-written price cards. Sets the smuggling-boom tone. |
+| **Impound lot** | Fenced gravel lot with seized cars under tarps and stacked crates of confiscated goods. Fills up visibly as the player progresses. |
+| **Remnants of the old regime** | Abandoned watchtower, rusted barbed wire lying unused on the ground, concrete anti-vehicle blocks pushed aside. |
+| **Backdrop** | Flat birch and pine forest, power lines, fog on the horizon. Fog hides draw distance cheaply. |
+
+### Vehicle Mix (the queue tells the story)
+- Old boxy Soviet-style sedans and vans (worn, mismatched panels, roof racks loaded with bags).
+- Battered early-90s Western hatchbacks and sedans arriving from the other side.
+- No real brand badges or logos on any vehicle (fictional makes only).
+
+### Palette & Light
+- Cold blue-grey fog (`#1D2836`), warm amber floodlights and booth glow (`#FFAE52`, one floodlight flickering), crisp white/warm-yellow headlights, red/white barrier, cool-white fluorescent tubes in the bay, violet **UV flashlight** (`#8A2BE2`).
+- Weathered concrete, grey-green Soviet paint, rusted steel, wet asphalt, birch whites; the fresh new flag is the only saturated colour in the scene.
+
+### Weather & Seasons
+- **Launch:** late autumn, drizzle, drifting fog.
+- **Post-launch updates:** winter (snow, slush, frozen puddles), summer (dust, cracked dry road, holiday traffic). Each season is a lighting preset + weather particles + material swap on the same scene, not a new level.
+
+### Audio Mood
+Idling old engines, tyre hiss on wet road, puddle splash at the stop line, gravel crunch into the bay, wind, a cassette radio playing early-90s local pop through static, a TV news murmur, heavy stamp thud.
+
+### Concept Art Prompt (reference image)
+```
+Semi-realistic mobile game screenshot, 3D render, Unity URP. A crumbling ex-Soviet border checkpoint in the early 1990s, just after the collapse of the union, at dusk after rain. A weathered concrete guard booth with rust streaks and peeling grey-green paint; a faded hammer-and-sickle emblem on the wall half painted over with a fresh, hand-painted new national flag. Warm amber light (#FFAE52) glowing through the booth window, a small TV and a cassette radio inside, handwritten notices taped to the glass. A red-and-white striped barrier arm with a hand-made repair, a new bilingual STOP sign bolted over an old Cyrillic one. Cracked, patched wet asphalt with puddles and muddy shoulders. A queue of mixed cars waiting at the barrier: an old boxy Soviet sedan, a battered Western hatchback, a van loaded with bags on its roof rack, headlights on, exhaust vapour in the cold air. Tall concrete floodlight poles, one flickering, cast amber cones through blue-grey fog (#1D2836). An abandoned old watchtower, rusted barbed wire lying unused on the ground, a kiosk selling cigarettes and vodka beside the road. Birch forest and power lines on the horizon. Uncertain, lawless, transitional mood. Grounded PBR materials, weathered concrete, rusted metal, muted desaturated tones, subtle bloom, cinematic three-quarter elevated view.
+```
+Negative: `cartoon, low-poly, flat colours, military parade, soldiers, guns, propaganda posters, modern 2020s cars, snow mountains, alpine, neon, purple-blue gradient, oversaturated, text artifacts, watermark`
+
+### Hero Vehicle Candidates (checked 2026-12-16 via Sketchfab API)
+| Model | Role | Licence | Tris | Opening parts |
+|---|---|---|---|---|
+| [Ukrainer '79](https://sketchfab.com/3d-models/soviet-compact-car-low-poly-model-7129af29b710479ca62cd5376fbc4aa4) | Soviet-style sedan (generic design, no real brand) | CC Attribution (credit required) | 13.8k | Not stated: check after download, split doors/hood/trunk if merged |
+| [Low-Poly Style Car (Clio 1995)](https://sketchfab.com/3d-models/low-poly-style-car-renault-clio-1995-57d8a8ab30a0404492cc5247fd8d5927) | Western 90s hatchback | CC Attribution (credit required) | 8.4k | Separate doors, hood, trunk, interior (confirmed in description). Remove/avoid brand badge |
+| [Low-Poly Sedan car](https://sketchfab.com/3d-models/low-poly-sedan-car-aeb2699532b4402e8b75ec8888b800b9) | Western sedan, backup | CC Attribution (credit required) | 6.3k | Separate doors, wheels, steering wheel |
+
+Rejected: GAZ-24 Volga (109k tris, too heavy for mobile), "Russian car - Low Poly" (PS1 pixel style breaks the visual rule), LADA VAZ 2107 by dograaman999 (drug and religious stickers baked into textures).
+
 - **Rule #1 (Never Look Cheap):** Never mix cartoon flat-color assets with photorealistic PBR assets. Apply cohesive 1K–2K PBR roughness/normal maps and muted desaturated albedo tones across all scene props.
 
 ---
@@ -21,10 +69,10 @@ Configure in `Assets/Settings/Mobile_RPAsset.asset` and a Global `Volume`:
 ## 3. Verified Free Unity Asset Store Kit
 Add these to your Unity account in the browser, then import via **Window → Package Manager → My Assets**:
 
-### Verified Live Direct Links (200 OK)
+### Verified Direct Links (page title and FREE price checked 2026-12-16)
 - **DOTween (HOTween v2):** https://assetstore.unity.com/packages/tools/animation/dotween-hotween-v2-27676
-- **Free-FlashLight:** https://assetstore.unity.com/packages/3d/props/electronics/free-flashlight-292150
-- **Yughues Free Concrete Materials:** https://assetstore.unity.com/packages/2d/textures-materials/concrete/yughues-free-concrete-materials-10731
+- **Free-FlashLight:** https://assetstore.unity.com/packages/3d/props/electronics/free-flashlight-293680 *(Standard Shader materials: convert to URP after import)*
+- **Yughues Free Concrete Materials:** https://assetstore.unity.com/packages/2d/textures-materials/concrete/yughues-free-concrete-materials-12951 *(import the included URP unitypackage)*
 
 ### Live Free-Filtered Category Searches (Never 404)
 - **Vehicles (Cars / Trucks):** https://assetstore.unity.com/3d/vehicles/land?free=true&orderBy=1 *(look for models with separate wheels/doors/trunk)*
@@ -52,3 +100,83 @@ Add these to your Unity account in the browser, then import via **Window → Pac
   - Rain/wind booth ambience (loop)
   - Muffled car engine idle (loop)
   - Heavy stamp thud, paper flip, metallic hood/trunk latch, flashlight click, gate creak, contraband reveal sting
+
+---
+
+## 5. Asset Shortlist: 1990s Post-Soviet Setting (checked 2026-12-16)
+
+Licence, author and triangle count were read from the Sketchfab / Poly Haven / ambientCG APIs. **Visual style has not been inspected yet:** open each link in the 3D viewer and reject anything that breaks Rule #1 before importing. Mobile budget guide: hero car ≤ 25k tris, props ≤ 10k, background props ≤ 3k.
+
+### Vehicles (all CC Attribution: credit required)
+| Asset | Role | Tris | Notes |
+|---|---|---|---|
+| [Ukrainer '79](https://sketchfab.com/3d-models/soviet-compact-car-low-poly-model-7129af29b710479ca62cd5376fbc4aa4) (DanielZhabotinsky) | Soviet compact sedan, **hero car** | 13.8k | Fictional design, no real brand. Opening parts not stated |
+| [Shvan '92](https://sketchfab.com/3d-models/09d718c9cf72401b8534d265a06a803f) (DanielZhabotinsky) | Early-90s car | 23.0k | Same author/series as Ukrainer: consistent style |
+| [LCT 3000 '95](https://sketchfab.com/3d-models/663a0953c038434a918cb85725c88ffa) (DanielZhabotinsky) | Mid-90s truck | 18.9k | Same series. Cargo inspection vehicle |
+| [Zil 130](https://sketchfab.com/3d-models/f0eb399e57a249a7b7dd4058c64cf7b5) (javanilga) | Soviet cargo truck, open bed | 7.3k | Civilian version. Source is .blend: use Sketchfab's auto-converted glTF/FBX download. Remove ZIL badge |
+| [Żuk van](https://sketchfab.com/3d-models/bb4OJb5V4L0hgYjM3vtGvPB7ZMt) (lionsharp) | Eastern Bloc delivery van | 11.8k | Roof-rack / bags van in the queue |
+| [Low-Poly Style Car (Clio 1995)](https://sketchfab.com/3d-models/low-poly-style-car-renault-clio-1995-57d8a8ab30a0404492cc5247fd8d5927) | Western hatchback | 8.4k | Separate doors, hood, trunk, interior (confirmed). Hide brand badge |
+| [Low-Poly Sedan car](https://sketchfab.com/3d-models/low-poly-sedan-car-aeb2699532b4402e8b75ec8888b800b9) | Western sedan, backup | 6.3k | Separate doors, wheels |
+
+Rejected: VAZ-2104 FREE (27.5k tris, real brand), Ukrainian UAZ-452 (pixel-art textures), GAZ-24 Volga (109k tris), Russian ZIL-130 by 42manako and Kamaz 5330 (military versions; the ZIL carries 2024 war markings).
+
+### Checkpoint Structure
+| Asset | Source / Licence | Tris | Notes |
+|---|---|---|---|
+| **Guard booth** | Build in Unity with **ProBuilder** (free package) + ambientCG concrete/paint | — | No free booth matches the spec (emblem, hatch, big window). [Small Guard Booth](https://sketchfab.com/3d-models/422ec83e0bd64687a0026c67abb6bc07) (CC-BY, 960 tris) as blockout reference only |
+| [Concrete Barrier / Drum Barrel / Fences](https://sketchfab.com/3d-models/0b6775113093414c8174982c4d9337a4) | Sketchfab, CC-BY | 13.2k | Anti-vehicle blocks + drums |
+| [Modular Chain Link Fence Set](https://sketchfab.com/3d-models/bd85a8005ff0403cab2f1e9845016b8f) | Sketchfab, CC-BY | 3.1k | Impound lot fence |
+| [Barbed wire wooden](https://sketchfab.com/3d-models/0b8ae84babcf402ebc55e1b55d4a84a3) | Sketchfab, CC-BY | 9.6k | Unused wire lying on ground |
+| [Watchtower](https://sketchfab.com/3d-models/3b32a0bd560743c38f27882fa94575c3) | Sketchfab, CC-BY | 3.9k | Abandoned background tower |
+| [Soviet Streetlight Pack](https://sketchfab.com/3d-models/209fb45b77434af4b6830ff4da7d58b2) | Sketchfab, CC-BY | 1.5k | Road lamps |
+| [Flood light 02](https://sketchfab.com/3d-models/95ad365a60434015a8700efbdaa90893) | Sketchfab, CC-BY | 2.8k | PBR. Mount on concrete poles |
+| [Simple 90's Kiosk](https://sketchfab.com/3d-models/a04e69a838054f7cb39a635943ab9b0d) / [Rusty Kiosk 01](https://sketchfab.com/3d-models/882bfc1b677f48eb82d6dc9f7516c299) | Sketchfab, CC-BY | 1.7k / 0.3k | Roadside cigarette/vodka kiosk |
+| [Road Signs](https://sketchfab.com/3d-models/c39bf97110494b5db3de84165211f592) | Sketchfab, CC-BY | 14.3k | Retexture for bilingual / Cyrillic STOP |
+| Barrier arm, traffic light | Build in ProBuilder | — | Simple shapes, needs custom pivot anyway |
+
+### Props (Poly Haven = CC0, no credit needed)
+| Asset | Tris | Use |
+|---|---|---|
+| [Barrel 01](https://polyhaven.com/a/Barrel_01) / [Barrel 03](https://polyhaven.com/a/barrel_03) | 2.7k / 1.5k | Roadside, impound |
+| [Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) | 5.2k | Contraband crates |
+| [Old Tyre](https://polyhaven.com/a/old_tyre) | 2.9k | Impound clutter |
+| [Oil Tin](https://polyhaven.com/a/oil_tin), [Can Rusted](https://polyhaven.com/a/can_rusted) | 2.8k / 3.5k | Bay clutter |
+| [Industrial Wall Lamp](https://polyhaven.com/a/industrial_wall_lamp) | 4.4k | Booth exterior light |
+| [Utility Box 01](https://polyhaven.com/a/utility_box_01) | 4.4k | Power box on booth wall |
+| [Trashbag](https://polyhaven.com/a/trashbag) | 4.5k | Roof-rack bags, roadside |
+| [Crates And Barrels](https://sketchfab.com/3d-models/5ae3c72285474862a89d69c2f2ad2246) (Sketchfab, CC-BY) | 7.5k | Cargo bay filler |
+
+### Booth Interior (visible through window / document view)
+| Asset | Source / Licence | Tris |
+|---|---|---|
+| [Metal Office Desk](https://polyhaven.com/a/metal_office_desk) | Poly Haven CC0 | 6.9k |
+| [Painted Wooden Chair 01](https://polyhaven.com/a/painted_wooden_chair_01) | Poly Haven CC0 | 0.7k |
+| [Painted Wooden Shelves](https://polyhaven.com/a/painted_wooden_shelves) | Poly Haven CC0 | 0.5k |
+| [Office Notepads](https://polyhaven.com/a/office_notepads) | Poly Haven CC0 | 0.7k |
+| [Vintage Stapler](https://polyhaven.com/a/vintage_stapler) | Poly Haven CC0 | 4.4k |
+| [Retro CRT TV](https://sketchfab.com/3d-models/6bc462b233ce4c78904dfcadf5123e29) | Sketchfab CC-BY | 1.7k (tagged stylized: check style) |
+| [Stereo Cassette Deck](https://sketchfab.com/3d-models/624e0a2e69ed475d85f0492f4341f3ea) | Sketchfab CC-BY | 6.7k |
+| Kettle | [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle) (CC0) is 14.8k tris: decimate or replace | 14.8k |
+
+### Drivers
+- **Mixamo** (free with an Adobe ID, royalty-free in commercial games, no attribution needed): pick 4–6 adult characters in casual/work clothes, plus `Sitting`, `Idle`, `Talking`, `Hands Up` animations. Only the window/upper body is visible, so download at the lowest poly option and retexture clothes to muted 90s tones.
+
+### Textures (ambientCG, CC0, download 1K JPG)
+| Surface | Asset IDs |
+|---|---|
+| Wet asphalt road | `Asphalt025C`, `Asphalt025B`, `Asphalt024C` |
+| Booth concrete | `Concrete049`, `Concrete048`, `Concrete034` |
+| Grey-green Soviet paint over metal | `PaintedMetal006`, `PaintedMetal016`, `PaintedMetal012` |
+| Peeling painted walls | `PaintedPlaster017`, `PaintedPlaster015` |
+| Gravel shoulder / impound | `Gravel043`, `Ground111` |
+| Mud | `Ground109`, `Ground106` |
+
+### Sky (Poly Haven HDRI, CC0, download 2K)
+- [Dam Road](https://polyhaven.com/a/dam_road) (dusk, road): first choice
+- [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky), [Mud Road (Pure Sky)](https://polyhaven.com/a/mud_road_puresky): overcast fallbacks
+- [Fish Eagle Hill](https://polyhaven.com/a/fish_eagle_hill): sunset alternative
+
+### Still Open
+- Hero-car opening parts: download Ukrainer '79 and check whether doors/hood/trunk are separate meshes.
+- Audio: Freesound searches listed in §4 (filter Creative Commons 0). Add a cassette-radio static loop and TV news murmur.
+- **Credits screen:** every CC Attribution asset above needs "Title by Author, CC BY 4.0, link" in the in-game credits.
