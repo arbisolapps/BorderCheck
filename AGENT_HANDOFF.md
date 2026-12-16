@@ -69,11 +69,13 @@ Follow these exact steps on the laptop before opening the project:
    - `polyhaven.com` 2K Dusk/Overcast HDRI skybox
    - `fonts.google.com` `Courier Prime` (passports) + `Barlow Condensed` (HUD)
    - `freesound.org` (CC0) stamp thud, paper flip, metallic latch, rain/wind ambience, car idle loop
-4. **Build `BorderPost.unity` (Milestone 1 — Days 1–3):**
-   - Dusk lighting + URP Volume (`ACES`, subtle `Bloom`, `Vignette`, fog)
-   - Concrete booth, barrier arm, floodlights, wet asphalt lane
-   - 1 hero vehicle with `VehiclePathMover` driving in/out along waypoints
-   - `Build and Run` on Pixel 7 over USB at 60 FPS
+4. **Milestone 1 `BorderPost.unity` — greybox done (2026-12-16):**
+   - The scene is generated, never hand-edited: menu **BorderCheck → Build BorderPost Scene (Milestone 1)** (`Assets/_Project/Editor/BorderPostSceneBuilder.cs`). Re-run it after changing the builder; it overwrites the scene, materials, volume profile and `PlaceholderCar.prefab`.
+   - Contents: dusk HDRI sky, exp² fog, ACES/Bloom/Vignette/colour grade, amber floodlights with fake light shafts, wet asphalt with puddles, mud tyre tracks from the smuggler track, booth with half-painted-over emblem, new-state flag, bilingual sign (Cyrillic stencil on the back), power lines, leaning concrete fence, pine line, watchtower, barrier (`BarrierArm`), placeholder car with random paint and 30% mud (`VehicleAppearance`).
+   - `Milestone1Showcase` auto-runs arrive → window → hood → trunk → let in, with `FpsOverlay`. Remove both once Milestone 2 drives decisions.
+   - Device build: menu **BorderCheck → Build and Run on Android Device** (`AndroidDevBuild.cs`, IL2CPP ARM64, package `com.arbisolapps.bordercheck`). The Pixel 7 connects over wireless ADB.
+   - Built-in modules **Particle System** and **Audio** were disabled in the template and are now enabled in `Packages/manifest.json` (user approved 2026-12-16).
+   - Next for M1: swap the placeholder car and greybox props for the shortlisted models (needs the user's Sketchfab downloads).
 5. **Build Milestone 2 (Days 4–7):**
    - Tactile Passport + Cargo Manifest UI (`DocumentsView`), live 3D mugshot (`RenderTexture`), stamp slam + checklist (`ReportPanel`), 6 rules, `Let In` / `Turn Back` / `Arrest` wired to `InspectionController`.
 

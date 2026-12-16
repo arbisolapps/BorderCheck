@@ -35,6 +35,13 @@ BorderCheck is a **3D mobile border-checkpoint inspection simulator** inspired b
 8. Upgrades & Repairs (4 MVP Buildings + Tool Repairs/Upgrades + Daily Quests)
 ```
 
+### Signature Features (Setting-Specific, decided 2026-12-16)
+These tie the core loop to the early-1990s post-Soviet setting and are part of v1.0.
+
+1. **Booth Radio Bulletins (wanted smugglers):** Wanted-smuggler clues arrive as crackling broadcasts on the booth's cassette radio ("...male, about forty, plate ending 7-3..."), shown as a short subtitle and kept in a radio log the player can replay. Replaces a plain "wanted list" screen. Audio: static burst + voice-style bleeps (no voice acting needed for v1.0).
+2. **Mud Tracks Clue:** Some vehicles arrive with mud-caked tyres and lower panels, meaning they used the forest smuggler's track instead of the main road. Mud is a *soft* clue: it raises the chance of contraband (tunable in `GameConfig`) but is never proof on its own, so honest farmers sometimes have muddy cars too. Visual: mud decal/material layer on the vehicle; on the road, mud tyre tracks lead in from the side track.
+3. **Daily Decree:** Each shift's rules arrive as a typed government decree pinned to the booth desk (new state seal, stamped date, 1–3 rules), opened from the desk at shift start and re-readable anytime. Fits the "new country changes its laws daily" story and replaces a plain rules list. The decree is the tutorial vehicle too: day 1 has one simple rule.
+
 ---
 
 ## 3. Content Scope: v1.0 MVP vs. v1.1

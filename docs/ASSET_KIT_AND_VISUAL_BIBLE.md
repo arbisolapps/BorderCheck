@@ -180,3 +180,41 @@ Rejected: VAZ-2104 FREE (27.5k tris, real brand), Ukrainian UAZ-452 (pixel-art t
 - Hero-car opening parts: download Ukrainer '79 and check whether doors/hood/trunk are separate meshes.
 - Audio: Freesound searches listed in §4 (filter Creative Commons 0). Add a cassette-radio static loop and TV news murmur.
 - **Credits screen:** every CC Attribution asset above needs "Title by Author, CC BY 4.0, link" in the in-game credits.
+
+---
+
+## 6. Reference Analysis: Contraband Police Mobile (studied 2026-12-16)
+
+Sources: Google Play listing `com.playway.contrabandpolicemobile` (2 store screenshots, 3.8 stars, 18.8K reviews, 1M+ installs), App Store listing, TapTap and PC reviews.
+
+**What it looks like**
+- Overcast daylight, muted olive/brown palette, worn Soviet vehicles (GAZ-style truck cab, green Lada-style sedan). Textures are photo-real and grimy; lighting is flat.
+- Inspection uses fixed camera views switched by icon tabs at the top centre (engine, seats, cab). The hood view looks straight down into the open engine bay.
+- UV flashlight is a soft violet circle over the surface; hidden marks glow inside it.
+- UI: black panels with rough brush-stroke edges, condensed stencil-style font, cream and green text. Left column: back, flashlight, notebook. Right column: documents, clipboard. "End Inspection" top left. Pop-up: "Contraband found! Tobacco, Put in storage 0/2".
+
+**What players criticise (mobile)**
+- "Actions are reduced to simply clicking on the screen"; feels like a basic tycoon.
+- Too many ads; waiting times for cars; daily limits.
+- Small, hard-to-read text.
+
+**How BorderCheck differs (decisions)**
+1. **Mood:** dusk, drizzle, wet asphalt, amber sodium floodlights against cool fog, not flat daylight. Light is the signature.
+2. **Setting:** 1990s collapse, not 1981 Cold War: half-painted-over emblems, a brand-new flag, bilingual signs with the old Cyrillic stencilled on the back.
+3. **Touch that feels physical:** drag the UV torch, pry with the crowbar by swiping, tap the barrier lever; no menu-only actions.
+4. **Signature features:** booth radio bulletins, mud-track clue, daily decree (see `GAME_DESIGN_AND_MODEL.md`).
+5. **Respect the player:** rewarded ads only by choice, interstitials rare; the queue never makes the player wait with nothing to do (the next car is always visible in the fog).
+6. **Readable UI:** minimum 14sp body text on documents; documents zoom on tap.
+7. **Hood camera:** use the reference's top-down "into the engine bay" framing once real cars with opening bonnets are in.
+
+**Played on the Pixel 7 (2026-12-17, v installed on device)**
+- Runs at a locked 60 FPS on the Pixel 7 (its own on-screen counter).
+- Hub: third-person view of the post from the road (wooden booth "BORDER KARIKATKA", barbed-wire fences, junk props, poppies, pines, snowy mountains). Calendar page "1983 DEC 16", level/XP bar, gems, cash, shop, menu. Bottom: Infrastructure, Queue ("Cars in the queue 1/2, Next car in 04m 49s"), Raise the barrier.
+- Infrastructure: camera pulls back; floating labels over each building (Detention centre, Office + Tools, Road, Gate, Storage), each with Details/upgrade; chevrons pan between building groups. Panning triggered a full-screen interstitial ad.
+- Inspection: raising the barrier drives the car to the booth. HUD: Finish Inspection, "Check" energy 17/20 with "+" (refill), Documents, notebook (rules), clipboard (checklist), "Inspect the car" / "Inspect the cargo".
+- Documents: a red ledger opens flat: Entry Permit (name, passport no., expiry, entry reason, seal) beside the Passport (3D-rendered mugshot, name, country, birth date, expiry, number, stamp). Pure 2D comparison.
+- Car inspection: side-on shot with the driver visible; tabs for engine / seats / cab; engine view looks top-down into the bay; UV torch is a violet spot dragged by finger.
+
+**Takeaways for BorderCheck**
+- Match: one-thumb landscape UI, big readable buttons, side-on car shot with the driver visible, top-down engine view, draggable UV spot, a flat ledger for documents.
+- Beat: their look is flat overcast daylight; ours is dusk, rain and amber light. Their wait is minutes with nothing to do; ours keeps the next car visible in the fog and lets the player read the decree or radio while waiting. No ads on navigation taps.
