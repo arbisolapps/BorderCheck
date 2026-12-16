@@ -88,6 +88,12 @@ namespace BorderCheck.EditorTools
             showSo.FindProperty("cameraRig").objectReferenceValue = cam;
             showSo.ApplyModifiedPropertiesWithoutUndo();
 
+            var creditsScreen = new GameObject("CreditsScreen").AddComponent<UI.CreditsScreen>();
+            creditsScreen.transform.SetParent(managers.transform);
+            var creditsSo = new SerializedObject(creditsScreen);
+            creditsSo.FindProperty("credits").objectReferenceValue = CreditsImporter.Build();
+            creditsSo.ApplyModifiedPropertiesWithoutUndo();
+
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();

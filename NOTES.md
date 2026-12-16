@@ -1,18 +1,18 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Overnight realism pass done and pushed (latest f3163b1). Pixel 7 at 02:50: High 60 FPS (luma 76), Low 30 FPS (luma 99), full screen on cold launch at both, no ground flicker in any of 8 still-camera shots across both tiers (the only flipping pixels are the moving car's edges; `flicker_static.py`).
-Next safe item: the in-game credits screen listing `CREDITS.md`. Everything else waits on the user (see below).
-Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unity refreshes; waits for a fresh DLL; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker.py <mp4>` (frames downscaled; the devtest's own video step hits OOM, which is harmless).
+Safe queue is empty: everything left is under "Waiting on the user" or later milestones. A heartbeat with nothing new should stop after one line.
+Latest device check (Pixel 7, 03:35): credits button opens, scrolls and closes by tap; High 60 FPS; no ground flicker in 8 of 8 still-camera shots.
+Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker_static.py <mp4>`.
 
 ## Done (overnight 2026-12-17)
 - Vehicles: 7 real prefabs (`Editor/VehiclePrefabs.cs`) in the queue; impounded estate and pulled-over flatbed parked.
 - Lighting: blue-hour brightness in the light setup (works on Low without post); lamps at 70 so pools show; fake light cones removed; thinner, fainter rain.
 - Compound: customs office, detention block, search hangar, staff trailer (`Editor/BuildingKit.cs`, catalog menu).
 - Birches: sparse autumn crowns; field grass on open ground; orphaned old birch meshes removed.
+- Credits screen: corner button and scrollable panel generated from `CREDITS.md` (`BorderCheck/Update Credits`, run by the scene builder).
 
 ## Queue
-- Running: in-game credits screen built from `CREDITS.md` (uGUI, Input System UI module, legacy Text; small corner button opens a plain panel).
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
 - Later: moving waiting queue behind the active car (Milestone 2); arriving cars drive down the same lane, so static dressing would block them.
 - Later: Milestone 2 tap-to-walk, DOTween, contraband list.
@@ -29,6 +29,10 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unit
 - Zil 130 show piece: needs the glTFast package to import the .glb (a new dependency). Do not install unasked.
 - Rotation test on the Pixel (changes a phone setting).
 - Delete unused assets: dam_road HDRI, rollershutter_door model.
+
+## Decided for you, not yet shown
+- Credits screen look: bottom-right "Credits" button inside the safe area; full-screen near-black panel (90%); cream body text #E8DFC8, sage headings #9EB08A, amber buttons #FFAE52; built-in sans font; body 30 px at 1080p. Placeholder until the menu UI is designed.
+- The Zil stays listed in the credits even though it is not in the game yet (over-attribution is harmless and keeps the list identical to `CREDITS.md`).
 
 ## Decisions
 - Cars come from one artist (Daniel Zhabotinsky) so their quality matches: Ukrainer '79, Shvan '92, Fairheaven LT '80, Fairheaven SW '84, Riverside '88, Lightbody '90 flatbed.
