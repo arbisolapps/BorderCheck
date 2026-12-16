@@ -1,7 +1,7 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Overnight realism pass done and pushed (latest f3163b1). Pixel 7 at 02:50: High 60 FPS (luma 76), Low 30 FPS (luma 99), full screen on cold launch at both, no ground flicker with the camera still.
+Overnight realism pass done and pushed (latest f3163b1). Pixel 7 at 02:50: High 60 FPS (luma 76), Low 30 FPS (luma 99), full screen on cold launch at both, no ground flicker in any of 8 still-camera shots across both tiers (the only flipping pixels are the moving car's edges; `flicker_static.py`).
 Next safe item: the in-game credits screen listing `CREDITS.md`. Everything else waits on the user (see below).
 Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unity refreshes; waits for a fresh DLL; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker.py <mp4>` (frames downscaled; the devtest's own video step hits OOM, which is harmless).
 
@@ -12,14 +12,9 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unit
 - Birches: sparse autumn crowns; field grass on open ground; orphaned old birch meshes removed.
 
 ## Queue
-- Place buildings: Midcity block as customs office, Rural arched hut as detention, trailer as site office.
-- Waiting queue of cars behind the active one needs a moving queue (Milestone 2), not static dressing, because arriving cars drive down the same lane.
-- Zil 130: convert the .glb (Unity has no glTF importer installed) and place it as a parked show piece by the impound.
-- Rebuild scene, build to Pixel, confirm the ground no longer blinks and the High-tier crop is gone.
-- Commit locally (check `.mat` diffs restore `_EMISSION` first).
-- Realism pass, optimised for low-end devices.
-- Credits screen in game, listing every entry in `CREDITS.md`.
+- Running: in-game credits screen built from `CREDITS.md` (uGUI, Input System UI module, legacy Text; small corner button opens a plain panel).
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
+- Later: moving waiting queue behind the active car (Milestone 2); arriving cars drive down the same lane, so static dressing would block them.
 - Later: Milestone 2 tap-to-walk, DOTween, contraband list.
 
 ## Overnight restart steps (unattended run, 2026-12-17)
@@ -31,7 +26,7 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unit
 - Morning summary for the user: what is live, pushed, built, not started, and what is parked.
 
 ## Waiting on the user
-- Push the local commits to GitHub.
+- Zil 130 show piece: needs the glTFast package to import the .glb (a new dependency). Do not install unasked.
 - Rotation test on the Pixel (changes a phone setting).
 - Delete unused assets: dam_road HDRI, rollershutter_door model.
 
@@ -45,6 +40,7 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus to Explorer and back so Unit
 ## Gotchas
 - Sketchfab downloads only start from a real click, not a script click; wait for each to finish before navigating away.
 - URP render scale must stay below 1 at runtime or the Pixel draws into a strip (workaround; cause not identified).
+- Glass materials: the builder writes `_SrcBlend` 5, URP re-validates it to 1 on the next import, so each rebuild shows a one-line diff. Harmless.
 - Coplanar ground layers need at least 1 cm separation; large ground meshes must be tiled (four extra lights per object on mobile).
 
 ## Where things are
