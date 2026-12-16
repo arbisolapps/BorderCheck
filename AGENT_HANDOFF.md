@@ -39,6 +39,8 @@ Follow these exact steps on the laptop before opening the project:
 7. **2-PC Git Discipline:**
    - Always `git pull` before opening Unity.
    - Always save scenes and close Unity (or ensure `.meta` files are flushed) before `git push`.
+   - **One-time fix (2026-12-16):** script `.meta` files were first committed on 2026-12-16. If Unity was opened on the laptop before that, close Unity there, delete the local untracked `Assets/_Project/**/*.meta` files, then `git pull`. Otherwise each PC keeps different script GUIDs and scenes show "Missing script".
+   - Unity 6.7 may auto-add AI packages (`com.unity.ai.assistant`, `com.unity.ai.inference`) on first open. They are not used by BorderCheck: remove them from `Packages/manifest.json` before committing.
 
 ---
 
