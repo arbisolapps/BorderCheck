@@ -1,0 +1,82 @@
+# BorderCheck — Agent Handoff & Context Briefing
+
+> **Read this file first** when continuing **BorderCheck** on another PC or in a new agent session. Everything decided so far is documented here and in `docs/`.
+
+---
+
+## 1. Project Identity & Constraints
+
+| Item | Finalized Decision |
+|---|---|
+| **Project Name** | `BorderCheck` |
+| **GitHub Repo** | `https://github.com/arbisolapps/BorderCheck.git` (branch: `main`) |
+| **Git Author** | `itsaqeeldev <aqeelabbas34@gmail.com>` (collaborator with write access) |
+| **Engine & Version** | **Unity `6000.7.0f1` (URP 3D, C#)** — **MUST match exact version on both PCs** |
+| **Target Platforms** | Android (Google Play first, tested on Pixel 7 `panther`) → iOS App Store later from same codebase |
+| **Cash Budget** | **\$0** (User already has Google Play Console, Claude, Gemini, Git, and Android testing device) |
+| **Time Commitment** | **8–12 hours/day** (Target: **21-day sprint** to polished Play Store Closed Testing MVP) |
+| **Quality Bar** | **High visual polish required** — user explicitly rejected "vibe-coded" / cheap low-poly looks. Use cohesive gritty semi-realistic dusk lighting, real 1K–2K CC0 PBR materials, tactile desk UI, and strong audio/haptic game feel. |
+| **3D Workflow** | Prefer free cars/props that **already have separate doors/hood/trunk/wheels** so Blender UI isn't needed. Use Python (`trimesh` / headless Blender script) for simple scale/pivot fixes if ever required. |
+
+---
+
+## 2. Second PC Setup Checklist (Ryzen 5 7320U, 16 GB RAM)
+
+Follow these exact steps on the laptop before opening the project:
+1. Install **Unity Hub** (`winget install --id Unity.UnityHub -e --accept-source-agreements --accept-package-agreements`).
+2. Sign in to Unity Hub with the user's free **Unity Personal** account.
+3. Install **exact Editor version `6000.7.0f1`** with **Android Build Support** (check **OpenJDK** + **Android SDK & NDK Tools**).
+4. Clone the repo:
+   ```bash
+   git clone https://github.com/arbisolapps/BorderCheck.git
+   ```
+5. In Unity Hub → **Projects → Add → Add project from disk** → select `BorderCheck`.
+6. **Laptop Performance Tips (16 GB RAM / Radeon 610M):**
+   - Use `Assets/Settings/Mobile_RPAsset.asset` as the active URP asset for fast preview and accurate Pixel 7 performance.
+   - Keep lightmap baking resolution at `512–1024`.
+   - Close heavy browser tabs during Android Gradle builds.
+7. **2-PC Git Discipline:**
+   - Always `git pull` before opening Unity.
+   - Always save scenes and close Unity (or ensure `.meta` files are flushed) before `git push`.
+
+---
+
+## 3. What Is Already Built & Pushed
+
+- **Unity `6000.7.0f1` URP project** bootstrapped from `com.unity.template.urp-blank-17.3.2.tgz` (`Assets/`, `Packages/`, `ProjectSettings/`).
+- **Repo hygiene**: Unity `.gitignore`, `.gitattributes`, `README.md`.
+- **7 Milestone 1 Core C# Scripts** (zero external package dependencies, compile cleanly on first open):
+  - `Assets/_Project/Scripts/Core/GameConfig.cs`
+  - `Assets/_Project/Scripts/Core/SaveManager.cs` (includes `SaveData`)
+  - `Assets/_Project/Scripts/Inspection/InspectionTypes.cs`
+  - `Assets/_Project/Scripts/Inspection/NPCDataGenerator.cs`
+  - `Assets/_Project/Scripts/Inspection/InspectionController.cs`
+  - `Assets/_Project/Scripts/Vehicle/VehiclePathMover.cs`
+  - `Assets/_Project/Scripts/Vehicle/InspectionCameraRig.cs`
+  - `Assets/_Project/Scripts/Contraband/ContrabandStash.cs`
+
+---
+
+## 4. Immediate Next Steps for the Next Agent
+
+1. **Verify Unity `6000.7.0f1` + Android Build Support** on the active PC, open `BorderCheck`, and verify zero console compile errors.
+2. **Import User's Free Asset Store Packs** (Window → Package Manager → My Assets): `DOTween (HOTween v2)`, `Free-FlashLight`, `Yughues Free Concrete Materials`, plus the user's chosen free vehicle/prop/character packs.
+3. **Download Direct CC0 Assets** into `Assets/_Project/Art/` & `Assets/_Project/Audio/`:
+   - `ambientCG.com` 1K Wet Asphalt, Weathered Concrete, Rusted Metal
+   - `polyhaven.com` 2K Dusk/Overcast HDRI skybox
+   - `fonts.google.com` `Courier Prime` (passports) + `Barlow Condensed` (HUD)
+   - `freesound.org` (CC0) stamp thud, paper flip, metallic latch, rain/wind ambience, car idle loop
+4. **Build `BorderPost.unity` (Milestone 1 — Days 1–3):**
+   - Dusk lighting + URP Volume (`ACES`, subtle `Bloom`, `Vignette`, fog)
+   - Concrete booth, barrier arm, floodlights, wet asphalt lane
+   - 1 hero vehicle with `VehiclePathMover` driving in/out along waypoints
+   - `Build and Run` on Pixel 7 over USB at 60 FPS
+5. **Build Milestone 2 (Days 4–7):**
+   - Tactile Passport + Cargo Manifest UI (`DocumentsView`), live 3D mugshot (`RenderTexture`), stamp slam + checklist (`ReportPanel`), 6 rules, `Let In` / `Turn Back` / `Arrest` wired to `InspectionController`.
+
+---
+
+## 5. Additional Reference Docs in This Repo
+- `docs/GAME_DESIGN_AND_MODEL.md` — Full core loop, meta loop, economy, retention, and monetization blueprint.
+- `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` — Art direction, lighting recipe, and verified \$0 asset links.
+- `docs/TECHNICAL_ARCHITECTURE.md` — C# architecture, namespaces, scene hierarchy, and Milestone 2–5 script plan.
