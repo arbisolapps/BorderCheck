@@ -235,3 +235,27 @@ Sources: Google Play listing `com.playway.contrabandpolicemobile` (2 store scree
 - Borrow: drag-to-link fields on documents (a satisfying, physical way to flag a mismatch, but the player finds it; the game never auto-highlights the answer).
 - Borrow later (v1.1 candidate): a sniffer dog as an upgrade at the kennel, sniffs one stash per car.
 - Never: permanent banner ads over the play view, debug-style prompt text, unlit vehicles.
+
+---
+
+## 7. Inspection Post v3 Layout (concept-art pass, 2026-12-17)
+
+The v2 canopy design was dropped. The target is now the approved concept render (squat concrete booth, corrugated kiosk, Soviet street lamps, birch forest, pylons, razor wire, queue of cars), plus the watchtower and anti-tank obstacles from the second concept.
+
+**Layout** (road runs along +Z; inbound lane x = 2, outbound x = -5.5; the booth island sits between them):
+1. **Approach chicane** (z -37 to -19): staggered concrete road barriers; razor-wire coils and Czech hedgehogs on the verges.
+2. **Speed bump and stop line** (z -4.5 / +2.7).
+3. **Booth** (island centre x -1.8): squat concrete box with a thick overhanging slab roof, stovepipe and cable run. Service window faces the inbound lane; the south wall (facing arriving cars) has a barred window with taped notices and the painted-over red star under the new teal/white/ochre stripes. Interior unchanged (desk, radio, phone, binoculars).
+4. **Barrier**: rusty motor housing, red-white arm with the STOP disc bolted to it, striped fork post at the far kerb.
+5. **Street lamps**: four curved concrete lamps with sodium heads and faint light shafts.
+6. **Kiosk** (right verge, x 10): corrugated shack, sloped roof, rusty awning, hand-painted "СИГАРЕТЫ · ВОДКА" board and a "CIGARETTES / VODKA / SNACKS" card, crates and a barrel.
+7. **Impound lot** behind chain-link and razor wire: covered cars, crates, barrels.
+8. **Watchtower** (left, x -17 z 22): rusted lattice legs with bracing, railing platform, corrugated cabin, sweeping searchlight.
+9. **Landscape**: procedural birch groves both sides, two lines of lattice pylons in the distance, wooden poles along the right verge, weed patches, asphalt crack decals.
+10. **Sky**: Poly Haven `hausdorf_meadow` (overcast, bare tree line), darkened and tinted blue.
+
+**Where it is built**: `Editor/BorderPostSceneBuilder.cs` (layout, booth, kiosk, barrier, watchtower), `Editor/PostDressing.cs` (birches, pylons, razor wire, hedgehogs, street lamps, grass), textures from `Tools/TextureGen/generate_post_textures.py` and `generate_vibe_textures.py`.
+
+**Low-end devices**: `Core/DeviceQuality` picks a tier at startup (RAM and core count, or `-qualityTier low|medium|high`). Low: 30 FPS cap, render scale 0.7, no shadows, no post-processing, half rain. Medium: render scale 0.85, shadows to 25 m. Cosmetic objects (light shafts, weeds, the kiosk light, the searchlight beam) carry `TierOptional` and switch off below Medium.
+
+**Mobile rules for models**: CC0 Poly Haven only; 1K textures; Unity Mesh LOD generated on import; nothing over ~45K triangles unless it is a single hero prop seen close up (the radio). Trees, pylons, lamps, razor wire and grass are procedural meshes (birch about 300 triangles, pylon about 800).

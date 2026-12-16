@@ -23,8 +23,9 @@ namespace BorderCheck.EditorTools
         private const string ScenePath = Root + "/Scenes/BorderPost.unity";
         private const string PrefabPath = Root + "/Prefabs/Vehicles/PlaceholderCar.prefab";
         private const string VolumePath = Root + "/Settings/BorderPost_Volume.asset";
-        private const string SkyboxPath = MatRoot + "/Sky_DamRoad.mat";
-        private const string HdriPath = Root + "/Art/HDRI/dam_road_2k.hdr";
+        private const string SkyboxPath = MatRoot + "/Sky_OvercastDusk.mat";
+        // Overcast meadow with a bare birch tree line; darkened and tinted blue it reads as rainy dusk.
+        private const string HdriPath = Root + "/Art/HDRI/hausdorf_meadow_2k.hdr";
 
         // Visual bible palette
         private static readonly Color Amber = Hex("#FFAE52");
@@ -43,6 +44,8 @@ namespace BorderCheck.EditorTools
 
             EnsureFolders();
             ConfigureTextureImports();
+            PolyHavenProps.Prepare();
+            PostDressing.Prepare();
             var mats = CreateMaterials();
             var carPrefab = BuildPlaceholderCar(mats);
             var volumeProfile = CreateVolumeProfile();
@@ -55,6 +58,7 @@ namespace BorderCheck.EditorTools
             var paths = new GameObject("--- PATHS & CAMERAS ---");
 
             new GameObject("AppBootstrap", typeof(AppBootstrap)).transform.SetParent(managers.transform);
+            new GameObject("DeviceQuality", typeof(DeviceQuality)).transform.SetParent(managers.transform);
 
             BuildLighting(lighting.transform, volumeProfile);
             BuildEnvironment(environment.transform, mats, out var barrier);
@@ -102,13 +106,23 @@ namespace BorderCheck.EditorTools
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (AssetImporter.GetAtPath(path) is not TextureImporter ti) continue;
 
-                bool isNormal = path.EndsWith("_NormalGL.jpg");
-                bool isColor = path.EndsWith("_Color.jpg");
+                bool isNormal = path.EndsWith("_NormalGL.jpg") || path.EndsWith("_Normal.png");
+                bool isGenerated = path.Contains("/Generated/");
+                bool isColor = path.EndsWith("_Color.jpg") || isGenerated;
                 bool changed = false;
 
                 if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
                 if (isNormal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; changed = true; }
                 if (!isNormal && ti.sRGBTexture != isColor) { ti.sRGBTexture = isColor; changed = true; }
+                if (isGenerated)
+                {
+                    // Signs are clamped; stripes and the fence mesh tile.
+                    bool tiles = ContainsAny(path, "HazardStripes", "ChainLink", "Bark", "Corrugated", "Rust", "Cracks");
+                    var wrap = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                    if (ti.wrapMode != wrap) { ti.wrapMode = wrap; changed = true; }
+                    bool cutout = ContainsAny(path, "StopSign", "ChainLink", "Leaves", "Grass", "Notices", "Mural", "Cracks");
+                    if (cutout && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
+                }
                 if (changed) ti.SaveAndReimport();
             }
 
@@ -122,21 +136,23 @@ namespace BorderCheck.EditorTools
         private sealed class Mats
         {
             public Material Asphalt, Concrete, ConcreteDark, PaintedMetal, Plaster, Gravel, Mud,
-                BarrierRed, BarrierWhite, LinePaint, BoothGlow, Rubber, CarBody, CarGlass, Headlight, Bulb,
-                Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, Puddle, MudCake, Shaft, Rain;
+                BarrierRed, BarrierWhite, LinePaint, BoothGlow, Rubber, CarBody, CarGlass, Headlight,
+                Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, Puddle, MudCake, Rain,
+                Hazard, BoothPlate, StopSign, ChainLink, WindowGlass, ShaftCool, SearchLens, SignBorder,
+                Cracks, Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural;
         }
 
         private static Mats CreateMaterials()
         {
             return new Mats
             {
-                Asphalt = Lit("M_Asphalt_Wet", "Asphalt025C", Color.white * 0.85f, 0.72f),
+                Asphalt = Lit("M_Asphalt_Wet", "Asphalt025C", Color.white * 0.5f, 0.62f),
                 Concrete = Lit("M_Concrete_Weathered", "Concrete049", Color.white, 0.18f),
                 ConcreteDark = Lit("M_Concrete_Kerb", "Concrete034", new Color(0.75f, 0.75f, 0.75f), 0.2f),
                 PaintedMetal = Lit("M_PaintedMetal_SovietGreen", "PaintedMetal006", SovietGreen, 0.3f),
                 Plaster = Lit("M_Plaster_Peeling", "PaintedPlaster017", new Color(0.78f, 0.8f, 0.74f), 0.12f),
-                Gravel = Lit("M_Gravel_Shoulder", "Gravel043", Color.white * 0.8f, 0.25f),
-                Mud = Lit("M_Ground_Mud", "Ground109", Color.white * 0.65f, 0.35f),
+                Gravel = Lit("M_Gravel_Shoulder", "Gravel043", Color.white * 0.6f, 0.25f),
+                Mud = Lit("M_Ground_Mud", "Ground109", Color.white * 0.5f, 0.35f),
                 BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.35f),
                 BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.35f),
                 LinePaint = Flat("M_Road_LinePaint", new Color(0.82f, 0.8f, 0.72f), 0.45f),
@@ -145,7 +161,6 @@ namespace BorderCheck.EditorTools
                 CarBody = Flat("M_Car_FadedPaint", Hex("#4E6378"), 0.45f),
                 CarGlass = Flat("M_Car_Glass", new Color(0.05f, 0.07f, 0.09f), 0.92f),
                 Headlight = Emissive("M_Car_Headlight", Color.white, new Color(1f, 0.92f, 0.75f) * 3f),
-                Bulb = Emissive("M_Floodlight_Bulb", Amber, Amber * 4f),
                 Wood = Flat("M_Wood_TarredPole", Hex("#3B2E24"), 0.2f),
                 Wire = Flat("M_Wire", new Color(0.04f, 0.04f, 0.04f), 0.3f),
                 PlasterFresh = Flat("M_Plaster_FreshPaintOver", Hex("#A9B0A3"), 0.1f),
@@ -153,9 +168,46 @@ namespace BorderCheck.EditorTools
                 FlagOchre = Flat("M_Flag_Ochre", Hex("#C08A2E"), 0.15f),
                 Puddle = Flat("M_Puddle", new Color(0.015f, 0.016f, 0.018f), 0.88f),
                 MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.3f),
-                Shaft = Transparent("M_LightShaft", "Universal Render Pipeline/Unlit", new Color(Amber.r, Amber.g, Amber.b, 0.22f), ShaftGradient()),
                 Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.7f, 0.75f, 0.85f, 0.28f), null),
+                Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
+                BoothPlate = Tex("M_Sign_BoothPlate", "T_BoothPlate", Color.white, 0.6f),
+                StopSign = Tex("M_Sign_Stop", "T_StopSign", Color.white, 0.45f, alphaClip: true),
+                ChainLink = Tex("M_ChainLink", "T_ChainLink", Color.white, 0.45f, alphaClip: true, doubleSided: true),
+                WindowGlass = PolyHavenProps.Glass(),
+                ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.7f, 0.8f, 1f, 0.12f), ShaftGradient()),
+                SignBorder = Tex("M_Sign_BorderControl", "T_Sign_BorderControl", Color.white, 0.5f),
+                Cracks = Tex("M_AsphaltCracks", "Vibe/T_AsphaltCracks", Color.white, 0.6f, alphaClip: true),
+                Rust = Tex("M_RustMetal", "Vibe/T_RustMetal", Color.white, 0.25f),
+                Corrugated = Tex("M_CorrugatedMetal", "Vibe/T_CorrugatedMetal", Color.white, 0.45f, normal: "Vibe/T_CorrugatedMetal_Normal"),
+                KioskSignA = Tex("M_KioskSign_A", "Vibe/T_KioskSign_A", Color.white, 0.2f),
+                KioskSignB = Tex("M_KioskSign_B", "Vibe/T_KioskSign_B", Color.white, 0.2f),
+                Notices = Tex("M_WindowNotices", "Vibe/T_WindowNotices", Color.white, 0.1f, alphaClip: true),
+                Mural = Tex("M_BoothMural", "Vibe/T_BoothMural", Color.white, 0.3f, alphaClip: true),
+                SearchLens = Emissive("M_Searchlight_Lens", Color.white, new Color(0.85f, 0.9f, 1f) * 6f),
             };
+        }
+
+        /// <summary>Lit material using one of the generated textures (signs, stripes, fence mesh).</summary>
+        private static Material Tex(string name, string file, Color tint, float smoothness, bool alphaClip = false, bool doubleSided = false,
+            string normal = null)
+        {
+            var m = GetOrCreateMaterial(name);
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/Generated/{file}.png"));
+            var bump = normal != null ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/Generated/{normal}.png") : null;
+            m.SetTexture("_BumpMap", bump);
+            SetKeyword(m, "_NORMALMAP", bump != null);
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_AlphaClip", alphaClip ? 1f : 0f);
+            m.SetFloat("_Cutoff", 0.5f);
+            SetKeyword(m, "_ALPHATEST_ON", alphaClip);
+            m.SetOverrideTag("RenderType", alphaClip ? "TransparentCutout" : "Opaque");
+            m.renderQueue = alphaClip ? (int)RenderQueue.AlphaTest : (int)RenderQueue.Geometry;
+            m.SetFloat("_Cull", doubleSided ? 0f : 2f);
+            m.doubleSidedGI = doubleSided;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>Additive, double-sided, no depth write: used for fake light shafts and rain.</summary>
@@ -367,8 +419,8 @@ namespace BorderCheck.EditorTools
                 AssetDatabase.CreateAsset(sky, SkyboxPath);
             }
             sky.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture>(HdriPath));
-            sky.SetFloat("_Exposure", 0.45f);
-            sky.SetColor("_Tint", new Color(0.62f, 0.68f, 0.78f));
+            sky.SetFloat("_Exposure", 0.3f);
+            sky.SetColor("_Tint", new Color(0.52f, 0.6f, 0.76f));
             sky.SetFloat("_Mapping", 1f);
             sky.SetFloat("_ImageType", 0f);
             EditorUtility.SetDirty(sky);
@@ -376,7 +428,8 @@ namespace BorderCheck.EditorTools
             RenderSettings.skybox = sky;
             RenderSettings.sun = moon;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 0.75f;
+            RenderSettings.ambientIntensity = 0.6f;
+            RenderSettings.reflectionIntensity = 0.45f; // wet asphalt otherwise mirrors the bright horizon like snow
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColor;
@@ -403,51 +456,302 @@ namespace BorderCheck.EditorTools
             for (int i = -24; i <= 24; i++)
                 if (Mathf.Abs(i) > 1) Box($"Line_Dash_{i}", parent, new Vector3(-3.9f, 0.012f, i * 4f), new Vector3(0.12f, 0.005f, 2f), m.LinePaint);
             Box("Line_Stop", parent, new Vector3(LaneX, 0.012f, 2.7f), new Vector3(3.6f, 0.005f, 0.35f), m.LinePaint);
+            Box("SpeedBump", parent, new Vector3(LaneX, 0.025f, -4.5f), new Vector3(3.6f, 0.05f, 0.45f), m.Hazard, tiling: new Vector2(7f, 1f));
 
             BuildBooth(parent, m);
             barrier = BuildBarrier(parent, m);
+            BuildStreetLamps(parent);
 
-            Floodlight("Floodlight_A", parent, new Vector3(5.2f, 0f, -5f), new Vector3(LaneX, 0f, 0f), m);
-            Floodlight("Floodlight_B", parent, new Vector3(-8.6f, 0f, 7f), new Vector3(-1f, 0f, 2f), m);
-
-            // Remnants of the old regime and roadside clutter (greybox stand-ins for shortlisted models)
-            var props = new GameObject("Props_Greybox").transform;
-            props.SetParent(parent);
-            for (int i = 0; i < 4; i++)
-            {
-                var block = Box($"AntiVehicleBlock_{i}", props, new Vector3(5.6f + (i % 2) * 0.4f, 0.4f, -13f - i * 2.2f), new Vector3(1.2f, 0.8f, 0.6f), m.Concrete);
-                block.transform.rotation = Quaternion.Euler(0f, 20f + i * 11f, 0f);
-            }
-            Box("Kiosk_Greybox", props, new Vector3(9.5f, 1.2f, -11f), new Vector3(2.4f, 2.4f, 2f), m.PaintedMetal);
-            BuildWatchtower(props, new Vector3(-17f, 0f, 22f), m);
+            BuildApproach(parent);
+            BuildKioskAndImpound(parent, m);
+            BuildWatchtower(parent, new Vector3(-17f, 0f, 22f), m);
 
             BuildAtmosphere(parent, m);
+            BuildLandscape(parent, m);
             BuildStory(parent, m);
+            BuildReflectionProbe(parent);
         }
 
+        /// <summary>
+        /// Soviet concrete street lamps. Only the booth lamp reaches the car at the booth, which keeps every object
+        /// within the mobile limit of four extra lights (booth lamp, booth interior, two headlights).
+        /// </summary>
+        private static void BuildStreetLamps(Transform parent)
+        {
+            var root = new GameObject("StreetLamps").transform;
+            root.SetParent(parent);
+            var lamps = new[]
+            {
+                ("Lamp_Booth", new Vector3(4.9f, 0f, -1.6f), -90f, 16f),
+                ("Lamp_Approach", new Vector3(4.9f, 0f, -18f), -90f, 13f),
+                ("Lamp_Exit", new Vector3(4.9f, 0f, 17f), -90f, 13f),
+                ("Lamp_Outbound", new Vector3(-8.8f, 0f, -15f), 90f, 13f),
+            };
+            foreach (var (name, pos, yaw, range) in lamps)
+            {
+                var lamp = PostDressing.StreetLamp(root, pos, yaw);
+                lamp.name = name;
+                foreach (var l in lamp.GetComponentsInChildren<Light>(true)) l.range = range;
+                // Fake light shafts are overdraw only: off on low-end devices.
+                var shaft = lamp.transform.Find("LightShaft");
+                if (shaft != null) shaft.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+            }
+        }
+
+        /// <summary>Birch forest, distant pylons, razor wire, anti-tank hedgehogs, weeds and asphalt cracks.</summary>
+        private static void BuildLandscape(Transform parent, Mats m)
+        {
+            var root = new GameObject("Landscape").transform;
+            root.SetParent(parent);
+
+            var woods = new GameObject("Birches").transform;
+            woods.SetParent(root);
+            // Groves stay clear of the road (x -7.5..4) and the watchtower (x -18..-16, z 21..23).
+            PostDressing.BirchGrove(woods, new Vector3(-32f, 0f, 0f), new Vector2(24f, 120f), 70, 11);
+            PostDressing.BirchGrove(woods, new Vector3(34f, 0f, 10f), new Vector2(20f, 100f), 50, 23);
+            PostDressing.BirchGrove(woods, new Vector3(-24f, 0f, 50f), new Vector2(14f, 20f), 18, 37);
+            // A few strays close to the post break up the tree line.
+            PostDressing.Birch(woods, new Vector3(-11f, 0f, -27f), 10.5f, 41);
+            PostDressing.Birch(woods, new Vector3(-10.4f, 0f, -24.6f), 8.2f, 42);
+            PostDressing.Birch(woods, new Vector3(9.6f, 0f, 7.5f), 11.5f, 43);
+            PostDressing.Birch(woods, new Vector3(23f, 0f, -18f), 9f, 44);
+
+            var power = new GameObject("Pylons").transform;
+            power.SetParent(root);
+            PostDressing.PylonLine(power, new Vector3(-80f, 0f, 75f), new Vector3(80f, 0f, 58f), 4);
+            PostDressing.PylonLine(power, new Vector3(52f, 0f, -90f), new Vector3(58f, 0f, 95f), 5);
+
+            var defence = new GameObject("Defences").transform;
+            defence.SetParent(root);
+            PostDressing.RazorWireCoil(defence, new Vector3(6f, 0f, -44f), new Vector3(6f, 0f, -27f));
+            PostDressing.RazorWireCoil(defence, new Vector3(11.6f, 0f, -16.5f), new Vector3(20.4f, 0f, -16.5f));
+            PostDressing.RazorWireCoil(defence, new Vector3(-13.4f, 0f, -40f), new Vector3(-13.4f, 0f, 10f));
+            PostDressing.RazorWireCoil(defence, new Vector3(-13.4f, 0f, 18f), new Vector3(-13.4f, 0f, 44f));
+            PostDressing.Hedgehog(defence, new Vector3(7f, 0f, -24f), 20f);
+            PostDressing.Hedgehog(defence, new Vector3(8.4f, 0f, -29.5f), 65f);
+            PostDressing.Hedgehog(defence, new Vector3(-9.6f, 0f, -9f), 10f);
+            PostDressing.Hedgehog(defence, new Vector3(-10.2f, 0f, -20f), 48f);
+            PostDressing.Hedgehog(defence, new Vector3(6.6f, 0f, 9f), 33f);
+
+            // Weeds are cosmetic overdraw: off on low-end devices.
+            var weeds = new GameObject("Weeds").transform;
+            weeds.SetParent(root);
+            weeds.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, -12f), new Vector2(2.2f, 40f), 70, 101);
+            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, 22f), new Vector2(2.2f, 26f), 45, 102);
+            PostDressing.GrassPatch(weeds, new Vector3(-9.2f, 0f, 0f), new Vector2(2.6f, 60f), 90, 103);
+            PostDressing.GrassPatch(weeds, new Vector3(-3.6f, 0f, -2f), new Vector2(0.5f, 9f), 18, 104);
+            PostDressing.GrassPatch(weeds, new Vector3(16f, 0f, -10f), new Vector2(8f, 12f), 50, 105);
+            PostDressing.GrassPatch(weeds, new Vector3(-12f, 0f, -26f), new Vector2(4f, 6f), 24, 106);
+
+            // Crack decals over the wet asphalt.
+            var cracks = new GameObject("AsphaltCracks").transform;
+            cracks.SetParent(root);
+            var crackSpots = new[] { (2.2f, -9f, 15f), (1.6f, -16f, 70f), (-5.4f, -6f, 130f), (2.6f, 8f, 200f), (-5.8f, 12f, 40f), (2f, -27f, 300f) };
+            for (int i = 0; i < crackSpots.Length; i++)
+            {
+                var (x, z, yaw) = crackSpots[i];
+                var q = Quad($"Cracks_{i}", cracks, new Vector3(x, 0.011f, z), new Vector2(5f, 5f), 0f, m.Cracks);
+                q.transform.rotation = Quaternion.Euler(90f, yaw, 0f);
+            }
+        }
+
+        /// <summary>One realtime probe rendered once at startup, so puddles and wet asphalt reflect the lamps.</summary>
+        private static void BuildReflectionProbe(Transform parent)
+        {
+            var probe = new GameObject("ReflectionProbe_Post").AddComponent<ReflectionProbe>();
+            probe.transform.SetParent(parent);
+            probe.transform.position = new Vector3(1f, 1.6f, 0f);
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+            probe.resolution = 128;
+            probe.size = new Vector3(44f, 14f, 90f);
+            probe.boxProjection = false;
+            probe.hdr = true;
+            probe.shadowDistance = 0f;
+            probe.intensity = 0.5f; // the overcast sky is bright at the horizon; full strength washes the wet ground out
+        }
+
+        /// <summary>Staggered concrete barriers on the approach make arriving cars weave and slow down.</summary>
+        private static void BuildApproach(Transform parent)
+        {
+            var root = new GameObject("Approach_Chicane").transform;
+            root.SetParent(parent);
+            var spots = new[] { (0.1f, -20f, 92f), (4.0f, -25.5f, 86f), (0.2f, -31f, 95f), (3.9f, -36.5f, 88f) };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                var (x, z, yaw) = spots[i];
+                PolyHavenProps.Place("concrete_road_barrier_02", root, new Vector3(x, 0f, z), yaw, name: $"RoadBarrier_{i}");
+            }
+            // A spare barrier shoved onto the verge after someone clipped it.
+            PolyHavenProps.Place("concrete_road_barrier_02", root, new Vector3(6.7f, 0f, -19.5f), 23f, name: "RoadBarrier_Spare");
+        }
+
+        /// <summary>Shuttered exchange kiosk on the right verge and the fenced impound lot behind it.</summary>
+        private static void BuildKioskAndImpound(Transform parent, Mats m)
+        {
+            var root = new GameObject("Kiosk_And_Impound").transform;
+            root.SetParent(parent);
+
+            // Corrugated kiosk shack selling cigarettes and vodka to the queue; its counter faces the road (-X).
+            var kiosk = new GameObject("Kiosk").transform;
+            kiosk.SetParent(root);
+            kiosk.position = new Vector3(10.2f, 0f, -11f);
+            var ribs = new Vector2(3f, 1f);
+            Box("Wall_Back", kiosk, new Vector3(1.2f, 1.3f, 0f), new Vector3(0.08f, 2.6f, 3.4f), m.Corrugated, tiling: ribs);
+            Box("Wall_N", kiosk, new Vector3(0f, 1.3f, 1.7f), new Vector3(2.4f, 2.6f, 0.08f), m.Corrugated, tiling: new Vector2(2f, 1f));
+            Box("Wall_S", kiosk, new Vector3(0f, 1.3f, -1.7f), new Vector3(2.4f, 2.6f, 0.08f), m.Corrugated, tiling: new Vector2(2f, 1f));
+            Box("Front_Low", kiosk, new Vector3(-1.2f, 0.5f, 0f), new Vector3(0.08f, 1.0f, 3.4f), m.Corrugated, tiling: ribs);
+            Box("Front_Top", kiosk, new Vector3(-1.2f, 2.225f, 0f), new Vector3(0.08f, 0.75f, 3.4f), m.Corrugated, tiling: ribs);
+            Box("Front_PierN", kiosk, new Vector3(-1.2f, 1.425f, 1.4f), new Vector3(0.08f, 0.85f, 0.6f), m.Corrugated);
+            Box("Front_PierS", kiosk, new Vector3(-1.2f, 1.425f, -1.4f), new Vector3(0.08f, 0.85f, 0.6f), m.Corrugated);
+            Box("Counter", kiosk, new Vector3(-1.32f, 1.0f, 0f), new Vector3(0.34f, 0.05f, 2.3f), m.Wood);
+            Box("Interior_Glow", kiosk, new Vector3(1.12f, 1.45f, 0f), new Vector3(0.02f, 0.8f, 2.4f), m.BoothGlow, castShadows: false);
+            for (int i = 0; i < 2; i++)
+                Box($"Shelf_{i}", kiosk, new Vector3(1.0f, 1.2f + i * 0.4f, 0f), new Vector3(0.25f, 0.03f, 2.4f), m.Wood, castShadows: false);
+            // Roof slopes down toward the counter; a rusty awning sheds rain over it.
+            Box("Roof", kiosk, new Vector3(-0.05f, 2.72f, 0f), new Vector3(2.9f, 0.05f, 3.8f), m.Corrugated, tiling: new Vector2(1f, 4f))
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+            Box("Awning", kiosk, new Vector3(-1.72f, 1.98f, 0f), new Vector3(1.0f, 0.04f, 2.7f), m.Rust)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
+            Box("SignBoard", kiosk, new Vector3(-1.25f, 2.95f, 0f), new Vector3(0.05f, 0.8f, 2.6f), m.Wood);
+            Quad("Sign_CigarettesVodka", kiosk, new Vector3(-1.28f, 2.95f, 0f), new Vector2(2.56f, 0.78f), 90f, m.KioskSignA);
+            Quad("Sign_Handwritten", kiosk, new Vector3(-1.245f, 0.62f, 0.95f), new Vector2(0.6f, 0.6f), 90f, m.KioskSignB);
+            var glow = new GameObject("KioskLight").AddComponent<Light>();
+            glow.transform.SetParent(kiosk, false);
+            glow.transform.localPosition = new Vector3(0.1f, 2.1f, 0f);
+            glow.type = LightType.Point;
+            glow.color = Amber;
+            glow.intensity = 1.6f;
+            glow.range = 4f; // the inbound lane is 7 m away, so passing cars never pay for this light
+            glow.shadows = LightShadows.None;
+            glow.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+            PolyHavenProps.Place("wooden_crate_01", kiosk, kiosk.TransformPoint(new Vector3(-1.75f, 0f, -1.45f)), 12f, name: "Crate_Front");
+            PolyHavenProps.Place("wooden_crate_01", kiosk, kiosk.TransformPoint(new Vector3(-1.7f, 0f, -2.15f)), -20f, name: "Crate_Front_2");
+            PolyHavenProps.Place("Barrel_01", kiosk, kiosk.TransformPoint(new Vector3(-0.5f, 0f, 2.25f)), 0f, name: "Kiosk_Barrel");
+            for (int i = 0; i < 3; i++)
+                PolyHavenProps.Place("old_tyre", root, new Vector3(9.4f + (i == 2 ? 0.05f : 0f), i * 0.16f, -13.3f), 15f * i, 90f, name: $"Tyre_Stack_{i}");
+
+            // Impound: chain-link with barbed wire, gate gap facing the road.
+            var lot = new GameObject("Impound").transform;
+            lot.SetParent(root);
+            ChainLinkRun("Fence_RoadS", lot, new Vector3(12f, 0f, -16f), new Vector3(12f, 0f, -11.5f), m);
+            ChainLinkRun("Fence_RoadN", lot, new Vector3(12f, 0f, -8.5f), new Vector3(12f, 0f, -4f), m);
+            ChainLinkRun("Fence_North", lot, new Vector3(12f, 0f, -4f), new Vector3(20f, 0f, -4f), m);
+            ChainLinkRun("Fence_Back", lot, new Vector3(20f, 0f, -4f), new Vector3(20f, 0f, -16f), m);
+            ChainLinkRun("Fence_South", lot, new Vector3(20f, 0f, -16f), new Vector3(12f, 0f, -16f), m);
+
+            PolyHavenProps.Place("covered_car", lot, new Vector3(15.2f, 0f, -7.8f), 8f);
+            PolyHavenProps.Place("covered_car", lot, new Vector3(17.8f, 0f, -12.4f), -80f);
+            PolyHavenProps.Place("old_military_crate", lot, new Vector3(13.6f, 0f, -14.8f), 90f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0f, -15.2f), 4f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0.35f, -15.2f), -11f, name: "wooden_crate_01_top");
+            PolyHavenProps.Place("Barrel_01", lot, new Vector3(19.1f, 0f, -5.1f), 0f);
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(19.2f, 0f, -6.0f), 40f);
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(18.3f, 0f, -6.4f), 70f, 90f, name: "barrel_03_tipped");
+            PolyHavenProps.Place("hand_truck", lot, new Vector3(13.0f, 0f, -5.0f), 200f);
+        }
+
+        /// <summary>Fence posts, alpha-clipped chain-link panels and three barbed strands between two points.</summary>
+        private static void ChainLinkRun(string name, Transform parent, Vector3 a, Vector3 b, Mats m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent);
+            float len = Vector3.Distance(a, b);
+            int spans = Mathf.Max(1, Mathf.CeilToInt(len / 2.5f));
+            const float height = 2.1f;
+            for (int i = 0; i <= spans; i++)
+            {
+                var p = Vector3.Lerp(a, b, i / (float)spans);
+                Cylinder($"Post_{i}", root, p + Vector3.up * 1.2f, new Vector3(0.07f, 1.2f, 0.07f), m.PaintedMetal);
+            }
+            var mid = (a + b) * 0.5f;
+            float yaw = Quaternion.LookRotation(b - a).eulerAngles.y - 90f;
+            Quad("Mesh", root, mid + Vector3.up * (height / 2f + 0.05f), new Vector2(len, height), yaw, m.ChainLink,
+                new Vector2(len, height));
+            for (int s = 0; s < 3; s++)
+            {
+                var off = Vector3.up * (2.2f + s * 0.12f);
+                WireSegment($"Barb_{s}", root, a + off, b + off, m.Wire);
+            }
+        }
+
+        /// <summary>
+        /// Squat concrete booth on the island between the lanes: thick overhanging slab roof, big service window facing
+        /// the inbound lane, a barred side window facing arriving cars beside the painted-over emblem, rusty door at the back.
+        /// </summary>
         private static void BuildBooth(Transform parent, Mats m)
         {
             var booth = new GameObject("CheckpointBooth_Concrete").transform;
             booth.SetParent(parent);
             booth.position = new Vector3(-1.8f, 0f, 0f);
 
-            Box("Island_Kerb", booth, new Vector3(0f, 0.1f, 0f), new Vector3(3.2f, 0.2f, 6f), m.ConcreteDark);
+            Box("Island_Kerb", booth, new Vector3(0f, 0.1f, 0f), new Vector3(3.2f, 0.2f, 9f), m.ConcreteDark, tiling: new Vector2(1f, 3f));
 
-            const float floor = 0.2f, h = 2.6f, w = 2.4f, d = 3f, t = 0.15f;
-            // Back wall (outbound side), side walls
+            const float floor = 0.2f, h = 2.7f, w = 2.4f, d = 3.6f, t = 0.22f;
+            const float top = floor + h;
             Box("Wall_Back", booth, new Vector3(-w / 2f, floor + h / 2f, 0f), new Vector3(t, h, d), m.Plaster);
             Box("Wall_North", booth, new Vector3(0f, floor + h / 2f, d / 2f), new Vector3(w, h, t), m.Plaster);
-            Box("Wall_South", booth, new Vector3(0f, floor + h / 2f, -d / 2f), new Vector3(w, h, t), m.Plaster);
-            // Front wall facing the inbound lane, with an open window at driver height
-            Box("Wall_Front_Low", booth, new Vector3(w / 2f, floor + 0.5f, 0f), new Vector3(t, 1.0f, d), m.Plaster);
-            Box("Wall_Front_Top", booth, new Vector3(w / 2f, floor + h - 0.25f, 0f), new Vector3(t, 0.5f, d), m.Plaster);
-            Box("Window_Post_N", booth, new Vector3(w / 2f, floor + 1.55f, 1.35f), new Vector3(t, 1.1f, 0.3f), m.PaintedMetal);
-            Box("Window_Post_S", booth, new Vector3(w / 2f, floor + 1.55f, -1.35f), new Vector3(t, 1.1f, 0.3f), m.PaintedMetal);
-            Box("Roof_Slab", booth, new Vector3(0f, floor + h + 0.1f, 0f), new Vector3(w + 0.6f, 0.2f, d + 0.6f), m.PaintedMetal);
 
-            // Interior: desk and warm glow
-            Box("Desk", booth, new Vector3(0.6f, floor + 0.75f, 0f), new Vector3(0.6f, 0.06f, 1.6f), m.PaintedMetal);
-            Box("Interior_GlowPanel", booth, new Vector3(-w / 2f + 0.09f, floor + 1.7f, 0f), new Vector3(0.02f, 0.5f, 1.2f), m.BoothGlow, castShadows: false);
+            // South wall (faces arriving cars): barred window on the right, the mural on the left.
+            const float winX0 = 0.05f, winX1 = 0.95f, winY0 = floor + 1.1f, winY1 = floor + 2.0f;
+            float sz = -d / 2f;
+            Box("Wall_South_L", booth, new Vector3((-w / 2f + winX0) / 2f, floor + h / 2f, sz), new Vector3(winX0 + w / 2f, h, t), m.Plaster);
+            Box("Wall_South_R", booth, new Vector3((winX1 + w / 2f) / 2f, floor + h / 2f, sz), new Vector3(w / 2f - winX1, h, t), m.Plaster);
+            Box("Wall_South_Below", booth, new Vector3((winX0 + winX1) / 2f, (floor + winY0) / 2f, sz), new Vector3(winX1 - winX0, winY0 - floor, t), m.Plaster);
+            Box("Wall_South_Above", booth, new Vector3((winX0 + winX1) / 2f, (winY1 + top) / 2f, sz), new Vector3(winX1 - winX0, top - winY1, t), m.Plaster);
+            Box("SideWindow_Glass", booth, new Vector3((winX0 + winX1) / 2f, (winY0 + winY1) / 2f, sz), new Vector3(winX1 - winX0, winY1 - winY0, 0.02f), m.WindowGlass, castShadows: false);
+            Quad("SideWindow_Notices", booth, new Vector3((winX0 + winX1) / 2f, winY0 + 0.3f, sz + 0.03f), new Vector2(0.86f, 0.43f), 0f, m.Notices);
+            float barZ = sz - t / 2f - 0.04f;
+            for (int i = 0; i < 6; i++)
+            {
+                float x = Mathf.Lerp(winX0 + 0.08f, winX1 - 0.08f, i / 5f);
+                Cylinder($"Bar_{i}", booth, new Vector3(x, (winY0 + winY1) / 2f, barZ), new Vector3(0.025f, (winY1 - winY0) / 2f, 0.025f), m.Rust);
+            }
+            Box("Bar_Rail_Top", booth, new Vector3((winX0 + winX1) / 2f, winY1 - 0.04f, barZ), new Vector3(winX1 - winX0, 0.04f, 0.03f), m.Rust);
+            Box("Bar_Rail_Bottom", booth, new Vector3((winX0 + winX1) / 2f, winY0 + 0.04f, barZ), new Vector3(winX1 - winX0, 0.04f, 0.03f), m.Rust);
+            Quad("Mural_PaintedOverEmblem", booth, new Vector3(-0.55f, floor + 1.45f, sz - t / 2f - 0.006f), new Vector2(1.15f, 1.15f), 0f, m.Mural);
+
+            // Front wall facing the inbound lane, with the open service window at driver height.
+            float fx = w / 2f;
+            Box("Wall_Front_Low", booth, new Vector3(fx, floor + 0.5f, 0f), new Vector3(t, 1.0f, d), m.Plaster);
+            Box("Wall_Front_Top", booth, new Vector3(fx, (floor + 2.1f + top) / 2f, 0f), new Vector3(t, top - floor - 2.1f, d), m.Plaster);
+            Box("Wall_Front_N", booth, new Vector3(fx, floor + 1.55f, 1.5f), new Vector3(t, 1.1f, 0.6f), m.Plaster);
+            Box("Wall_Front_S", booth, new Vector3(fx, floor + 1.55f, -1.5f), new Vector3(t, 1.1f, 0.6f), m.Plaster);
+            float frameX = fx + t / 2f + 0.01f;
+            Box("Frame_Top", booth, new Vector3(frameX, floor + 2.1f, 0f), new Vector3(0.05f, 0.06f, 2.46f), m.PaintedMetal);
+            Box("Frame_N", booth, new Vector3(frameX, floor + 1.55f, 1.2f), new Vector3(0.05f, 1.16f, 0.06f), m.PaintedMetal);
+            Box("Frame_S", booth, new Vector3(frameX, floor + 1.55f, -1.2f), new Vector3(0.05f, 1.16f, 0.06f), m.PaintedMetal);
+            Box("Window_Sill", booth, new Vector3(fx + t / 2f + 0.1f, floor + 1.0f, 0f), new Vector3(0.28f, 0.05f, 2.5f), m.PaintedMetal);
+            // Glass only on the far north end, so the booth camera (z 0.6, looking south-east) sees out clearly.
+            Box("Window_Glass", booth, new Vector3(fx, floor + 1.55f, 0.95f), new Vector3(0.02f, 1.08f, 0.5f), m.WindowGlass, castShadows: false);
+            Box("Window_Frame_Mid", booth, new Vector3(frameX, floor + 1.55f, 0.7f), new Vector3(0.05f, 1.1f, 0.05f), m.PaintedMetal);
+            Quad("BoothPlate", booth, new Vector3(fx + t / 2f + 0.005f, floor + 2.4f, 0.6f), new Vector2(0.6f, 0.3f), -90f, m.BoothPlate);
+
+            // Thick slab roof with a deep overhang, stovepipe, cable run along the front.
+            Box("Roof_Slab", booth, new Vector3(0f, top + 0.18f, 0f), new Vector3(w + 0.9f, 0.36f, d + 0.9f), m.Concrete, tiling: new Vector2(2f, 2f));
+            Cylinder("Stovepipe", booth, new Vector3(-0.6f, top + 0.75f, 0.9f), new Vector3(0.12f, 0.4f, 0.12f), m.Rust);
+            Box("Stovepipe_Cap", booth, new Vector3(-0.6f, top + 1.17f, 0.9f), new Vector3(0.22f, 0.03f, 0.22f), m.Rust);
+            Box("Cable_Front", booth, new Vector3(fx + t / 2f + 0.03f, top - 0.12f, 0f), new Vector3(0.03f, 0.03f, d), m.Wire, castShadows: false);
+            Box("Cable_Drop", booth, new Vector3(fx + t / 2f + 0.03f, (floor + 0.9f + top - 0.12f) / 2f, -d / 2f + 0.08f), new Vector3(0.03f, top - 0.12f - floor - 0.9f, 0.03f), m.Wire, castShadows: false);
+            Box("Door", booth, new Vector3(-w / 2f - t / 2f - 0.01f, floor + 1.0f, 0.8f), new Vector3(0.04f, 2.0f, 0.9f), m.Rust);
+
+            // Interior, seen through the window and from the walk points later.
+            Vector3 L(float x, float y, float z) => booth.TransformPoint(new Vector3(x, y, z));
+            const float desk = floor + 0.79f;
+            PolyHavenProps.Place("metal_office_desk", booth, L(0.6f, floor, 0f), 90f, castShadows: false);
+            PolyHavenProps.Place("vintage_radio_transceiver", booth, L(0.66f, desk, -0.62f), -90f, castShadows: false);
+            PolyHavenProps.Place("binoculars", booth, L(0.6f, desk, 0.15f), 30f, castShadows: false);
+            PolyHavenProps.Place("vintage_telephone_wall_clock", booth, L(-0.45f, floor + 1.25f, d / 2f - t / 2f - 0.1f), 180f, castShadows: false);
+            PolyHavenProps.Place("Megaphone_01", booth, L(fx + t / 2f + 0.13f, floor + 1.025f, -0.95f), 75f, castShadows: false);
+            PolyHavenProps.Place("industrial_wall_lamp", booth, L(fx + t / 2f + 0.07f, floor + 2.25f, 1.5f), 90f, castShadows: false);
+            PolyHavenProps.Place("metal_jerrycan_green", booth, L(-1.42f, floor, 1.45f), 85f);
+            PolyHavenProps.Place("metal_jerrycan_green", booth, L(-1.42f, floor, 1.87f), 95f, name: "metal_jerrycan_green_2");
+            PolyHavenProps.Place("metal_toolbox", booth, L(-1.5f, floor, -1.2f), 90f);
+            PolyHavenProps.Place("hand_truck", booth, L(0.3f, floor, -2.35f), 180f);
+            PolyHavenProps.Place("utility_box_01", booth, L(0.95f, floor, -2.25f), 180f);
+            Box("Interior_GlowPanel", booth, new Vector3(-w / 2f + t / 2f + 0.01f, floor + 1.7f, 0f), new Vector3(0.02f, 0.5f, 1.2f), m.BoothGlow, castShadows: false);
             var lamp = new GameObject("BoothLight_Interior").AddComponent<Light>();
             lamp.transform.SetParent(booth, false);
             lamp.transform.localPosition = new Vector3(0f, floor + 2.3f, 0f);
@@ -464,7 +768,16 @@ namespace BorderCheck.EditorTools
             root.SetParent(parent);
             root.position = new Vector3(4.6f, 0f, 3.2f);
 
-            Box("Post", root, new Vector3(0f, 0.55f, 0f), new Vector3(0.3f, 1.1f, 0.3f), m.PaintedMetal);
+            // Rusty motor housing; the arm rests on a striped fork post at the far side of the lane.
+            Box("Housing", root, new Vector3(0f, 0.5f, 0f), new Vector3(0.45f, 1.0f, 0.45f), m.Rust);
+            Box("Housing_Cap", root, new Vector3(0f, 1.02f, 0f), new Vector3(0.5f, 0.05f, 0.5f), m.Rust);
+            var rest = new GameObject("RestPost").transform;
+            rest.SetParent(root, false);
+            rest.localPosition = new Vector3(-4.45f, 0f, 0f);
+            for (int i = 0; i < 4; i++)
+                Box($"Stripe_{i}", rest, new Vector3(0f, 0.12f + i * 0.24f, 0f), new Vector3(0.09f, 0.24f, 0.09f), i % 2 == 0 ? m.BarrierRed : m.BarrierWhite);
+            Box("Fork_L", rest, new Vector3(0f, 1.02f, -0.06f), new Vector3(0.04f, 0.14f, 0.03f), m.Rust);
+            Box("Fork_R", rest, new Vector3(0f, 1.02f, 0.06f), new Vector3(0.04f, 0.14f, 0.03f), m.Rust);
 
             var pivot = new GameObject("Pivot").transform;
             pivot.SetParent(root, false);
@@ -479,44 +792,18 @@ namespace BorderCheck.EditorTools
             }
             Box("Counterweight", pivot, new Vector3(0.35f, 0f, 0f), new Vector3(0.5f, 0.22f, 0.22f), m.Concrete);
 
+            // STOP disc bolted to the arm, facing arriving cars; it rises with the arm.
+            Cylinder("Stop_Back", pivot, new Vector3(-2.3f, 0f, -0.07f), new Vector3(0.56f, 0.01f, 0.56f), m.PaintedMetal)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Quad("Stop_Face", pivot, new Vector3(-2.3f, 0f, -0.085f), new Vector2(0.54f, 0.54f), 0f, m.StopSign);
+
+            MakeDynamic(pivot);
             var arm = root.gameObject.AddComponent<BarrierArm>();
             var so = new SerializedObject(arm);
             so.FindProperty("pivot").objectReferenceValue = pivot;
             so.FindProperty("openLocalEuler").vector3Value = new Vector3(0f, 0f, -80f);
             so.ApplyModifiedPropertiesWithoutUndo();
             return arm;
-        }
-
-        private static void Floodlight(string name, Transform parent, Vector3 basePos, Vector3 aimAt, Mats m)
-        {
-            var root = new GameObject(name).transform;
-            root.SetParent(parent);
-            root.position = basePos;
-
-            const float height = 8f;
-            Cylinder("Pole", root, new Vector3(0f, height / 2f, 0f), new Vector3(0.28f, height / 2f, 0.28f), m.Concrete);
-            Box("LampHead", root, new Vector3(0f, height + 0.1f, 0f), new Vector3(0.7f, 0.25f, 0.5f), m.PaintedMetal);
-            Box("Bulb", root, new Vector3(0f, height - 0.04f, 0f), new Vector3(0.5f, 0.04f, 0.35f), m.Bulb, castShadows: false);
-
-            var spot = new GameObject("Spot").AddComponent<Light>();
-            spot.transform.SetParent(root, false);
-            spot.transform.localPosition = new Vector3(0f, height - 0.1f, 0f);
-            spot.transform.LookAt(aimAt);
-            spot.type = LightType.Spot;
-            spot.color = Amber;
-            spot.intensity = 9f;
-            spot.range = 28f;
-            spot.spotAngle = 75f;
-            spot.innerSpotAngle = 35f;
-            spot.shadows = LightShadows.None;
-
-            // Fake volumetric shaft: inverted cone from the lamp to the ground, fading downwards.
-            Vector3 down = aimAt - spot.transform.position;
-            float len = down.magnitude;
-            float radius = Mathf.Tan(spot.spotAngle * 0.5f * Mathf.Deg2Rad) * len * 0.75f;
-            var shaft = Cone("LightShaft", root, spot.transform.localPosition, new Vector3(radius, len, radius),
-                Quaternion.FromToRotation(Vector3.up, -down.normalized), m.Shaft, false);
-            shaft.transform.localPosition = spot.transform.localPosition + down;
         }
 
         // ---------------------------------------------------------------- atmosphere & story
@@ -526,8 +813,8 @@ namespace BorderCheck.EditorTools
             var root = new GameObject("Atmosphere").transform;
             root.SetParent(parent);
 
-            // Rain puddles on the asphalt catch the floodlights.
-            var puddles = new[] { (1.2f, -6f, 2.6f, 1.6f), (2.9f, -11f, 1.8f, 1.1f), (-2.8f, -4f, 2.2f, 1.4f), (2.4f, 7f, 2.0f, 1.3f), (-5.6f, 9f, 3f, 1.5f), (3.2f, -19f, 2.4f, 1.0f) };
+            // Rain puddles on the asphalt catch the street lamps.
+            var puddles = new[] { (1.2f, -6f, 2.6f, 1.6f), (2.9f, -11f, 1.8f, 1.1f), (-2.8f, -9.5f, 2.2f, 1.4f), (2.4f, 7f, 2.0f, 1.3f), (-5.6f, 9f, 3f, 1.5f), (3.2f, -19f, 2.4f, 1.0f) };
             for (int i = 0; i < puddles.Length; i++)
             {
                 var (x, z, sx, sz) = puddles[i];
@@ -593,12 +880,6 @@ namespace BorderCheck.EditorTools
             var root = new GameObject("Story_Details").transform;
             root.SetParent(parent);
 
-            // Old-regime emblem on the booth, half painted over in fresh grey.
-            var emblem = Cylinder("OldEmblem", root, new Vector3(-0.52f, 2.55f, -0.75f), new Vector3(0.44f, 0.01f, 0.44f), m.BarrierRed);
-            emblem.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
-            Box("OldEmblem_Star", root, new Vector3(-0.51f, 2.55f, -0.75f), new Vector3(0.01f, 0.15f, 0.15f), m.FlagOchre).transform.rotation = Quaternion.Euler(45f, 0f, 0f);
-            Box("PaintOver_Patch", root, new Vector3(-0.498f, 2.54f, -0.62f), new Vector3(0.012f, 0.5f, 0.32f), m.PlasterFresh, castShadows: false);
-
             // New state flag beside the barrier.
             var flag = new GameObject("NewStateFlag").transform;
             flag.SetParent(root);
@@ -612,33 +893,14 @@ namespace BorderCheck.EditorTools
             Box("Stripe_White", cloth, new Vector3(0f, 0f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.BarrierWhite, castShadows: false);
             Box("Stripe_Ochre", cloth, new Vector3(0f, -0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagOchre, castShadows: false);
 
-            // Entry sign: the old-regime Cyrillic stencil faces the booth. The legacy text shader ignores depth, so only one face carries text.
+            // Old-regime enamel entry sign facing incoming traffic, painted into a texture so it never shows through the board.
             var sign = new GameObject("Sign_CustomsControl").transform;
             sign.SetParent(root);
             sign.position = new Vector3(6.2f, 0f, -15f);
             Box("Post_L", sign, new Vector3(-1.3f, 1.2f, 0f), new Vector3(0.1f, 2.4f, 0.1f), m.PaintedMetal);
             Box("Post_R", sign, new Vector3(1.3f, 1.2f, 0f), new Vector3(0.1f, 2.4f, 0.1f), m.PaintedMetal);
             Box("Board", sign, new Vector3(0f, 2.3f, 0f), new Vector3(3f, 1.2f, 0.05f), m.PaintedMetal);
-            SignText("Text_Back", sign, new Vector3(0f, 2.3f, 0.04f), Quaternion.Euler(0f, 180f, 0f), "ПОГРАНИЧНЫЙ\nКОНТРОЛЬ", new Color(0.3f, 0.28f, 0.24f));
-        }
-
-        private static void SignText(string name, Transform parent, Vector3 localPos, Quaternion rot, string text, Color color)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localRotation = rot;
-            var tm = go.AddComponent<TextMesh>();
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            tm.font = font;
-            tm.text = text;
-            tm.fontSize = 64;
-            tm.characterSize = 0.045f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.alignment = TextAlignment.Center;
-            tm.fontStyle = FontStyle.Bold;
-            tm.color = color;
-            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            Quad("Face", sign, new Vector3(0f, 2.3f, -0.027f), new Vector2(2.96f, 1.18f), 0f, m.SignBorder);
         }
 
         private static void BuildRain(Transform camera, Mats m)
@@ -680,9 +942,60 @@ namespace BorderCheck.EditorTools
             root.position = pos;
             for (int x = -1; x <= 1; x += 2)
             for (int z = -1; z <= 1; z += 2)
-                Box($"Leg_{x}_{z}", root, new Vector3(x * 1.1f, 3f, z * 1.1f), new Vector3(0.18f, 6f, 0.18f), m.PaintedMetal);
-            Box("Cabin", root, new Vector3(0f, 7f, 0f), new Vector3(3f, 2f, 3f), m.Plaster);
-            Box("Roof", root, new Vector3(0f, 8.15f, 0f), new Vector3(3.6f, 0.3f, 3.6f), m.PaintedMetal);
+                Box($"Leg_{x}_{z}", root, new Vector3(x * 1.1f, 3f, z * 1.1f), new Vector3(0.18f, 6f, 0.18f), m.Rust);
+            for (int lvl = 1; lvl <= 2; lvl++)
+            for (int side = 0; side < 4; side++)
+            {
+                var brace = Box($"Brace_{lvl}_{side}", root, Vector3.zero, new Vector3(0.06f, 0.06f, 2.7f), m.Rust, castShadows: false);
+                float a = side * 90f;
+                var outward = Quaternion.Euler(0f, a, 0f) * new Vector3(1.1f, 0f, 0f);
+                brace.transform.localPosition = outward + Vector3.up * (lvl * 2f);
+                brace.transform.localRotation = Quaternion.Euler(0f, a, 0f) * Quaternion.Euler(lvl == 1 ? 35f : -35f, 0f, 0f);
+            }
+            Box("Platform", root, new Vector3(0f, 6.0f, 0f), new Vector3(3.8f, 0.12f, 3.8f), m.Rust);
+            for (int side = 0; side < 4; side++)
+            {
+                var q = Quaternion.Euler(0f, side * 90f, 0f);
+                var rail = Box($"Rail_{side}", root, Vector3.zero, new Vector3(3.8f, 0.05f, 0.05f), m.Rust, castShadows: false);
+                rail.transform.localPosition = q * new Vector3(0f, 7.0f, 1.88f);
+                rail.transform.localRotation = q;
+            }
+            Box("Cabin", root, new Vector3(0f, 7.05f, 0f), new Vector3(2.6f, 2f, 2.6f), m.Corrugated, tiling: new Vector2(2f, 1f));
+            Box("Cabin_Window", root, new Vector3(0f, 7.35f, -1.31f), new Vector3(1.8f, 0.5f, 0.02f), m.BoothGlow, castShadows: false);
+            Box("Roof", root, new Vector3(0f, 8.15f, 0f), new Vector3(3.6f, 0.2f, 3.6f), m.Rust);
+
+            // Searchlight on the roof corner nearest the road, sweeping the field and the outbound shoulder.
+            var sweep = new GameObject("Searchlight").transform;
+            sweep.SetParent(root, false);
+            sweep.localPosition = new Vector3(1.4f, 8.75f, -1.4f);
+            var aim = new Vector3(-9f, 0f, 10f);
+            var head = new GameObject("Head").transform;
+            head.SetParent(sweep, false);
+            head.LookAt(aim);
+            Cylinder("Housing", head, new Vector3(0f, 0f, -0.15f), new Vector3(0.5f, 0.25f, 0.5f), m.PaintedMetal)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Cylinder("Lens", head, new Vector3(0f, 0f, 0.11f), new Vector3(0.42f, 0.01f, 0.42f), m.SearchLens)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            var spot = new GameObject("Spot").AddComponent<Light>();
+            spot.transform.SetParent(head, false);
+            spot.transform.localPosition = new Vector3(0f, 0f, 0.15f);
+            spot.type = LightType.Spot;
+            spot.color = new Color(0.82f, 0.88f, 1f);
+            spot.intensity = 14f;
+            spot.range = 26f; // stays short of the booth so it never steals a light slot from the car
+            spot.spotAngle = 22f;
+            spot.innerSpotAngle = 10f;
+            spot.shadows = LightShadows.None;
+
+            float len = Vector3.Distance(head.position, aim);
+            float radius = Mathf.Tan(spot.spotAngle * 0.5f * Mathf.Deg2Rad) * len;
+            Cone("Beam", head, new Vector3(0f, 0f, len), new Vector3(radius, len, radius),
+                Quaternion.FromToRotation(Vector3.up, Vector3.back), m.ShaftCool, false)
+                .AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+
+            MakeDynamic(sweep);
+            sweep.gameObject.AddComponent<SearchlightSweep>();
         }
 
         // ---------------------------------------------------------------- paths & camera
@@ -842,6 +1155,26 @@ namespace BorderCheck.EditorTools
             return go;
         }
 
+        /// <summary>Single-sided quad; with yaw 0 its visible face points down -Z.</summary>
+        private static GameObject Quad(string name, Transform parent, Vector3 localPos, Vector2 size, float yaw, Material mat, Vector2? tiling = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            Finish(go, mat, 0f, tiling, false, false);
+            return go;
+        }
+
+        /// <summary>Clears static flags under a moving part so static batching never bakes it in place.</summary>
+        private static void MakeDynamic(Transform root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+        }
+
         private static GameObject Cylinder(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -878,6 +1211,13 @@ namespace BorderCheck.EditorTools
             prop.arraySize = items.Length;
             for (int i = 0; i < items.Length; i++)
                 prop.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
+        }
+
+        private static bool ContainsAny(string s, params string[] parts)
+        {
+            foreach (var p in parts)
+                if (s.Contains(p)) return true;
+            return false;
         }
 
         private static void SetKeyword(Material m, string keyword, bool on)
