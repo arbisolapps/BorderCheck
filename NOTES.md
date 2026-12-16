@@ -14,6 +14,14 @@ Next: focus Unity so it imports them and runs the queued scene rebuild, then bui
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
 - Later: Milestone 2 tap-to-walk, DOTween, contraband list.
 
+## Overnight restart steps (unattended run, 2026-12-17)
+- The user approved pushing to GitHub after each finished item ("keep pushing code so nothing is lost").
+- An hourly heartbeat at :17 resumes work in this chat session. A background `sleep` task keeps the PC awake.
+- On restart: read this file, check `git status` and the latest `Builds/Shots`, then carry on with the Queue.
+- Drive Unity through `Temp/BorderCheckCommand.txt`. Focus Unity first (Alt key tap, then SetForegroundWindow) so it compiles and imports.
+- The Pixel is on wireless adb; reconnect with `adb connect` via mdns if it is missing.
+- Morning summary for the user: what is live, pushed, built, not started, and what is parked.
+
 ## Waiting on the user
 - Push the local commits to GitHub.
 - Rotation test on the Pixel (changes a phone setting).
