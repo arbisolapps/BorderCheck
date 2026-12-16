@@ -44,20 +44,26 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>
-        /// A slim, slightly leaning birch: tapered curved trunk with thin dark branches and a loose crown of
-        /// alpha-clipped crossed leaf cards. Deterministic per seed. Roughly 250 to 350 triangles.
+        /// A tall, slender, slightly leaning birch: thin tapered curved trunk, a few slender drooping branches and a
+        /// narrow, irregular crown of small alpha-clipped leaf cards hanging off the branch tips. Roughly one tree in
+        /// three is sparse and one in eight almost bare, so the sky and the trees behind show through.
+        /// Deterministic per seed. Roughly 200 to 300 triangles (trunk and branches about 130 to 220, foliage under 80).
         /// </summary>
         public static GameObject Birch(Transform parent, Vector3 pos, float height, int seed)
         {
             EnsureFolders();
             var rng = new System.Random(seed);
 
-            float lean = height * F(rng, 0.02f, 0.055f);
+            float lean = height * F(rng, 0.03f, 0.08f);
             float leanYaw = F(rng, 0f, 360f) * Mathf.Deg2Rad;
             var leanDir = new Vector3(Mathf.Cos(leanYaw), 0f, Mathf.Sin(leanYaw));
             var side = new Vector3(-leanDir.z, 0f, leanDir.x);
-            float wobble = height * F(rng, 0.008f, 0.02f);
+            float wobble = height * F(rng, 0.012f, 0.03f);
             float phase = F(rng, 0f, 6.28f);
+
+            // Foliage density class: 12 percent almost bare, 22 percent sparse, the rest lightly leafed.
+            float roll = (float)rng.NextDouble();
+            float density = roll < 0.12f ? 0.05f : roll < 0.34f ? F(rng, 0.28f, 0.4f) : F(rng, 0.8f, 1f);
 
             Vector3 C(float t) =>
                 leanDir * (lean * t * t) + side * (wobble * t * Mathf.Sin(t * 4.2f + phase)) + Vector3.up * (t * height);
@@ -67,52 +73,58 @@ namespace BorderCheck.EditorTools
             float[] ts = { 0f, 0.035f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
             var pts = new Vector3[ts.Length];
             var radii = new float[ts.Length];
-            float r0 = 0.0085f * height + 0.015f;
+            float r0 = 0.0065f * height + 0.012f;
             for (int i = 0; i < ts.Length; i++)
             {
                 float t = ts[i];
                 pts[i] = C(t);
                 float flare = t < 0.1f ? 1f + (0.1f - t) * 2.5f : 1f;
-                radii[i] = Mathf.Lerp(r0, 0.012f, Mathf.Pow(t, 0.85f)) * flare;
+                radii[i] = Mathf.Lerp(r0, 0.009f, Mathf.Pow(t, 0.85f)) * flare;
             }
             // About one bark tile every 2 m along the trunk, one tile around.
             trunk.Tube(0, pts, radii, 8, 0.5f, 1f);
 
-            int branchCount = 4 + rng.Next(3);
+            // Slender branches that rise a little and then droop; the foliage hangs from points along them.
+            var anchors = new List<Vector3>();
+            int branchCount = 5 + rng.Next(4);
             for (int b = 0; b < branchCount; b++)
             {
-                float bt = F(rng, 0.35f, 0.85f);
+                float bt = F(rng, 0.4f, 0.95f);
                 float yaw = F(rng, 0f, 360f) * Mathf.Deg2Rad;
-                float rise = F(rng, 0.45f, 0.9f);
-                float len = height * F(rng, 0.08f, 0.17f) * (1.15f - bt * 0.5f);
+                float rise = F(rng, 0.2f, 0.7f);
+                float len = height * F(rng, 0.04f, 0.1f) * (1.2f - bt * 0.55f);
                 var h = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
                 var dir = h * Mathf.Cos(rise) + Vector3.up * Mathf.Sin(rise);
-                var start = C(bt) - h * 0.02f;
-                var bp = new[] { start, start + dir * (len * 0.5f), start + dir * len + Vector3.up * (len * 0.1f) };
-                trunk.Tube(1, bp, new[] { 0.024f, 0.014f, 0.006f }, 4, 1f, 1f);
+                var start = C(bt) - h * 0.015f;
+                var mid = start + dir * (len * 0.5f) + Vector3.up * (len * 0.1f);
+                var tip = start + dir * len + Vector3.down * (len * F(rng, 0.1f, 0.3f));
+                trunk.Tube(1, new[] { start, mid, tip }, new[] { 0.016f, 0.01f, 0.004f }, 4, 1f, 1f);
+                anchors.Add(mid);
+                anchors.Add(tip);
             }
+            for (int k = 0; k < 4; k++) anchors.Add(C(F(rng, 0.62f, 1f)));
 
-            // Foliage: crossed cards clustered in the upper 55 percent.
+            // Foliage: small single cards (about a quarter crossed) hanging below the anchors, hanging streams of leaves.
             var leaves = new MeshBuilder(1);
-            int cards = 10 + Mathf.RoundToInt(height * 0.8f);
-            Vector3 crownCentre = C(0.72f);
+            int cards = Mathf.RoundToInt((16f + height * 1.2f) * density);
+            Vector3 crownCentre = C(0.78f);
             for (int c = 0; c < cards; c++)
             {
-                float t = F(rng, 0.42f, 1f);
-                float crownR = height * 0.11f * Mathf.Sin(Mathf.PI * Mathf.Clamp01((t - 0.35f) / 0.7f)) + 0.15f;
-                float a = F(rng, 0f, 6.2832f);
-                float rad = crownR * Mathf.Sqrt((float)rng.NextDouble());
-                var centre = C(t) + new Vector3(Mathf.Cos(a) * rad, F(rng, -0.3f, 0.3f), Mathf.Sin(a) * rad);
-                float w = height * F(rng, 0.17f, 0.27f);
-                float hh = w * F(rng, 0.85f, 1f);
-                var rot = Quaternion.Euler(F(rng, -25f, 25f), F(rng, 0f, 360f), F(rng, -15f, 15f));
+                var anchor = anchors[rng.Next(anchors.Count)];
+                float w = height * F(rng, 0.085f, 0.14f);
+                float hh = w * F(rng, 0.9f, 1.15f);
+                var centre = anchor + new Vector3(F(rng, -0.2f, 0.2f), -hh * F(rng, 0.25f, 0.5f), F(rng, -0.2f, 0.2f));
+                var rot = Quaternion.Euler(F(rng, -18f, 18f), F(rng, 0f, 360f), F(rng, -12f, 12f));
                 var n = (centre - crownCentre + Vector3.up * 0.6f).normalized;
                 leaves.Card(0, centre, rot, w, hh, n);
-                leaves.Card(0, centre, rot * Quaternion.Euler(0f, 90f + F(rng, -12f, 12f), 0f), w, hh, n);
+                if (rng.NextDouble() < 0.25)
+                {
+                    leaves.Card(0, centre, rot * Quaternion.Euler(0f, 90f + F(rng, -15f, 15f), 0f), w * 0.85f, hh * 0.85f, n);
+                }
             }
-            var tint = new Color(F(rng, 0.85f, 1.05f), F(rng, 0.9f, 1.05f), F(rng, 0.7f, 0.95f), 1f);
+            var tint = new Color(F(rng, 0.85f, 1.05f), F(rng, 0.88f, 1.05f), F(rng, 0.7f, 0.95f), 1f);
 
-            string key = $"Birch_s{seed}_h{Mathf.RoundToInt(height * 10f)}";
+            string key = $"Birch2_s{seed}_h{Mathf.RoundToInt(height * 10f)}";
             var trunkMesh = SaveMesh(trunk.ToMesh(key + "_Trunk", false), key + "_Trunk");
             var leafMesh = SaveMesh(leaves.ToMesh(key + "_Foliage", false), key + "_Foliage");
 
@@ -515,8 +527,8 @@ namespace BorderCheck.EditorTools
             SetLit(m, null, Hex("#1E1A17"), 0.1f, 0f, null));
 
         private static Material LeavesMat() => Mat("M_Vibe_BirchLeaves", m =>
-            // Darker, greyer tint: late-autumn crowns at dusk, not saturated game-green blobs.
-            SetCutout(m, VibeTexture("T_BirchLeaves.png", true, false), 0.1f, new Color(0.5f, 0.5f, 0.4f)));
+            // Muted tint over the yellow-olive leaf texture: late-autumn crowns at dusk, not saturated game-green blobs.
+            SetCutout(m, VibeTexture("T_BirchLeaves.png", true, false), 0.1f, new Color(0.62f, 0.6f, 0.45f)));
 
         private static Material GrassMat() => Mat("M_Vibe_GrassCard", m =>
             SetCutout(m, VibeTexture("T_GrassCard.png", true, false), 0.05f, new Color(0.62f, 0.6f, 0.48f)));

@@ -558,6 +558,13 @@ namespace BorderCheck.EditorTools
             PostDressing.GrassPatch(weeds, new Vector3(-3.6f, 0f, -2f), new Vector2(0.5f, 9f), 18, 104);
             PostDressing.GrassPatch(weeds, new Vector3(16f, 0f, -10f), new Vector2(8f, 12f), 50, 105);
             PostDressing.GrassPatch(weeds, new Vector3(-12f, 0f, -26f), new Vector2(4f, 6f), 24, 106);
+            // Sparse field grass so the open ground between road and birch belts is not a flat mud plane.
+            PostDressing.GrassPatch(weeds, new Vector3(-17f, 0f, -20f), new Vector2(6f, 50f), 160, 107);
+            PostDressing.GrassPatch(weeds, new Vector3(-17f, 0f, 30f), new Vector2(6f, 40f), 120, 108);
+            PostDressing.GrassPatch(weeds, new Vector3(11.5f, 0f, -42f), new Vector2(5f, 30f), 90, 109);
+            PostDressing.GrassPatch(weeds, new Vector3(12f, 0f, 45f), new Vector2(6f, 16f), 60, 110);
+            PostDressing.GrassPatch(weeds, new Vector3(-10f, 0f, -62f), new Vector2(5f, 40f), 100, 111);
+            PostDressing.GrassPatch(weeds, new Vector3(8f, 0f, -70f), new Vector2(5f, 40f), 100, 112);
 
             // Crack decals over the wet asphalt.
             var cracks = new GameObject("AsphaltCracks").transform;

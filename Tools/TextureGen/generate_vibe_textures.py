@@ -209,96 +209,106 @@ def make_bark():
 
 # ------------------------------------------------------------------ 2. birch leaf cluster card
 def make_leaves():
+    """Sparse late-autumn birch twig card: drooping twigs with small yellow-olive / ochre / brown leaves and lots of gaps."""
+    lr = np.random.default_rng(90210)          # local generator: leaves never disturb the shared seed stream
     S = 2
     N = 1024 * S
     canvas = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
     segs = []
-    dens = tnoise(1024, 1024, 180, 3)
+    # clumping field: leaves only grow where it is high, which leaves open gaps between clusters
+    grid = lr.random((6, 6)).astype(np.float32)
+    dens = np.asarray(Image.fromarray(grid).resize((1024, 1024), Image.BICUBIC), np.float32)
+    dens = (dens - dens.min()) / (dens.max() - dens.min() + 1e-6)
 
-    def twig(x, y, ang, length, order):
+    def twig(x, y, ang, length, order, droop):
         pts = [(x, y)]
-        for _ in range(int(length / 14)):
-            ang += rng.normal(0, 0.10) + 0.012
-            x += math.cos(ang) * 14
-            y += math.sin(ang) * 14
+        step = 12
+        for _ in range(max(2, int(length / step))):
+            # bend gradually toward straight down (pi/2 in image space): the drooping habit of birch
+            target = math.pi / 2
+            diff = (target - ang + math.pi) % (2 * math.pi) - math.pi
+            ang += diff * droop + lr.normal(0, 0.07)
+            x += math.cos(ang) * step
+            y += math.sin(ang) * step
             pts.append((x, y))
-            if order < 2 and rng.random() < 0.11:
-                twig(x, y, ang + rng.choice([-1, 1]) * rng.uniform(0.5, 0.95), length * 0.55, order + 1)
+            if order < 2 and lr.random() < 0.09:
+                twig(x, y, ang + lr.choice([-1, 1]) * lr.uniform(0.5, 0.9), length * 0.5, order + 1, droop)
         segs.append((pts, order))
 
-    for i in range(14):
-        a0 = rng.uniform(0, 2 * math.pi)
-        sx, sy = 512 + math.cos(a0) * 500, 512 + math.sin(a0) * 500
-        twig(sx, sy, a0 + math.pi + rng.normal(0, 0.35), rng.uniform(380, 620), 0)
+    for i in range(9):
+        sx = lr.uniform(160, 864)
+        sy = lr.uniform(30, 260)
+        a0 = math.pi / 2 + lr.normal(0, 0.9)
+        twig(sx, sy, a0, lr.uniform(380, 700), 0, lr.uniform(0.04, 0.09))
 
-    palette = [(48, 62, 26), (66, 84, 34), (82, 102, 42), (104, 124, 48), (134, 142, 56), (168, 150, 58), (122, 96, 44)]
-    weights = np.array([0.16, 0.24, 0.24, 0.17, 0.10, 0.06, 0.03])
+    # yellow-olive and ochre dominate, a few browns and a little leftover green
+    palette = [(176, 158, 62), (196, 168, 66), (158, 142, 54), (186, 142, 52), (150, 106, 46),
+               (118, 90, 44), (126, 128, 54), (206, 182, 84)]
+    weights = np.array([0.22, 0.20, 0.17, 0.14, 0.09, 0.06, 0.07, 0.05])
     leaves = []
 
     def add_leaf(x, y, ang, scale):
-        L = rng.uniform(40, 66) * scale
-        Wd = L * rng.uniform(0.5, 0.66)
+        L = lr.uniform(40, 62) * scale
+        Wd = L * lr.uniform(0.62, 0.8)
         ex, ey = x + math.cos(ang) * L, y + math.sin(ang) * L
         if not (14 < ex < 1010 and 14 < ey < 1010 and 14 < x < 1010 and 14 < y < 1010):
             return
-        col = palette[int(rng.choice(len(palette), p=weights))]
-        depth = rng.random()
-        leaves.append((depth, x, y, ang, L, Wd, col))
+        col = palette[int(lr.choice(len(palette), p=weights))]
+        leaves.append((lr.random(), x, y, ang, L, Wd, col))
 
     for pts, order in segs:
         for i in range(1, len(pts)):
             x, y = pts[i]
             ang = math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0])
-            sc = 1.0 - 0.18 * order
+            sc = 1.0 - 0.15 * order
+            g = dens[min(1023, int(y)), min(1023, int(x))]
             for side in (-1, 1):
-                if rng.random() < 0.5 and dens[min(1023, int(y)), min(1023, int(x))] > 0.36:
-                    add_leaf(x, y, ang + side * rng.uniform(0.6, 1.3), sc)
+                if lr.random() < 0.22 + 0.7 * g * g and g > 0.30:
+                    add_leaf(x, y, ang + side * lr.uniform(0.5, 1.2), sc)
         x, y = pts[-1]
-        ang = math.atan2(pts[-1][1] - pts[-2][1], pts[-1][0] - pts[-2][0]) if len(pts) > 1 else 0
-        for k in range(2):
-            if dens[min(1023, int(y)), min(1023, int(x))] > 0.36:
-                add_leaf(x, y, ang + rng.normal(0, 0.6), 0.85)
+        ang = math.atan2(pts[-1][1] - pts[-2][1], pts[-1][0] - pts[-2][0])
+        if lr.random() < 0.75:
+            add_leaf(x, y, ang + lr.normal(0, 0.4), 0.9)
 
-    # twigs first (dark), behind the foliage
+    # twigs first (dark), behind the leaves; thin and slender
     for pts, order in segs:
-        wd = int((7 - 2.2 * order) * S)
-        d.line([(px * S, py * S) for px, py in pts], fill=(38, 29, 22, 255), width=max(2, wd), joint="curve")
+        wd = int((5 - 1.6 * order) * S)
+        d.line([(px * S, py * S) for px, py in pts], fill=(44, 34, 26, 255), width=max(2, wd), joint="curve")
 
     for depth, x, y, ang, L, Wd, col in sorted(leaves):
-        shade = 0.72 + 0.34 * depth
-        c = tuple(int(min(255, v * shade * rng.uniform(0.93, 1.07))) for v in col)
+        shade = 0.78 + 0.30 * depth
+        c = tuple(int(min(255, v * shade * lr.uniform(0.94, 1.06))) for v in col)
         ca, sa = math.cos(ang), math.sin(ang)
 
         def tr(px, py):
             return ((x + px * ca - py * sa) * S, (y + px * sa + py * ca) * S)
 
         up, lo = [], []
-        n = 26
+        n = 18
         for i in range(n + 1):
             t = i / n
-            prof = math.sin(math.pi * t ** 0.72) ** 0.85
-            teeth = 1 + (0.09 * (((t * 11) % 1) - 0.5) * 2 if 0.08 < t < 0.96 else 0)
+            prof = math.sin(math.pi * t ** 0.62) ** 0.8          # broad base, pointed tip: birch leaf
+            teeth = 1 + (0.10 * (((t * 7) % 1) - 0.5) * 2 if 0.1 < t < 0.95 else 0)
             wv = Wd * 0.5 * prof * teeth
             up.append((t * L, wv))
             lo.append((t * L, -wv))
-        d.line([tr(-4, 0), tr(2, 0)], fill=(52, 44, 26, 255), width=2 * S)       # petiole
+        d.line([tr(-5, 0), tr(2, 0)], fill=(60, 48, 30, 255), width=2 * S)       # petiole
         d.polygon([tr(*p) for p in up + lo[::-1]], fill=c + (255,))
-        dark = tuple(int(v * 0.84) for v in c)
+        dark = tuple(int(v * 0.86) for v in c)
         d.polygon([tr(*p) for p in lo + [(0, 0)]], fill=dark + (255,))
-        light = tuple(min(255, int(v * 1.2 + 14)) for v in c)
-        d.line([tr(0, 0), tr(L * 0.9, 0)], fill=light + (255,), width=max(1, int(1.3 * S)))
-        for k in range(1, 5):                                                   # a few side veins
-            vx = L * (0.15 + 0.17 * k)
-            d.line([tr(vx, 0), tr(vx + L * 0.1, Wd * 0.28)], fill=light + (255,), width=1)
+        light = tuple(min(255, int(v * 1.15 + 12)) for v in c)
+        d.line([tr(0, 0), tr(L * 0.88, 0)], fill=light + (255,), width=max(1, int(1.2 * S)))
 
     img = down2(canvas)
     rgb, a = split_rgba(img)
     a = np.clip((a - 0.3) * 2.2, 0, 1)
-    # slight painterly tonal variation so the cluster is not flat
-    rgb = rgb * (0.9 + 0.2 * tnoise(1024, 1024, 48, 3))[..., None]
-    rgb = mix(rgb, np.array([96, 104, 84], np.float32), np.full(a.shape, 0.10, np.float32))   # dusk desaturation
-    save_rgba("T_BirchLeaves.png", rgb, a, (58, 76, 36))
+    # slight tonal variation so the cluster is not flat (local noise, deterministic)
+    var = np.asarray(Image.fromarray(lr.random((24, 24)).astype(np.float32)).resize((1024, 1024), Image.BICUBIC), np.float32)
+    rgb = rgb * (0.9 + 0.2 * var)[..., None]
+    rgb = mix(rgb, np.array([96, 100, 80], np.float32), np.full(a.shape, 0.08, np.float32))   # dusk desaturation
+    print("leaves opaque fraction (alpha>0.5): %.3f" % float((a > 0.5).mean()))
+    save_rgba("T_BirchLeaves.png", rgb, a, (110, 100, 52))
 
 
 # ------------------------------------------------------------------ 3. grass / weed clump card
@@ -901,13 +911,12 @@ def make_cracks():
 
 
 if __name__ == "__main__":
-    make_bark()
-    make_leaves()
-    make_grass()
-    make_corrugated()
-    make_rust()
-    make_kiosk_a()
-    make_kiosk_b()
-    make_notices()
-    make_mural()
-    make_cracks()
+    # Optional: pass texture names after the output dir (for example "leaves") to regenerate only those.
+    # make_leaves uses its own generator, so a full run shifts the shared seed stream for the textures after it.
+    only = set(sys.argv[2:])
+    for name, fn in (("bark", make_bark), ("leaves", make_leaves), ("grass", make_grass),
+                     ("corrugated", make_corrugated), ("rust", make_rust), ("kiosk_a", make_kiosk_a),
+                     ("kiosk_b", make_kiosk_b), ("notices", make_notices), ("mural", make_mural),
+                     ("cracks", make_cracks)):
+        if not only or name in only:
+            fn()
