@@ -168,7 +168,8 @@ namespace BorderCheck.EditorTools
                 m.SetTexture("_EmissionMap", emi);
                 m.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.55f) * 2.5f);
                 m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+                // URP keeps _EMISSION on only when RealtimeDirectEmission is set; without it material validation strips the glow.
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             }
             else
             {
@@ -231,7 +232,8 @@ namespace BorderCheck.EditorTools
             m.SetColor("_BaseColor", new Color(1f, 0.85f, 0.6f));
             m.SetColor("_EmissionColor", new Color(1f, 0.78f, 0.45f) * 4f);
             m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            // URP keeps _EMISSION on only when RealtimeDirectEmission is set; without it material validation strips the glow.
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             EditorUtility.SetDirty(m);
             return m;
         }

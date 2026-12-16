@@ -14,10 +14,12 @@ namespace BorderCheck.Core
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     public partial class DeviceQuality : MonoBehaviour
     {
-        [Header("Render scale per tier")]
+        // Keep every tier below 1: switching URP to full render scale at runtime left the Pixel 7 drawing into a
+        // portrait-width strip after the launch rotation (post-processing on). Values below 1 keep the scaled path.
+        [Header("Render scale per tier (keep below 1)")]
         [SerializeField] private float lowRenderScale = 0.7f;
-        [SerializeField] private float mediumRenderScale = 0.85f;
-        [SerializeField] private float highRenderScale = 1f;
+        [SerializeField] private float mediumRenderScale = 0.75f;
+        [SerializeField] private float highRenderScale = 0.85f;
 
         [Header("Shadow distance per tier (0 = main light shadows off)")]
         [SerializeField] private float lowShadowDistance = 0f;
@@ -80,7 +82,8 @@ namespace BorderCheck.Core
             {
                 _savedRenderScale = _urp.renderScale;
                 _savedShadowDistance = _urp.shadowDistance;
-                _urp.renderScale = tier switch { QualityTier.Low => lowRenderScale, QualityTier.Medium => mediumRenderScale, _ => highRenderScale };
+                float scale = tier switch { QualityTier.Low => lowRenderScale, QualityTier.Medium => mediumRenderScale, _ => highRenderScale };
+                _urp.renderScale = Mathf.Min(scale, 0.95f);
                 float shadow = tier switch { QualityTier.Low => lowShadowDistance, QualityTier.Medium => mediumShadowDistance, _ => highShadowDistance };
                 _urp.shadowDistance = Mathf.Max(shadow, 0.01f);
                 if (shadow <= 0f)

@@ -348,7 +348,8 @@ namespace BorderCheck.EditorTools
             var m = Flat(name, baseColor, 0.3f);
             m.SetColor("_EmissionColor", emission);
             m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            // URP keeps _EMISSION on only when RealtimeDirectEmission is set; without it material validation strips the glow.
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -446,11 +447,24 @@ namespace BorderCheck.EditorTools
 
         private static void BuildEnvironment(Transform parent, Mats m, out BarrierArm barrier)
         {
-            // Ground and road (road spans x -7.5..4: outbound lane, booth island, inbound lane)
-            Box("Ground_Mud", parent, new Vector3(0f, -0.06f, 0f), new Vector3(220f, 0.1f, 220f), m.Mud, 55f);
-            Box("Road_WetAsphalt", parent, new Vector3(-1.75f, 0f, 0f), new Vector3(11.5f, 0.02f, 200f), m.Asphalt, 0f, new Vector2(3f, 50f));
-            Box("Shoulder_Gravel_R", parent, new Vector3(6.5f, -0.02f, 0f), new Vector3(5f, 0.02f, 200f), m.Gravel, 0f, new Vector2(1.5f, 50f));
-            Box("Shoulder_Gravel_L", parent, new Vector3(-10f, -0.02f, 0f), new Vector3(5f, 0.02f, 200f), m.Gravel, 0f, new Vector2(1.5f, 50f));
+            // Ground and road (road spans x -7.5..4: outbound lane, booth island, inbound lane).
+            // Stacked ground layers keep at least 1 cm between their tops (mud -0.01, gravel 0.0, asphalt 0.01),
+            // or they z-fight and blink on mobile depth buffers.
+            // Ground surfaces are cut into 20 m tiles: mobile URP lights each object with at most four extra lights,
+            // so one huge road or ground object keeps swapping which lamps light it and whole light pools blink.
+            const float tile = 20f;
+            var ground = new GameObject("Ground_Tiles").transform;
+            ground.SetParent(parent);
+            for (int ix = -5; ix <= 5; ix++)
+            for (int iz = -5; iz <= 5; iz++)
+                Box($"Ground_Mud_{ix}_{iz}", ground, new Vector3(ix * tile, -0.06f, iz * tile), new Vector3(tile, 0.1f, tile), m.Mud, 5f);
+            for (int iz = -5; iz < 5; iz++)
+            {
+                float z = (iz + 0.5f) * tile;
+                Box($"Road_WetAsphalt_{iz}", ground, new Vector3(-1.75f, 0f, z), new Vector3(11.5f, 0.02f, tile), m.Asphalt, 0f, new Vector2(3f, 5f));
+                Box($"Shoulder_Gravel_R_{iz}", ground, new Vector3(6.5f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, 0f, new Vector2(1.5f, 5f));
+                Box($"Shoulder_Gravel_L_{iz}", ground, new Vector3(-10f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, 0f, new Vector2(1.5f, 5f));
+            }
 
             // Road markings: faded centre dashes and the stop line in front of the booth
             for (int i = -24; i <= 24; i++)
@@ -551,7 +565,7 @@ namespace BorderCheck.EditorTools
             for (int i = 0; i < crackSpots.Length; i++)
             {
                 var (x, z, yaw) = crackSpots[i];
-                var q = Quad($"Cracks_{i}", cracks, new Vector3(x, 0.011f, z), new Vector2(5f, 5f), 0f, m.Cracks);
+                var q = Quad($"Cracks_{i}", cracks, new Vector3(x, 0.02f, z), new Vector2(5f, 5f), 0f, m.Cracks);
                 q.transform.rotation = Quaternion.Euler(90f, yaw, 0f);
             }
         }

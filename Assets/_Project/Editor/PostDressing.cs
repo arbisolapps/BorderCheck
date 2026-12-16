@@ -554,7 +554,8 @@ namespace BorderCheck.EditorTools
             SetLit(m, null, new Color(0.35f, 0.2f, 0.08f), 0.5f, 0f, null);
             m.SetColor("_EmissionColor", new Color(Amber.r * 3f, Amber.g * 3f, Amber.b * 3f, 1f));
             m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            // URP keeps _EMISSION on only when RealtimeDirectEmission is set; without it material validation strips the glow.
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
         });
 
         /// <summary>Additive, double-sided, no depth write; same recipe as the scene builder's light shafts.</summary>
