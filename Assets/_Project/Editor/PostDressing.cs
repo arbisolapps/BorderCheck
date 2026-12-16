@@ -359,19 +359,15 @@ namespace BorderCheck.EditorTools
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Spot;
             light.color = Amber;
-            light.intensity = 8f;
+            // URP spot lights fall off with distance squared: about 70 is needed for a visible pool 7 m below.
+            light.intensity = 70f;
             light.range = 16f;
-            light.spotAngle = 95f;
-            light.innerSpotAngle = 45f;
+            light.spotAngle = 110f;
+            light.innerSpotAngle = 60f;
             light.shadows = LightShadows.None;
 
-            // Fake light shaft: open additive cone, narrow, fading toward the ground.
-            float top = head.y - 0.1f;
-            float shaftH = Mathf.Max(1f, top - 0.03f);
-            float shaftR = 0.22f * shaftH * Mathf.Tan(47.5f * Mathf.Deg2Rad);
-            var shaft = MeshObject("LightShaft", root.transform, ShaftConeMesh(), new[] { ShaftMat() }, false, false);
-            shaft.transform.localPosition = new Vector3(head.x, 0.03f, head.z);
-            shaft.transform.localScale = new Vector3(shaftR, shaftH, shaftR);
+            // No fake light-shaft geometry: hard-edged cones read as solid triangles on screen.
+            // The fogged lamp pool on the wet road sells the light instead.
             return root;
         }
 
@@ -512,16 +508,18 @@ namespace BorderCheck.EditorTools
         // ---------------------------------------------------------------- materials
 
         private static Material BarkMat() => Mat("M_Vibe_BirchBark", m =>
-            SetLit(m, VibeTexture("T_BirchBark.png", false, true), Color.white, 0.1f, 0f, null));
+            // Mid grey tint: at full white the trunks glow like sticks against the dark crowns at dusk.
+            SetLit(m, VibeTexture("T_BirchBark.png", false, true), new Color(0.58f, 0.58f, 0.56f), 0.1f, 0f, null));
 
         private static Material BranchMat() => Mat("M_Vibe_BirchBranch", m =>
             SetLit(m, null, Hex("#1E1A17"), 0.1f, 0f, null));
 
         private static Material LeavesMat() => Mat("M_Vibe_BirchLeaves", m =>
-            SetCutout(m, VibeTexture("T_BirchLeaves.png", true, false), 0.1f));
+            // Darker, greyer tint: late-autumn crowns at dusk, not saturated game-green blobs.
+            SetCutout(m, VibeTexture("T_BirchLeaves.png", true, false), 0.1f, new Color(0.5f, 0.5f, 0.4f)));
 
         private static Material GrassMat() => Mat("M_Vibe_GrassCard", m =>
-            SetCutout(m, VibeTexture("T_GrassCard.png", true, false), 0.05f));
+            SetCutout(m, VibeTexture("T_GrassCard.png", true, false), 0.05f, new Color(0.62f, 0.6f, 0.48f)));
 
         private static Material RustMat() => Mat("M_Vibe_RustMetal", m =>
             SetLit(m, VibeTexture("T_RustMetal.png", false, true), Color.white, 0.2f, 0.2f, null));
@@ -558,24 +556,6 @@ namespace BorderCheck.EditorTools
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
         });
 
-        /// <summary>Additive, double-sided, no depth write; same recipe as the scene builder's light shafts.</summary>
-        private static Material ShaftMat() => Mat("M_Vibe_LampShaft", m =>
-        {
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 2f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.One);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_ZWrite", 0f);
-            m.SetFloat("_Cull", 0f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
-            m.SetColor("_BaseColor", new Color(Amber.r, Amber.g, Amber.b, 0.035f));
-            m.SetTexture("_BaseMap", ShaftGradient());
-        }, "Universal Render Pipeline/Unlit");
-
         private static Material Mat(string name, System.Action<Material> setup, string shader = "Universal Render Pipeline/Lit")
         {
             EnsureFolders();
@@ -604,9 +584,9 @@ namespace BorderCheck.EditorTools
             SetKeyword(m, "_NORMALMAP", normal != null);
         }
 
-        private static void SetCutout(Material m, Texture2D baseMap, float smoothness)
+        private static void SetCutout(Material m, Texture2D baseMap, float smoothness, Color? tint = null)
         {
-            SetLit(m, baseMap, Color.white, smoothness, 0f, null);
+            SetLit(m, baseMap, tint ?? Color.white, smoothness, 0f, null);
             m.SetFloat("_AlphaClip", 1f);
             m.SetFloat("_Cutoff", 0.5f);
             SetKeyword(m, "_ALPHATEST_ON", true);
@@ -651,33 +631,6 @@ namespace BorderCheck.EditorTools
             return tex;
         }
 
-        /// <summary>Vertical alpha ramp (opaque at the lamp, clear at the ground), saved as a PNG asset.</summary>
-        private static Texture2D ShaftGradient()
-        {
-            string path = VibeTex + "/T_VibeShaftGradient.png";
-            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (existing != null) return existing;
-
-            Directory.CreateDirectory(VibeTex);
-            var tex = new Texture2D(4, 64, TextureFormat.RGBA32, false);
-            for (int y = 0; y < 64; y++)
-            {
-                float a = Mathf.Pow(y / 63f, 2.2f);
-                for (int x = 0; x < 4; x++) tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-            }
-            File.WriteAllBytes(path, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(path);
-            if (AssetImporter.GetAtPath(path) is TextureImporter ti)
-            {
-                ti.wrapMode = TextureWrapMode.Clamp;
-                ti.alphaIsTransparency = true;
-                ti.mipmapEnabled = false;
-                ti.SaveAndReimport();
-            }
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-        }
-
         // ---------------------------------------------------------------- scene and asset helpers
 
         private static void EnsureFolders()
@@ -707,29 +660,6 @@ namespace BorderCheck.EditorTools
             return existing;
         }
 
-        /// <summary>Open cone, base radius 1 at y = 0, tip at y = 1; V runs 0 (base) to 1 (tip).</summary>
-        private static Mesh ShaftConeMesh()
-        {
-            string path = MeshRoot + "/VibeShaftCone.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing != null) return existing;
-
-            var mb = new MeshBuilder(1);
-            const int seg = 16;
-            for (int i = 0; i <= seg; i++)
-            {
-                float a = i / (float)seg * Mathf.PI * 2f;
-                var n = new Vector3(Mathf.Cos(a), 0.5f, Mathf.Sin(a)).normalized;
-                mb.V(new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), n, new Vector2(i / (float)seg, 0f));
-                mb.V(new Vector3(0f, 1f, 0f), n, new Vector2(i / (float)seg, 1f));
-            }
-            for (int i = 0; i < seg; i++)
-            {
-                int a = i * 2;
-                mb.Tri(0, a, a + 1, a + 2);
-            }
-            return SaveMesh(mb.ToMesh("VibeShaftCone", false), "VibeShaftCone");
-        }
 
         private static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material[] mats, bool castShadows, bool receiveShadows)
         {

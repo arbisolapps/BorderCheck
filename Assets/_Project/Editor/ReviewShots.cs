@@ -52,7 +52,7 @@ namespace BorderCheck.EditorTools
             cam.CopyFrom(main);
             go.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
-            var carAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Vehicles/PlaceholderCar.prefab");
+            var carAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Vehicles/Veh_Ukrainer79.prefab");
             var car = carAsset != null ? (GameObject)Object.Instantiate(carAsset, new Vector3(2f, 0f, 0.3f), Quaternion.identity) : null;
             if (car != null) car.hideFlags = HideFlags.HideAndDontSave;
 

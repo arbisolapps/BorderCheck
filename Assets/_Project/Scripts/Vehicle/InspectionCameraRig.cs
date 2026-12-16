@@ -29,8 +29,20 @@ namespace BorderCheck.Vehicle
         [SerializeField] private float breathingAmplitude = 0.008f;
         [SerializeField] private float breathingFrequency = 1.4f;
 
+        private const string WindowAnchorName = "CamAnchor_Window";
+        private const string HoodAnchorName = "CamAnchor_Hood";
+        private const string TrunkAnchorName = "CamAnchor_Trunk";
+        private const string CargoAnchorName = "CamAnchor_Cargo";
+
         private Transform _currentTarget;
         private Vector3 _velocity;
+
+        private VehicleQueueController _queue;
+        private VehiclePathMover _anchorVehicle;
+        private Transform _vehicleWindow;
+        private Transform _vehicleHood;
+        private Transform _vehicleTrunk;
+        private Transform _vehicleCargo;
 
         public InspectionCameraPreset ActivePreset { get; private set; } = InspectionCameraPreset.BoothOverview;
 
@@ -55,7 +67,10 @@ namespace BorderCheck.Vehicle
 
         private void LateUpdate()
         {
-            if (_currentTarget == null) return;
+            // Vehicle-owned anchors win over the fixed scene anchors, so each model is framed from its own bounds.
+            Transform target = ResolveVehicleAnchor(ActivePreset);
+            if (target == null) target = _currentTarget;
+            if (target == null) return;
 
             Vector3 bob = new Vector3(
                 Mathf.Sin(Time.time * breathingFrequency * 0.7f) * breathingAmplitude * 0.5f,
@@ -65,16 +80,49 @@ namespace BorderCheck.Vehicle
 
             transform.position = Vector3.SmoothDamp(
                 transform.position,
-                _currentTarget.position + bob,
+                target.position + bob,
                 ref _velocity,
                 positionSmoothTime
             );
 
             transform.rotation = Quaternion.Slerp(
                 transform.rotation,
-                _currentTarget.rotation,
+                target.rotation,
                 rotationLerpSpeed * Time.deltaTime
             );
+        }
+
+        /// <summary>The anchor child of the vehicle at the booth for this preset, or null to use the scene anchor.</summary>
+        private Transform ResolveVehicleAnchor(InspectionCameraPreset preset)
+        {
+            if (preset == InspectionCameraPreset.BoothOverview) return null;
+
+            if (_queue == null) _queue = FindAnyObjectByType<VehicleQueueController>();
+            VehiclePathMover vehicle = _queue != null ? _queue.CurrentVehicle : null;
+            if (vehicle == null) return null;
+
+            if (vehicle != _anchorVehicle)
+            {
+                _anchorVehicle = vehicle;
+                _vehicleWindow = FindAnchor(vehicle.transform, WindowAnchorName);
+                _vehicleHood = FindAnchor(vehicle.transform, HoodAnchorName);
+                _vehicleTrunk = FindAnchor(vehicle.transform, TrunkAnchorName);
+                _vehicleCargo = FindAnchor(vehicle.transform, CargoAnchorName);
+            }
+
+            return preset switch
+            {
+                InspectionCameraPreset.DriverWindow => _vehicleWindow,
+                InspectionCameraPreset.Hood => _vehicleHood,
+                InspectionCameraPreset.Trunk => _vehicleTrunk,
+                InspectionCameraPreset.CargoBay => _vehicleCargo != null ? _vehicleCargo : _vehicleTrunk,
+                _ => null
+            };
+        }
+
+        private static Transform FindAnchor(Transform vehicle, string anchorName)
+        {
+            return vehicle.Find(anchorName);
         }
     }
 }

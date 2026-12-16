@@ -1,11 +1,12 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Vehicle and building assets are downloaded into `Assets/_Project/Art/Models/{Cars,Buildings}`, not yet imported or placed.
-Next: focus Unity so it imports them and runs the queued scene rebuild, then build to the Pixel and re-record the ground.
+Realism pass, overnight. Done in code: brighter blue-hour lighting (sky 0.55, ambient 1.05, moon 0.95, fog #465264), light cones removed, thinner and fainter rain, street lamps at 70 (distance-squared falloff), darker foliage and bark. Vehicle prefabs come from `Editor/VehiclePrefabs.cs` (BuildAll) and are wired into the queue; two vehicles are parked as dressing.
+Next: check the rebuild shots, then place the buildings (customs office, detention hut), then build to the Pixel and record.
 
 ## Queue
-- Import cars, GAZ-53 and building sets: texture caps (1024 on Low), strip brand badges, LODs, colliders, swap the queue car prefabs.
+- Place buildings: Midcity block as customs office, Rural arched hut as detention, trailer as site office.
+- Waiting queue of cars behind the active one needs a moving queue (Milestone 2), not static dressing, because arriving cars drive down the same lane.
 - Zil 130: convert the .glb (Unity has no glTF importer installed) and place it as a parked show piece by the impound.
 - Rebuild scene, build to Pixel, confirm the ground no longer blinks and the High-tier crop is gone.
 - Commit locally (check `.mat` diffs restore `_EMISSION` first).

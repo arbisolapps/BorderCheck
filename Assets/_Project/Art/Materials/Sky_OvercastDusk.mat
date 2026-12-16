@@ -30,13 +30,13 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Exposure: 0.3
+    - _Exposure: 0.55
     - _ImageType: 0
     - _Layout: 0
     - _Mapping: 1
     - _MirrorOnBack: 0
     - _Rotation: 0
     m_Colors:
-    - _Tint: {r: 0.52, g: 0.6, b: 0.76, a: 1}
+    - _Tint: {r: 0.6, g: 0.66, b: 0.78, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

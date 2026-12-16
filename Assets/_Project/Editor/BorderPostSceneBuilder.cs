@@ -29,7 +29,7 @@ namespace BorderCheck.EditorTools
 
         // Visual bible palette
         private static readonly Color Amber = Hex("#FFAE52");
-        private static readonly Color FogColor = Hex("#1B2430");
+        private static readonly Color FogColor = Hex("#465264");
         private static readonly Color MoonDusk = Hex("#8FA3C7");
         private static readonly Color SovietGreen = Hex("#6E7F6A");
         private static readonly Color BarrierRed = Hex("#A8261F");
@@ -47,7 +47,8 @@ namespace BorderCheck.EditorTools
             PolyHavenProps.Prepare();
             PostDressing.Prepare();
             var mats = CreateMaterials();
-            var carPrefab = BuildPlaceholderCar(mats);
+            var placeholderCar = BuildPlaceholderCar(mats);
+            var vehicles = VehiclePrefabs.BuildAll();
             var volumeProfile = CreateVolumeProfile();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -62,12 +63,13 @@ namespace BorderCheck.EditorTools
 
             BuildLighting(lighting.transform, volumeProfile);
             BuildEnvironment(environment.transform, mats, out var barrier);
+            BuildParkedVehicles(environment.transform, vehicles);
             BuildPathsAndCamera(paths.transform, out var arrive, out var letIn, out var turnBack);
 
             var queue = new GameObject("VehicleQueueController").AddComponent<VehicleQueueController>();
             queue.transform.SetParent(managers.transform);
             var so = new SerializedObject(queue);
-            SetArray(so.FindProperty("vehiclePrefabs"), new Object[] { carPrefab });
+            SetArray(so.FindProperty("vehiclePrefabs"), QueuePrefabs(vehicles, placeholderCar));
             SetArray(so.FindProperty("arrivePath"), arrive);
             SetArray(so.FindProperty("letInPath"), letIn);
             SetArray(so.FindProperty("turnBackPath"), turnBack);
@@ -168,13 +170,13 @@ namespace BorderCheck.EditorTools
                 FlagOchre = Flat("M_Flag_Ochre", Hex("#C08A2E"), 0.15f),
                 Puddle = Flat("M_Puddle", new Color(0.015f, 0.016f, 0.018f), 0.88f),
                 MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.3f),
-                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.7f, 0.75f, 0.85f, 0.28f), null),
+                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.66f, 0.7f, 0.78f, 0.16f), null),
                 Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
                 BoothPlate = Tex("M_Sign_BoothPlate", "T_BoothPlate", Color.white, 0.6f),
                 StopSign = Tex("M_Sign_Stop", "T_StopSign", Color.white, 0.45f, alphaClip: true),
                 ChainLink = Tex("M_ChainLink", "T_ChainLink", Color.white, 0.45f, alphaClip: true, doubleSided: true),
                 WindowGlass = PolyHavenProps.Glass(),
-                ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.7f, 0.8f, 1f, 0.12f), ShaftGradient()),
+                ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.7f, 0.8f, 1f, 0.05f), ShaftGradient()),
                 SignBorder = Tex("M_Sign_BorderControl", "T_Sign_BorderControl", Color.white, 0.5f),
                 Cracks = Tex("M_AsphaltCracks", "Vibe/T_AsphaltCracks", Color.white, 0.6f, alphaClip: true),
                 Rust = Tex("M_RustMetal", "Vibe/T_RustMetal", Color.white, 0.25f),
@@ -385,7 +387,7 @@ namespace BorderCheck.EditorTools
 
             var grade = GetOrAdd<ColorAdjustments>(profile);
             grade.saturation.Override(-12f);
-            grade.postExposure.Override(0.2f);
+            grade.postExposure.Override(0.3f);
 
             EditorUtility.SetDirty(profile);
             return profile;
@@ -408,7 +410,7 @@ namespace BorderCheck.EditorTools
             moon.transform.SetParent(parent);
             moon.type = LightType.Directional;
             moon.color = MoonDusk;
-            moon.intensity = 0.55f;
+            moon.intensity = 0.95f;
             moon.shadows = LightShadows.Hard;
             moon.shadowStrength = 0.7f;
             moon.transform.rotation = Quaternion.Euler(14f, -35f, 0f);
@@ -420,8 +422,8 @@ namespace BorderCheck.EditorTools
                 AssetDatabase.CreateAsset(sky, SkyboxPath);
             }
             sky.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture>(HdriPath));
-            sky.SetFloat("_Exposure", 0.3f);
-            sky.SetColor("_Tint", new Color(0.52f, 0.6f, 0.76f));
+            sky.SetFloat("_Exposure", 0.55f);
+            sky.SetColor("_Tint", new Color(0.6f, 0.66f, 0.78f));
             sky.SetFloat("_Mapping", 1f);
             sky.SetFloat("_ImageType", 0f);
             EditorUtility.SetDirty(sky);
@@ -429,12 +431,12 @@ namespace BorderCheck.EditorTools
             RenderSettings.skybox = sky;
             RenderSettings.sun = moon;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 0.6f;
+            RenderSettings.ambientIntensity = 1.05f;
             RenderSettings.reflectionIntensity = 0.45f; // wet asphalt otherwise mirrors the bright horizon like snow
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColor;
-            RenderSettings.fogDensity = 0.018f;
+            RenderSettings.fogDensity = 0.014f; // lighter, denser-looking mist reads as rain haze, not night
 
             var volumeGo = new GameObject("GlobalVolume");
             volumeGo.transform.SetParent(parent);
@@ -506,9 +508,6 @@ namespace BorderCheck.EditorTools
                 var lamp = PostDressing.StreetLamp(root, pos, yaw);
                 lamp.name = name;
                 foreach (var l in lamp.GetComponentsInChildren<Light>(true)) l.range = range;
-                // Fake light shafts are overdraw only: off on low-end devices.
-                var shaft = lamp.transform.Find("LightShaft");
-                if (shaft != null) shaft.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
             }
         }
 
@@ -657,7 +656,6 @@ namespace BorderCheck.EditorTools
             ChainLinkRun("Fence_South", lot, new Vector3(20f, 0f, -16f), new Vector3(12f, 0f, -16f), m);
 
             PolyHavenProps.Place("covered_car", lot, new Vector3(15.2f, 0f, -7.8f), 8f);
-            PolyHavenProps.Place("covered_car", lot, new Vector3(17.8f, 0f, -12.4f), -80f);
             PolyHavenProps.Place("old_military_crate", lot, new Vector3(13.6f, 0f, -14.8f), 90f);
             PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0f, -15.2f), 4f);
             PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0.35f, -15.2f), -11f, name: "wooden_crate_01_top");
@@ -917,36 +915,41 @@ namespace BorderCheck.EditorTools
             Quad("Face", sign, new Vector3(0f, 2.3f, -0.027f), new Vector2(2.96f, 1.18f), 0f, m.SignBorder);
         }
 
+        /// <summary>
+        /// Camera-attached rain: many thin, faint, fast streaks of varied length. Real rain at dusk is barely
+        /// visible except against light, so the streaks stay dim and thin rather than bright white bars.
+        /// </summary>
         private static void BuildRain(Transform camera, Mats m)
         {
-            var go = new GameObject("Drizzle");
+            var go = new GameObject("Rain");
             go.transform.SetParent(camera, false);
-            go.transform.localPosition = new Vector3(0f, 6f, 7f);
+            go.transform.localPosition = new Vector3(0f, 5f, 6f);
             var ps = go.AddComponent<ParticleSystem>();
             var main = ps.main;
-            main.startLifetime = 0.9f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.8f);
             main.startSpeed = 0f;
-            main.startSize = 0.02f;
-            main.maxParticles = 450;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.011f);
+            main.maxParticles = 900;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = Color.white;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 1f, 1f, 0.55f), Color.white);
             var emission = ps.emission;
-            emission.rateOverTime = 420f;
+            emission.rateOverTime = 1100f;
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(18f, 0.1f, 18f);
+            shape.scale = new Vector3(16f, 0.1f, 14f);
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(-1.2f);
-            vel.y = new ParticleSystem.MinMaxCurve(-13f);
-            vel.z = new ParticleSystem.MinMaxCurve(0.5f);
+            vel.x = new ParticleSystem.MinMaxCurve(-1.4f, -0.8f);
+            vel.y = new ParticleSystem.MinMaxCurve(-14f, -11f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.3f, 0.7f);
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch;
-            r.velocityScale = 0.045f;
+            r.velocityScale = 0.028f;
             r.lengthScale = 1f;
             r.sharedMaterial = m.Rain;
             r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
 
         private static void BuildWatchtower(Transform parent, Vector3 pos, Mats m)
@@ -996,7 +999,7 @@ namespace BorderCheck.EditorTools
             spot.transform.localPosition = new Vector3(0f, 0f, 0.15f);
             spot.type = LightType.Spot;
             spot.color = new Color(0.82f, 0.88f, 1f);
-            spot.intensity = 14f;
+            spot.intensity = 50f; // distance-squared falloff: needs this to read on the field 20 m away
             spot.range = 26f; // stays short of the booth so it never steals a light slot from the car
             spot.spotAngle = 22f;
             spot.innerSpotAngle = 10f;
@@ -1088,6 +1091,52 @@ namespace BorderCheck.EditorTools
             return a;
         }
 
+        // ---------------------------------------------------------------- vehicles
+
+        /// <summary>Real vehicle prefabs for the queue; the box placeholder only if none built.</summary>
+        private static Object[] QueuePrefabs(GameObject[] vehicles, GameObject placeholder)
+        {
+            var list = new System.Collections.Generic.List<Object>();
+            foreach (var v in vehicles)
+                if (v != null && v.GetComponent<VehiclePathMover>() != null) list.Add(v.GetComponent<VehiclePathMover>());
+            if (list.Count == 0)
+            {
+                Debug.LogWarning("[BorderCheck] No vehicle prefabs built; the queue falls back to the placeholder car.");
+                list.Add(placeholder.GetComponent<VehiclePathMover>());
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// Static dressing vehicles: an impounded car inside the lot and a flatbed pulled over on the inbound
+        /// shoulder. Lights and gameplay components are stripped so they cost only their meshes.
+        /// </summary>
+        private static void BuildParkedVehicles(Transform parent, GameObject[] vehicles)
+        {
+            var root = new GameObject("ParkedVehicles").transform;
+            root.SetParent(parent);
+            Park(root, vehicles, "Veh_FairheavenSW84", new Vector3(17.6f, 0f, -12.2f), -80f);
+            Park(root, vehicles, "Veh_LightbodyFlatbed90", new Vector3(7.2f, 0f, -28f), 4f);
+        }
+
+        private static void Park(Transform parent, GameObject[] vehicles, string prefabName, Vector3 pos, float yaw)
+        {
+            GameObject prefab = null;
+            foreach (var v in vehicles)
+                if (v != null && v.name == prefabName) prefab = v;
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[BorderCheck] Parked vehicle {prefabName} was not built; skipped.");
+                return;
+            }
+
+            var go = (GameObject)Object.Instantiate(prefab, pos, Quaternion.Euler(0f, yaw, 0f), parent);
+            go.name = prefabName.Replace("Veh_", "Parked_");
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) Object.DestroyImmediate(l.gameObject);
+            foreach (var mover in go.GetComponentsInChildren<VehiclePathMover>(true)) Object.DestroyImmediate(mover);
+            foreach (var stash in go.GetComponentsInChildren<BorderCheck.Contraband.ContrabandStash>(true)) Object.DestroyImmediate(stash);
+        }
+
         // ---------------------------------------------------------------- placeholder vehicle
 
         private static GameObject BuildPlaceholderCar(Mats m)
@@ -1121,7 +1170,7 @@ namespace BorderCheck.EditorTools
                 beam.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
                 beam.type = LightType.Spot;
                 beam.color = new Color(1f, 0.93f, 0.8f);
-                beam.intensity = 5f;
+                beam.intensity = 20f;
                 beam.range = 22f;
                 beam.spotAngle = 55f;
                 beam.shadows = LightShadows.None;
