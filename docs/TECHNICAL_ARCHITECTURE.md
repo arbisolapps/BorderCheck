@@ -18,8 +18,15 @@ Assets/
       Vehicle/
         VehiclePathMover.cs      # [DONE] Smooth waypoint movement + wheel spin
         InspectionCameraRig.cs   # [DONE] Damped camera preset transitions + handheld bob
-        VehicleQueueController.cs# [TODO - M1] Spawns/despawns vehicles & manages queue timer
+        VehicleQueueController.cs# [DONE - M1] Spawns/despawns vehicles, barrier hand-off, demo loop
+        VehicleAppearance.cs     # [DONE - M1] Random faded paint + mud-layer clue
         VehicleController.cs     # [TODO - M2] Ties VehiclePathMover + Stashes + LicensePlate + Driver
+      Player/                    # Tap-to-walk (decided 2026-12-17, no joystick)
+        WalkPoint.cs             # [TODO - M2] Named spot (Booth, BarrierLever, CarDriverSide, CarRear, Kiosk, Impound, Cell): stand position, default look target, neighbours, optional inspection preset to enter on arrival
+        WalkGraph.cs             # [TODO - M2] Holds WalkPoints; shortest path over neighbours (BFS). No NavMesh package needed
+        TapToWalkController.cs   # [TODO - M2] Tap (not drag) raycasts a WalkPoint or the ground (snaps to nearest point); glides the camera along the path at ~2.2 m/s, eye height 1.7 m, light head-bob; interruptible by a new tap
+        LookDragInput.cs         # [TODO - M2] One-finger drag = look (yaw +/-70, pitch +/-35 around the point's default look); Input System touch
+        CameraModeDirector.cs    # [TODO - M2] Switches between Walk mode (TapToWalkController drives the camera) and Inspect mode (InspectionCameraRig anchors); hides walk-point markers while inspecting
       Contraband/
         ContrabandStash.cs       # [DONE] Clickable openable Hood/Trunk/Cargo + UV mark
         ContrabandSearcher.cs    # [TODO - M3] Raycast tap handler + UV flashlight + Tool usage
@@ -68,7 +75,8 @@ BorderPost
 │   ├── Waypoints_Arrive (P0_Spawn -> P1_Approach -> P2_BoothStop)
 │   ├── Waypoints_LetIn (P0_PastGate -> P1_Despawn)
 │   ├── Waypoints_TurnBack (P0_Reverse -> P1_UTurn -> P2_Despawn)
-│   ├── MainCamera (InspectionCameraRig)
+│   ├── MainCamera (InspectionCameraRig, TapToWalkController, LookDragInput, CameraModeDirector)
+│   ├── WalkGraph (WalkPoints: Booth, BarrierLever, CarDriverSide, CarRear, CarPassengerSide, Kiosk, Impound, Cell)
 │   └── CameraAnchors (BoothOverview, DriverWindow, Hood, Trunk, CargoBay)
 └── --- UI CANVAS (Scale With Screen Size: 1080x1920 or 1920x1080) ---
     ├── HUD_TopBar (Money, XP, Energy, Day)

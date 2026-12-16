@@ -76,7 +76,9 @@ Follow these exact steps on the laptop before opening the project:
    - Device build: menu **BorderCheck → Build and Run on Android Device** (`AndroidDevBuild.cs`, IL2CPP ARM64, package `com.arbisolapps.bordercheck`). The Pixel 7 connects over wireless ADB.
    - Built-in modules **Particle System** and **Audio** were disabled in the template and are now enabled in `Packages/manifest.json` (user approved 2026-12-16).
    - Next for M1: swap the placeholder car and greybox props for the shortlisted models (needs the user's Sketchfab downloads).
-5. **Build Milestone 2 (Days 4–7):**
+5. **Controls decision (2026-12-17):** tap-to-walk between walk points + fixed close-up inspection cameras; never a virtual joystick. Spec in `docs/GAME_DESIGN_AND_MODEL.md` §1 and `docs/TECHNICAL_ARCHITECTURE.md` (`Player/`). Evidence in `docs/MARKET_RESEARCH.md`. Adds roughly a week to Milestone 2 (estimate).
+6. **Build Milestone 2 (Days 4–7):**
+   - Tap-to-walk: `WalkPoint`, `WalkGraph`, `TapToWalkController`, `LookDragInput`, `CameraModeDirector`.
    - Tactile Passport + Cargo Manifest UI (`DocumentsView`), live 3D mugshot (`RenderTexture`), stamp slam + checklist (`ReportPanel`), 6 rules, `Let In` / `Turn Back` / `Arrest` wired to `InspectionController`.
 
 ---

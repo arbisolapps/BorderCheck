@@ -6,7 +6,7 @@ BorderCheck is a **3D mobile border-checkpoint inspection simulator** inspired b
 ### Why This Architecture Wins for Solo + \$0 Dev
 - **2 Scenes Total:** `Loading.unity` and `BorderPost.unity`.
 - **No Rigidbody Car Physics:** Vehicles slide smoothly along waypoint paths (`VehiclePathMover`) and spin wheels.
-- **No Free-Roam Character Movement:** Camera blends smoothly between fixed inspection anchors (`BoothOverview`, `DriverWindow`, `Hood`, `Trunk`, `CargoBay`) with subtle handheld breathing (`InspectionCameraRig`).
+- **Tap-to-Walk, No Joystick (decided 2026-12-17, replaces "no free-roam"):** The player walks the post in first person by tapping a destination: a glowing walk point (booth, barrier lever, car sides, kiosk, impound lot, holding cell) or the ground nearby. The camera glides there at walking pace with head-bob; a one-finger drag looks around (clamped). No virtual joystick ever covers the screen. Close inspection work (documents, hood, trunk, cargo, UV torch) still snaps to fixed anchors (`DriverWindow`, `Hood`, `Trunk`, `CargoBay`) with subtle handheld breathing (`InspectionCameraRig`), so precise touches never fight movement. Why: Contraband Police Mobile's top complaint is "stuck in one place"; the joystick sims' top control complaint is clunky, over-sensitive movement (see `docs/MARKET_RESEARCH.md`).
 - **Procedural Infinite Replayability:** `NPCDataGenerator` generates unique combinations of drivers, vehicles, colors, plates, documents, deliberate typos/mismatches, and hidden contraband.
 - **Zero Backend Server Cost:** Local JSON persistence (`SaveManager`) + Google Play Games / AdMob.
 

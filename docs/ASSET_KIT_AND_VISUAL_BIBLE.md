@@ -231,7 +231,7 @@ Sources: Google Play listing `com.playway.contrabandpolicemobile` (2 store scree
 | Ads | Permanent top banner | Permanent top banner with a fake "reward received" ad |
 
 **Decisions for BorderCheck**
-- Keep fixed inspection cameras (Contraband Police style). Free-roam walking on a phone is slow and fiddly in both sims; the joystick covers a quarter of the screen.
+- No joystick: free-roam walking on a phone is slow and fiddly in both sims and the joystick covers a quarter of the screen. BorderCheck uses tap-to-walk between walk points plus fixed close-up inspection cameras (decided 2026-12-17, see `GAME_DESIGN_AND_MODEL.md` §1).
 - Borrow: drag-to-link fields on documents (a satisfying, physical way to flag a mismatch, but the player finds it; the game never auto-highlights the answer).
 - Borrow later (v1.1 candidate): a sniffer dog as an upgrade at the kennel, sniffs one stash per car.
 - Never: permanent banner ads over the play view, debug-style prompt text, unlit vehicles.
