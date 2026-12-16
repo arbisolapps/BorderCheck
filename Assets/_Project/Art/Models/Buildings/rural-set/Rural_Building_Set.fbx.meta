@@ -3,7 +3,57 @@ guid: 9db331e81e58d6446b07eef99d1e5a32
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material #0
+    second: {fileID: 2100000, guid: 17bcf6c33a26cac41b2ab53b1336be75, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material #39
+    second: {fileID: 2100000, guid: ad59d9b4d2652cd4595da186dea3aa61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Brownstone_Facade_Flr_6
+    second: {fileID: 2100000, guid: 5589ccab311ad754d831954675c0c3e5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Facade_FLR_2
+    second: {fileID: 2100000, guid: b23f60544cecec34a886bcd6ddb1e833, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Housetrim_1
+    second: {fileID: 2100000, guid: 496b1b525405f2144bb552e92571cfa2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Industrial_Walls_FLR_1
+    second: {fileID: 2100000, guid: 53fd0048c7098ce4d9442f01d51e2b03, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Midcity_Facade_FLR_2
+    second: {fileID: 2100000, guid: 324266613b80b14488d23cb3602fd1c1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Midcity_Walls_FLR_1
+    second: {fileID: 2100000, guid: d06f61bcb5a11ca4b925f82121bd0202, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Trailer_Stuff_1
+    second: {fileID: 2100000, guid: 433b8c6da0fbdd8418d4cec78ec54f36, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rural_Walltrim_1
+    second: {fileID: 2100000, guid: 956d298181ccb474f916e604060464b8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -44,8 +94,8 @@ ModelImporter:
     importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 1
-    importCameras: 1
-    importLights: 1
+    importCameras: 0
+    importLights: 0
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
@@ -59,7 +109,7 @@ ModelImporter:
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
     optimizeBones: 1
-    generateMeshLods: 0
+    generateMeshLods: 1
     meshLodGenerationFlags: 0
     maximumMeshLod: -1
     importUVs: -1
@@ -85,7 +135,7 @@ ModelImporter:
     normalSmoothingSource: 0
     calculateBlendshapeNormalsDeltaFromImportedNormals: 0
   referencedClips: []
-  importAnimation: 1
+  importAnimation: 0
   humanDescription:
     serializedVersion: 3
     human: []
@@ -104,7 +154,7 @@ ModelImporter:
     skeletonHasParents: 1
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
-  animationType: 2
+  animationType: 0
   humanoidOversampling: 1
   avatarSetup: 0
   addHumanoidExtraRootOnlyWhenUsingAvatar: 1

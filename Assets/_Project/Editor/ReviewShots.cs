@@ -25,6 +25,7 @@ namespace BorderCheck.EditorTools
             ("07_exit_watchtower", new Vector3(2f, 1.7f, -5f), new Vector3(-12f, 5f, 20f)),
             // Matches the approved concept render: elevated three-quarter view over the queue toward the booth.
             ("08_concept_angle", new Vector3(12f, 7.5f, -22f), new Vector3(-1.5f, 1.5f, 1f)),
+            ("09_compound", new Vector3(3.5f, 2.6f, -14f), new Vector3(17f, 3.5f, 6f)),
         };
 
         /// <summary>Logs the world bounds of every placed Poly Haven model, to catch props that landed in the wrong spot.</summary>

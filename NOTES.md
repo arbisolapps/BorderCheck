@@ -2,7 +2,10 @@
 
 ## Now
 Realism pass, overnight. Done in code: brighter blue-hour lighting (sky 0.55, ambient 1.05, moon 0.95, fog #465264), light cones removed, thinner and fainter rain, street lamps at 70 (distance-squared falloff), darker foliage and bark. Vehicle prefabs come from `Editor/VehiclePrefabs.cs` (BuildAll) and are wired into the queue; two vehicles are parked as dressing.
-Next: check the rebuild shots, then place the buildings (customs office, detention hut), then build to the Pixel and record.
+Pushed as 5414cff. Shot brightness went from 8-41 to 29-85 (mean luma of 0-255); the vehicles read as real.
+Next: `Editor/BuildingKit.cs` (uncommitted until it compiles) has menu `BorderCheck/Render Building Catalog`, which writes `Builds/Shots/catalog_buildings.png` and logs `Catalog i: name size`. Pick pieces (customs office, detention hut, site trailer), place them with `BuildingKit.Place(piece, parent, pos, yaw)` from the scene builder, and call `BuildingKit.Prepare()` next to `PostDressing.Prepare()`. Then build to the Pixel (`BorderCheck/Build and Run on Android Device`), record 15 s at High and Low, and check blinking, crop and brightness on the device.
+Cycle script: scratchpad `cycle.ps1` (focus Unity, wait for compile, build scene, shots, print luma). `-NoShots -Extra "<menu path>"` runs an extra menu item.
+Known weak spots: blobby birch crowns (PostDressing.Birch); the wide flat mud field in the middle distance; editor shots show cars white because paint is applied in Awake.
 
 ## Queue
 - Place buildings: Midcity block as customs office, Rural arched hut as detention, trailer as site office.

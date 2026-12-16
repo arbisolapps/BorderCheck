@@ -46,6 +46,7 @@ namespace BorderCheck.EditorTools
             ConfigureTextureImports();
             PolyHavenProps.Prepare();
             PostDressing.Prepare();
+            BuildingKit.Prepare();
             var mats = CreateMaterials();
             var placeholderCar = BuildPlaceholderCar(mats);
             var vehicles = VehiclePrefabs.BuildAll();
@@ -64,6 +65,7 @@ namespace BorderCheck.EditorTools
             BuildLighting(lighting.transform, volumeProfile);
             BuildEnvironment(environment.transform, mats, out var barrier);
             BuildParkedVehicles(environment.transform, vehicles);
+            BuildCompound(environment.transform);
             BuildPathsAndCamera(paths.transform, out var arrive, out var letIn, out var turnBack);
 
             var queue = new GameObject("VehicleQueueController").AddComponent<VehicleQueueController>();
@@ -1089,6 +1091,23 @@ namespace BorderCheck.EditorTools
             a.position = pos;
             a.rotation = Quaternion.LookRotation(lookAt - pos, Vector3.up);
             return a;
+        }
+
+        // ---------------------------------------------------------------- compound buildings
+
+        /// <summary>
+        /// Customs compound on the inbound (right) side, behind the kiosk and impound: a two-storey customs office,
+        /// a low detention block behind it, an arched vehicle-search hangar south of the impound and a staff
+        /// trailer. All stay between the road verge (x 9) and the right birch belt (x 24).
+        /// </summary>
+        private static void BuildCompound(Transform parent)
+        {
+            var root = new GameObject("Compound").transform;
+            root.SetParent(parent);
+            BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(18f, 0f, 10f), 90f, "CustomsOffice");
+            BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(19f, 0f, 27f), 90f, "DetentionBlock");
+            BuildingKit.Place("Rural_QuonsetHut_1", root, new Vector3(21f, 0f, -33f), 0f, "SearchHangar");
+            BuildingKit.Place("Rural_TrailerH_2", root, new Vector3(12.6f, 0f, 24f), 0f, "StaffTrailer");
         }
 
         // ---------------------------------------------------------------- vehicles
