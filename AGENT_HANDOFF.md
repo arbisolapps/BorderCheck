@@ -43,8 +43,14 @@
    - `Assets/_Project/Scripts/Core/DeviceQuality.cs`: High tier = 2× MSAA, 2048 2-cascade soft shadows, `renderScale = 0.92f`, `shadowDistance = 36f`. Low tier (`QualityTier.Low`) sets `QualitySettings.globalTextureMipmapLimit = 1` (~75% less texture VRAM), MSAA 1x, disables ReflectionProbes/post-FX/`TierOptional` foliage & smoke particles while keeping all 4 moods and under-car contact shadows active.
    - Android **ASTC 6×6** enforced across road, building, prop, foliage, and vehicle texture importers (`ASTC_HDR_6x6` max 1024 on `dam_road_2k.hdr`).
 
-### B. One Tiny Known Visual Cleanup Item
-- In `mood_02_golden_booth.png` / `04_inbound_lane.png`, there is a small stray glowing yellow beacon cylinder sitting near the booth window sill (`CheckpointBooth_Concrete` children near `x = -0.3, y = 1.2`). Remove/reposition it during the next `BorderPostSceneBuilder.cs` update.
+### B. Quick Visual Polish Items (Do First Before Gameplay Pass 1)
+1. **Booth Window Sill Beacon:** In `mood_02_golden_booth.png` / `04_inbound_lane.png`, remove/reposition the tiny stray glowing yellow beacon cylinder near the booth window sill (`CheckpointBooth_Concrete` children near `x = -0.3, y = 1.2`).
+2. **Weathered Vehicles + Random Color & Condition Variety (User Requested 2026-12-17):**
+   - *Current gap:* In `Assets/_Project/Editor/VehiclePrefabs.cs`, `ConfigureOpaque()` hardcodes `Kind.Paint` to `smoothness = 0.72f`, `metallic = 0.25f` over clean `Generic_bodymat_dif.jpg`, and `MudLayer` (line 211) is an **empty GameObject** with no mud meshes/decals inside. In `Assets/_Project/Scripts/Vehicle/VehicleAppearance.cs`, `Awake()` only tints `_BaseColor` with no roughness/grime/rust variation, making every vehicle look showroom-new.
+   - *Required fix:*
+     - Add subtle tileable road-grime / dust / rust-speckle detail (`_DetailAlbedoMap` / weathered paint texture, ASTC 6×6) to vehicle paint materials so cars no longer look brand new.
+     - Populate `MudLayer` in `VehiclePrefabs.cs` with real lower-door / rocker-panel / wheel-arch / bumper mud splatter decals + muddy tyre tinting so `IsMuddy` is unmistakably visible (also feeds the Mud Tracks smuggler clue).
+     - Upgrade `VehicleAppearance.cs` to randomize **both color and wear condition per spawned vehicle** via `MaterialPropertyBlock` (no material copies, 2 GB RAM safe): wider 1990s car color palette (distinct hues like faded crimson, Soviet sky blue, mustard ochre, olive green, oxidized cream, burnt orange, forest teal, slate grey, worn maroon, rusty brown, etc.), per-car randomized `_Smoothness` (`0.18` oxidized beater → `0.58` maintained sedan) and `_Metallic` (`0.05–0.28`), optional mismatched primer-grey hood/door panel on beaters, and randomized dust/mud intensity. Also apply varied weathering/colors across queued vehicles so every car in the line looks distinct.
 
 ---
 
@@ -91,8 +97,9 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
 
 ## 4. Recommended Implementation Order for Claude
 
-1. **Milestone A — Controls + Core Playable Loop (Gameplay Pass 1):**
+1. **Milestone A — Vehicle Weathering/Variety + Controls + Core Playable Loop (Gameplay Pass 1):**
    - Clean up the stray yellow beacon on the booth sill (`BorderPostSceneBuilder.cs`).
+   - Add real vehicle weathering/dirt/mud + wider randomized paint & wear variety (`VehiclePrefabs.cs` + `VehicleAppearance.cs` — see §2B).
    - Replace `TapToWalkController` / amber walk rings with **Weighted FPS Virtual Joystick** + `CharacterController` + **Snap-to-Inspect** anchors.
    - Wire `InspectionController`, `NPCDataGenerator`, `VehicleQueueController`, `ShiftAtmosphereController`, and `SaveManager` into a complete end-to-end 4–5 car shift loop (Day 1 → Shift Summary → Day 2).
    - Build crisp **TMP UI**: Top Tactical HUD, legible **Passport / Manifest / Daily Decree** desk panel, **Radio Bulletin** subtitle/log, physical **APPROVE / DENY / PIT / ARREST** stamp slam + haptics, and **End-of-Shift Summary**.
