@@ -18,6 +18,8 @@ namespace BorderCheck.EditorTools
 
         private static (string name, Vector3 pos, Vector3 look)[] Shots() => new[]
         {
+            // Plan view of the compound, for checking vehicle routes and clearances.
+            ("00_topdown", new Vector3(6f, 62f, -0.5f), new Vector3(6f, 0f, -0.49f)),
             ("01_approach", new Vector3(2f, 1.5f, -24f), new Vector3(0.5f, 2.2f, 0f)),
             ("02_establishing", new Vector3(13f, 6.2f, -21f), new Vector3(0f, 1.6f, 2f)),
             // Hero first-person gameplay view: inside the Guard Booth looking over the desk & barrier button at the car under the CUSTOMS canopy.
