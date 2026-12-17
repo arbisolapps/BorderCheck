@@ -26,8 +26,12 @@ namespace BorderCheck.EditorTools
         private const string PrefabPath = Root + "/Prefabs/Vehicles/PlaceholderCar.prefab";
         private const string VolumePath = Root + "/Settings/BorderPost_Volume.asset";
         private const string SkyboxPath = MatRoot + "/Sky_OvercastDusk.mat";
-        // Moody overcast road/mountain HDRI (no suburban houses baked into the horizon).
-        private const string HdriPath = Root + "/Art/HDRI/dam_road_2k.hdr";
+        // Flat overcast meadow: low, open horizon. dam_road_2k was dropped: half of it is a close roadside mound whose
+        // weeds read as giant bushes once projected onto the infinite sky.
+        private const string HdriPath = Root + "/Art/HDRI/hausdorf_meadow_2k.hdr";
+        // Turns the HDRI so the approach road (-Z) runs towards its dark forest hill and its distant houses sit
+        // behind the west spruce belt (Skybox/Panoramic samples u = 0.5 - atan2(z, x) / 2pi after this rotation).
+        private const float SkyRotation = 90f;
 
         // Visual bible palette — high-contrast rainy twilight dusk
         private static readonly Color Amber = Hex("#FF9E3D");
@@ -581,6 +585,7 @@ namespace BorderCheck.EditorTools
             }
             sky.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture>(HdriPath));
             sky.SetFloat("_Exposure", 0.48f);
+            sky.SetFloat("_Rotation", SkyRotation);
             sky.SetColor("_Tint", new Color(0.50f, 0.62f, 0.80f));
             sky.SetFloat("_Mapping", 1f);
             sky.SetFloat("_ImageType", 0f);
@@ -974,11 +979,16 @@ namespace BorderCheck.EditorTools
 
             var woods = new GameObject("Forest").transform;
             woods.SetParent(root);
-            // Dense Eastern-European spruce/pine belts bridging the flat ground seamlessly into dam_road_2k.hdr's mountain tree-line.
+            // Dense Eastern-European spruce/pine belts bridging the flat ground into the HDRI's distant tree line.
             PostDressing.SpruceGrove(woods, new Vector3(-28f, 0f, 6f), new Vector2(22f, 96f), 42, 211, 9.5f, 16f);
             PostDressing.SpruceGrove(woods, new Vector3(31f, 0f, 8f), new Vector2(18f, 92f), 34, 223, 9.5f, 16f);
             PostDressing.SpruceGrove(woods, new Vector3(-22f, 0f, 34f), new Vector2(28f, 24f), 20, 237, 10f, 16.5f);
             PostDressing.SpruceGrove(woods, new Vector3(24f, 0f, 34f), new Vector2(28f, 24f), 18, 249, 10f, 16.5f);
+            // Far approach: the road runs out through a forest gap, and the belts hide the HDRI's distant houses
+            // either side of it from the queue.
+            PostDressing.SpruceGrove(woods, new Vector3(19f, 0f, -64f), new Vector2(24f, 24f), 18, 263, 10f, 16.5f);
+            PostDressing.SpruceGrove(woods, new Vector3(-18f, 0f, -64f), new Vector2(22f, 24f), 16, 271, 10f, 16.5f);
+            PostDressing.SpruceGrove(woods, new Vector3(31f, 0f, -47f), new Vector2(20f, 16f), 11, 277, 10f, 16.5f);
             // Hero close-range pines framing the watchtower, customs office and approach road.
             PostDressing.Spruce(woods, new Vector3(-16.5f, 0f, 5.5f), 12.5f, 301);
             PostDressing.Spruce(woods, new Vector3(-18.5f, 0f, 18.0f), 14.0f, 302);
