@@ -1,7 +1,7 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Milestone 2, first slice (user chose "walk + barriers + close-ups", 2026-12-17): tap-to-walk between 10 walk points, free look drag, context buttons (lift entry barrier, look in, wave to pit, turn back, check bonnet or boot with lid open and close, check cargo as a close-up only, let through at the exit). Played through on the Pixel with adb taps: walk, re-tap mid-walk, look drag, both barriers, pit in and out, turn back, every close-up, `-showcase` and `-view` launches. Next: an FPS figure on a cool phone (it hit thermal status 4 during testing), then the papers UI slice.
+Milestone 2, first slice (user chose "walk + barriers + close-ups", 2026-12-17): tap-to-walk between 10 walk points, free look drag, context buttons (lift entry barrier, look in, wave to pit, turn back, check bonnet or boot with lid open and close, check cargo as a close-up only, let through at the exit). Played through on the Pixel with adb taps: walk, re-tap mid-walk, look drag, both barriers, pit in and out, turn back, every close-up, `-showcase` and `-view` launches. Pixel 7 High, cold start: walk mode at the back of a car 59.9 FPS mean over 3 min, `-showcase` tour 59.9 over 3 min; thermal status 1 after each. Next: the papers UI slice.
 Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low` (launches with `-showcase`), then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots; `tt.ps1 -Do "launch; tap x y; swipe x1 y1 x2 y2; wait ms; shot name; log"` drives a tap test.
 
 ## Done (2026-12-17)
@@ -19,7 +19,7 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Credits screen: corner button and scrollable panel generated from `CREDITS.md` (`BorderCheck/Update Credits`, run by the scene builder).
 
 ## Queue
-- Next: FPS on the Pixel once it has cooled (walk mode and `-showcase`, High and Low).
+- Next: Low-tier FPS in walk mode.
 - Next slice: papers UI at the driver's window (DocumentsView, rules, stamp), then the detention walk point.
 - Watch a refused car U-turn round the island from the island (turn-back works and the car leaves; the turn itself happened behind the camera).
 - Later (user, 2026-12-17): drivers in every car, also the person who hands papers at the window. Best free source: Mixamo (semi-realistic, has a seated driving animation; needs the user's Adobe sign-in in Chrome).
