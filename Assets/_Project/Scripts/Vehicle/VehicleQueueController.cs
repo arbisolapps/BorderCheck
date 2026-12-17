@@ -352,10 +352,14 @@ namespace BorderCheck.Vehicle
             if (car.TryGetComponent<DriverSeat>(out var seat)) seat.Vacate();
         }
 
+        /// <summary>Inside the gameplay camera's view (Renderer.isVisible also counts shadow and Scene-view rendering).</summary>
         private static bool IsSeen(VehiclePathMover car)
         {
+            var cam = Camera.main;
+            if (cam == null) return false;
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
             foreach (var r in car.GetComponentsInChildren<Renderer>())
-                if (r.isVisible) return true;
+                if (GeometryUtility.TestPlanesAABB(planes, r.bounds)) return true;
             return false;
         }
 

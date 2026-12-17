@@ -224,8 +224,9 @@ namespace BorderCheck.Vehicle
         {
             _accelSmoothed = Mathf.Lerp(_accelSmoothed, accel, 1f - Mathf.Exp(-8f * dt));
             float pitchTarget = Mathf.Clamp(-_accelSmoothed * pitchPerAccel, -maxPitch, maxPitch);
-            // A positive turn is to the right; the body leans the other way, out of the bend.
-            float rollTarget = Mathf.Clamp(-lateral * rollPerLateral, -maxRoll, maxRoll);
+            // A positive turn is to the right; a positive z roll lifts the right side (left-hand rule), so the
+            // body leans out of the bend.
+            float rollTarget = Mathf.Clamp(lateral * rollPerLateral, -maxRoll, maxRoll);
             Spring(ref _pitch, ref _pitchVel, pitchTarget, dt);
             Spring(ref _roll, ref _rollVel, rollTarget, dt);
 
