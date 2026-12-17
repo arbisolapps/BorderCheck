@@ -4,10 +4,11 @@ using UnityEngine;
 namespace BorderCheck.Vehicle
 {
     /// <summary>
-    /// The person behind the wheel. A queued car shows only the cheap built-in silhouette; when the officer comes
-    /// close (booth window, pit, bonnet) the realistic driver model takes its place, seated by the head so any model
-    /// height fits the window, and turns its head toward the officer once the window is down. Leaving again swaps the
-    /// silhouette back, so at most one or two full drivers are animated at a time on 2 GB phones.
+    /// The person behind the wheel. Cars further back in the queue show only the cheap built-in silhouette; once a car
+    /// moves up to the entry barrier (<see cref="Feature"/>) the realistic driver model takes its place for good,
+    /// seated by the head so any model height fits the window, and turns its head toward the officer once the window
+    /// is down. Only the car at the barrier, the one being inspected, the pit car and a car leaving carry a full
+    /// driver, so few are animated at a time on 2 GB phones, and the swap happens far from the officer.
     /// </summary>
     public class DriverSeat : MonoBehaviour
     {
@@ -16,9 +17,6 @@ namespace BorderCheck.Vehicle
         [SerializeField] private Vector3 headLocal;
         [SerializeField] private DriverWindowGlass window;
 
-        /// <summary>The full driver shows inside this distance from the camera, the silhouette beyond it.</summary>
-        private const float NearDistance = 7.5f;
-        private const float FarDistance = 9f;
         /// <summary>Beyond this the head no longer follows the officer.</summary>
         private const float LookDistance = 4.5f;
 
@@ -27,7 +25,7 @@ namespace BorderCheck.Vehicle
         private GameObject _driver;
         private Animator _animator;
         private DriverLook _look;
-        private bool _near;
+        private bool _featured, _shown;
         /// <summary>Frames left to re-check the head height once the seated pose is really playing.</summary>
         private int _settle;
 
@@ -46,27 +44,28 @@ namespace BorderCheck.Vehicle
             _traveller = traveller;
         }
 
+        /// <summary>Swaps the silhouette for the realistic driver from now on (the car has reached the barrier).</summary>
+        public void Feature() => _featured = true;
+
         private void Update()
         {
             if (_roster == null || _traveller == null || !_roster.HasModels) return;
-            var cam = Camera.main;
-            if (cam == null) return;
-            float distance = Vector3.Distance(cam.transform.position, transform.TransformPoint(headLocal));
-            bool near = _near ? distance < FarDistance : distance < NearDistance;
-            if (near != _near) Show(near);
+            if (_featured && !_shown) Show();
             if (_look != null)
             {
+                var cam = Camera.main;
+                if (cam == null) return;
+                float distance = Vector3.Distance(cam.transform.position, transform.TransformPoint(headLocal));
                 bool talking = distance < LookDistance && (window == null || window.IsDown);
                 _look.Target = talking ? cam.transform.position : (Vector3?)null;
             }
         }
 
-        private void Show(bool full)
+        private void Show()
         {
-            _near = full;
-            if (full && _driver == null) Spawn();
-            if (_driver != null) _driver.SetActive(full);
-            if (silhouette != null) silhouette.SetActive(!full || _driver == null);
+            _shown = true;
+            Spawn();
+            if (silhouette != null) silhouette.SetActive(_driver == null);
         }
 
         private void Spawn()

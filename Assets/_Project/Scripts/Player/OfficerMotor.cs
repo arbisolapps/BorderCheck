@@ -71,6 +71,10 @@ namespace BorderCheck.Player
         // Scripted walk (development autoplay): the point being walked to and what to face on arrival.
         private Vector3? _walkTarget;
         private Vector3 _walkLookAt;
+        // Eased turn towards a point (TurnToFace).
+        private Vector3? _turnTarget;
+        /// <summary>The eased turn ends once the view is within this many degrees of the target.</summary>
+        private const float TurnDoneAngle = 0.5f;
 
         /// <summary>True while a scripted <see cref="WalkTo"/> is under way.</summary>
         public bool Walking => _walkTarget.HasValue;
@@ -94,6 +98,12 @@ namespace BorderCheck.Player
             float pitch = Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
             look.SetLook(0f, Mathf.Clamp(pitch, -ComfortPitch, ComfortPitch));
         }
+
+        /// <summary>
+        /// Eases the view round to <paramref name="lookAt"/> (a car pulling up). Dragging to look, moving or a scripted
+        /// walk cancels it, so the player is never fought for the camera.
+        /// </summary>
+        public void TurnToFace(Vector3 lookAt) => _turnTarget = lookAt;
 
         /// <summary>Faces the way <paramref name="view"/> looks (used when stepping back from a close-up).</summary>
         public void FaceAlong(Quaternion view)
@@ -136,6 +146,7 @@ namespace BorderCheck.Player
                 desired = ScriptedWalk();
                 shaped = 0f;
             }
+            if (_turnTarget.HasValue) EaseTurn(shaped > 0f);
             if (shaped > 0f)
             {
                 var dir = input / amount;
@@ -159,6 +170,25 @@ namespace BorderCheck.Player
                 Velocity = Time.deltaTime > 0f ? Vector3.ClampMagnitude(moved / Time.deltaTime, Velocity.magnitude) : Velocity;
                 _bobPhase += moved.magnitude / MotionTokens.StepLength * Mathf.PI;
             }
+        }
+
+        private void EaseTurn(bool moving)
+        {
+            if (moving || Blocked || look.IsDragging || _walkTarget.HasValue)
+            {
+                _turnTarget = null;
+                return;
+            }
+            var d = _turnTarget.Value - (transform.position + Vector3.up * eyeHeight);
+            float heading = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            float pitch = Mathf.Clamp(Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -ComfortPitch, ComfortPitch);
+            // Ease out over a slow beat, the same damping the scripted walk turns with.
+            float k = MotionTokens.Damp(MotionTokens.Slow, Time.deltaTime);
+            float current = _baseYaw + look.Yaw;
+            _baseYaw = Mathf.LerpAngle(current, heading, k);
+            look.SetLook(0f, Mathf.Lerp(look.Pitch, pitch, k));
+            if (Mathf.Abs(Mathf.DeltaAngle(_baseYaw, heading)) < TurnDoneAngle && Mathf.Abs(look.Pitch - pitch) < TurnDoneAngle)
+                _turnTarget = null;
         }
 
         private Vector3 ScriptedWalk()

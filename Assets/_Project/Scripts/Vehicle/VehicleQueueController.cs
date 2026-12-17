@@ -299,13 +299,24 @@ namespace BorderCheck.Vehicle
         private void DriveToSlot(VehiclePathMover car, int slot)
         {
             _settled.Remove(car);
+            // The real driver takes over as the car moves up to the barrier, well down the lane from the booth.
+            if (slot == 0) FeatureDriver(car);
             car.FollowPath(new[] { queueSlots[slot] }, () => MarkSettled(car));
         }
 
         private void MarkSettled(VehiclePathMover car)
         {
             _settled.Add(car);
-            if (_queue.Count > 0 && _queue[0] == car) OnVehicleAtEntry?.Invoke(car);
+            if (_queue.Count > 0 && _queue[0] == car)
+            {
+                FeatureDriver(car);
+                OnVehicleAtEntry?.Invoke(car);
+            }
+        }
+
+        private static void FeatureDriver(VehiclePathMover car)
+        {
+            if (car != null && car.TryGetComponent<DriverSeat>(out var seat)) seat.Feature();
         }
 
         private IEnumerator DemoLoop()

@@ -13,7 +13,9 @@ namespace BorderCheck.Player
 {
     /// <summary>
     /// Snap-to-Inspect hotspots. On foot, the nearest hotspot within reach (entry barrier lever, booth desk, the
-    /// stopped car's window, bonnet and boot, the pit bay) offers its actions on the <see cref="ActionBarView"/>;
+    /// stopped car's window, bonnet and boot, the pit bay) offers its actions on the <see cref="ActionBarView"/>.
+    /// The entry barrier can be lifted from anywhere on foot or from the desk (the lever works remotely), and when the
+    /// car stops the officer's view turns to it, leaving the desk close-up if that is where they were;
     /// a close-up hands the camera to a steady anchor with Back to step away. In the bonnet or boot close-up the lid
     /// opens and closes from the bar or by tapping it; a package has to be spotted and tapped in the 3D view to be
     /// seized, and nothing on the bar says whether one is there. Rebuilds the bar only when what it shows changes.
@@ -58,6 +60,37 @@ namespace BorderCheck.Player
         private float _pressTime;
         private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
 
+        /// <summary>Beyond this distance from the stopped car the view is not turned to it.</summary>
+        private const float TurnToCarDistance = 15f;
+
+        private void OnEnable() => queue.OnVehicleArrivedAtBooth += FaceArrivingCar;
+        private void OnDisable() => queue.OnVehicleArrivedAtBooth -= FaceArrivingCar;
+
+        private bool CanLiftEntry => queue.VehicleAtEntry && queue.CurrentVehicle == null;
+
+        private void LiftEntry()
+        {
+            queue.LiftEntryBarrier();
+            _nextRefresh = 0f;
+        }
+
+        /// <summary>The car has pulled up at the stop: turn the officer's view to it.</summary>
+        private void FaceArrivingCar(VehiclePathMover car)
+        {
+            if (car == null || director.Mode == CameraMode.Showcase || (ui != null && ui.PanelOpen)) return;
+            if (director.Mode == CameraMode.Inspect)
+            {
+                // Only the desk close-up looks away from the lane; the others already frame the car.
+                if (director.InspectPreset != InspectionCameraPreset.Desk) return;
+                director.ExitInspect();
+            }
+            var at = car.transform.position + Vector3.up * 1.1f;
+            var d = at - officer.transform.position;
+            d.y = 0f;
+            if (d.sqrMagnitude > TurnToCarDistance * TurnToCarDistance) return;
+            officer.TurnToFace(at);
+        }
+
         private void Update()
         {
             ReadTap();
@@ -82,6 +115,12 @@ namespace BorderCheck.Player
             {
                 var spot = NearestSpot();
                 if (spot != Spot.None) DescribeSpot(spot, out title, out hint);
+                // The barrier lifts from wherever the officer stands; the lever spot already offers it.
+                if (spot != Spot.EntryLever && CanLiftEntry)
+                {
+                    _actions.Add(new ActionBarView.Action("Lift barrier", LiftEntry));
+                    if (title == null) title = "Car at the barrier";
+                }
             }
 
             if (title == null && _actions.Count == 0)
@@ -138,8 +177,8 @@ namespace BorderCheck.Player
             {
                 case Spot.EntryLever:
                     title = "Entry barrier";
-                    if (queue.VehicleAtEntry && queue.CurrentVehicle == null)
-                        _actions.Add(new ActionBarView.Action("Lift barrier", queue.LiftEntryBarrier));
+                    if (CanLiftEntry)
+                        _actions.Add(new ActionBarView.Action("Lift barrier", LiftEntry));
                     else if (queue.CurrentVehicle != null) hint = queue.VehicleAtBooth ? "Decide on the car at the stop first" : "Car pulling in";
                     else hint = queue.QueueCount == 0 ? "No more cars this shift" : "Next car pulling up";
                     break;
@@ -204,6 +243,7 @@ namespace BorderCheck.Player
             switch (preset)
             {
                 case InspectionCameraPreset.Desk:
+                    if (CanLiftEntry) _actions.Add(new ActionBarView.Action("Lift barrier", LiftEntry));
                     _actions.Add(new ActionBarView.Action("Papers", () => ui.OpenPapers(DocumentsView.Page.Passport)));
                     _actions.Add(new ActionBarView.Action("Decree", () => ui.OpenPapers(DocumentsView.Page.Decree)));
                     break;

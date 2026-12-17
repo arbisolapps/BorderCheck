@@ -504,7 +504,7 @@ namespace BorderCheck.UI
             if (t == null)
             {
                 _country.text = "";
-                _passportEmpty.text = "<b>NO PAPERS</b>\n\nNo car is waiting for a decision.\n\nWalk to the entry barrier and lift it to wave the next car in.";
+                _passportEmpty.text = "<b>NO PAPERS</b>\n\nNo car is waiting for a decision.\n\nTap Lift barrier to wave the next car in.";
                 return;
             }
             _country.text = $"REPUBLIC OF {t.country.ToUpperInvariant()}";

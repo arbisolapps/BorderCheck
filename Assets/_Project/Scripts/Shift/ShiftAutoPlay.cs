@@ -83,11 +83,31 @@ namespace BorderCheck.Shift
             {
                 bool first = car == 0;
                 yield return Leave();
-                yield return Walk(entryLever.position, QueueHead, "the entry lever");
-                yield return Until(() => queue.VehicleAtEntry, "a car waiting at the barrier");
-                yield return new WaitForSeconds(0.4f);
-                if (first) yield return Shot("lever");
-                queue.LiftEntryBarrier();
+                // The second car is let in from the booth desk (the lever works from anywhere), which also checks that
+                // the view leaves the desk and turns to the car when it stops. The others use the lever.
+                var desk = car == 1 ? GameObject.Find("Hotspot_BoothDesk") : null;
+                if (desk != null)
+                {
+                    yield return Walk(desk.transform.position, QueueHead, "the booth desk");
+                    yield return Until(() => queue.VehicleAtEntry, "a car waiting at the barrier");
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Shot("queue_head");
+                    director.EnterInspect(InspectionCameraPreset.Desk);
+                    yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.2f);
+                    queue.LiftEntryBarrier();
+                    yield return Until(() => shift.TravellerAt(CarSpot.Stop) != null, "the car at the stop");
+                    yield return new WaitForSeconds(MotionTokens.CameraBlend + 1.2f);
+                    Log($"after the car stopped: camera mode {director.Mode}");
+                    yield return Shot("arrival_turn");
+                }
+                else
+                {
+                    yield return Walk(entryLever.position, QueueHead, "the entry lever");
+                    yield return Until(() => queue.VehicleAtEntry, "a car waiting at the barrier");
+                    yield return new WaitForSeconds(0.4f);
+                    if (first) yield return Shot("lever");
+                    queue.LiftEntryBarrier();
+                }
                 yield return Until(() => shift.TravellerAt(CarSpot.Stop) != null, "the car at the stop");
                 var t = shift.TravellerAt(CarSpot.Stop);
                 var vehicle = queue.CurrentVehicle;
