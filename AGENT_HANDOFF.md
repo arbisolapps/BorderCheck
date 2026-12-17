@@ -1,93 +1,137 @@
-# BorderCheck — Agent Handoff & Context Briefing
+# BorderCheck — Agent Handoff & Context Briefing (Updated 2026-12-17)
 
-> **Read this file first** when continuing **BorderCheck** on another PC or in a new agent session. Everything decided so far is documented here and in `docs/`.
+> **Read this file first** when continuing **BorderCheck** in Claude or on the second PC.
+> **Status:** Visual direction & 6-pillar infrastructure upgrade system are **APPROVED by the user**. Next phase is **Gameplay Pass 1** + **Upgrade System** + **Pixel 7 APK build**.
+> **Note:** Ignore any legacy `NOTES.md`. Where older sections of `docs/GAME_DESIGN_AND_MODEL.md` mention "Tap-to-Walk" or "deferred dynamic weather", **this handoff supersedes them** with the user's finalized decisions below.
 
 ---
 
-## 1. Project Identity & Constraints
+## 1. Project Identity & Hard Constraints
 
 | Item | Finalized Decision |
 |---|---|
-| **Project Name** | `BorderCheck` |
+| **Project Name** | `BorderCheck` (never use `"Contraband Police"` — trademarked) |
 | **GitHub Repo** | `https://github.com/arbisolapps/BorderCheck.git` (branch: `main`) |
-| **Git Author** | `itsaqeeldev <aqeelabbas34@gmail.com>` (collaborator with write access) |
+| **Git Author** | `itsaqeeldev <aqeelabbas34@gmail.com>` |
+| **Local Path (Desktop PC)** | `C:\Users\workw\UnityProjects\BorderCheck` |
 | **Engine & Version** | **Unity `6000.7.0f1` (URP 3D, C#)** — **MUST match exact version on both PCs** |
-| **Target Platforms** | Android (Google Play first, tested on Pixel 7 `panther`) → iOS App Store later from same codebase |
-| **Cash Budget** | **\$0** (User already has Google Play Console, Claude, Gemini, Git, and Android testing device) |
-| **Time Commitment** | **8–12 hours/day** (Target: **21-day sprint** to polished Play Store Closed Testing MVP) |
-| **Setting (decided 2026-12-16)** | **Early-1990s post-Soviet border post**: crumbling ex-Soviet checkpoint of a brand-new fictional country, dusk after rain, mixed Soviet/Western traffic, 90s smuggling boom. Deliberately the *collapse* era, not the 1980s regime of the reference game. Replaces the earlier alpine "Kessel Pass" idea. Full spec in `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` §1. |
-| **Quality Bar** | **High visual polish required** — user explicitly rejected "vibe-coded" / cheap low-poly looks. Use cohesive gritty semi-realistic dusk lighting, real 1K–2K CC0 PBR materials, tactile desk UI, and strong audio/haptic game feel. |
-| **3D Workflow** | Prefer free cars/props that **already have separate doors/hood/trunk/wheels** so Blender UI isn't needed. Use Python (`trimesh` / headless Blender script) for simple scale/pivot fixes if ever required. |
+| **Target Platforms** | Android first (Pixel 7 `panther`, plus **2 GB RAM / older chip compatibility**), iOS App Store later |
+| **Cash Budget** | **\$0** (CC0/MIT/Unity Personal only) |
+| **Setting** | Early-1990s post-Soviet crumbling border checkpoint of a new fictional country; 4 dynamic shift moods (Morning, Golden Hour [default], Rainy Dusk, Night Storm) |
+| **3D / Scene Workflow** | `BorderPost.unity` is **procedurally generated** by `Assets/_Project/Editor/BorderPostSceneBuilder.cs` + helpers (`BuildingKit.cs`, `PostDressing.cs`, `VehiclePrefabs.cs`, `PolyHavenProps.cs`). Never hand-edit `BorderPost.unity` directly or the next rebuild will overwrite your edits. |
 
 ---
 
-## 2. Second PC Setup Checklist (Ryzen 5 7320U, 16 GB RAM)
+## 2. What Is Complete & Approved (Latest Commit Before Handoff: `13c53eb`)
 
-Follow these exact steps on the laptop before opening the project:
-1. Install **Unity Hub** (`winget install --id Unity.UnityHub -e --accept-source-agreements --accept-package-agreements`).
-2. Sign in to Unity Hub with the user's free **Unity Personal** account.
-3. Install **exact Editor version `6000.7.0f1`** with **Android Build Support** (check **OpenJDK** + **Android SDK & NDK Tools**).
-4. Clone the repo:
-   ```bash
-   git clone https://github.com/arbisolapps/BorderCheck.git
-   ```
-5. In Unity Hub → **Projects → Add → Add project from disk** → select `BorderCheck`.
-6. **Laptop Performance Tips (16 GB RAM / Radeon 610M):**
-   - Use `Assets/Settings/Mobile_RPAsset.asset` as the active URP asset for fast preview and accurate Pixel 7 performance.
-   - Keep lightmap baking resolution at `512–1024`.
-   - Close heavy browser tabs during Android Gradle builds.
-7. **2-PC Git Discipline:**
-   - Always `git pull` before opening Unity.
-   - Always save scenes and close Unity (or ensure `.meta` files are flushed) before `git push`.
-   - **One-time fix (2026-12-16):** script `.meta` files were first committed on 2026-12-16. If Unity was opened on the laptop before that, close Unity there, delete the local untracked `Assets/_Project/**/*.meta` files, then `git pull`. Otherwise each PC keeps different script GUIDs and scenes show "Missing script".
-   - Unity 6.7 may auto-add AI packages (`com.unity.ai.assistant`, `com.unity.ai.inference`) on first open. They are not used by BorderCheck: remove them from `Packages/manifest.json` before committing.
+### A. Visual Direction Overhaul (APPROVED by User)
+1. **Tightened Compound & Hero Landmarks (`31498a8`):**
+   - `BorderPostSceneBuilder.cs`: Compacted compound (`EntryZ = -9.5f`, `ExitZ = 15.5f`, `FenceZ = 18.8f`, `PitMin = (6.55, 6.2)`, `PitMax = (7.45, 10.2)`).
+   - Moved `CheckpointBooth_Concrete` onto the inspection island (`x = -1.65, z = 0.3`) facing `+X` straight at the driver's window, with a glowing red desk barrier switch, megaphone, roof fascia, and chimney smoke.
+   - Added hero `OverheadCanopy_Customs` with 3× Poly Haven `hanging_industrial_lamp` fixtures and `T_Fascia_Customs.png`.
+   - Switched skybox from `hausdorf_meadow_2k.hdr` to `dam_road_2k.hdr` (mountain forest backdrop).
+   - Added warm mullioned `T_LitWindow.png` quads on `CustomsOffice` & `DetentionBlock`, `rollershutter_door` + apron light on `SearchHangar`, recessed pit light, relocated `Impound` to `z = -17..-8`, upgraded `ReflectionProbe_Post` to 256px box-projected.
+   - `VehiclePrefabs.cs`: Weathered Soviet paint tints, bright headlights (`intensity 28f` + mist cones), ACES-tuned crimson taillights, soft radial under-car `ContactShadow` quad (`T_ContactShadow.png`), idling `ExhaustVapor` particles (`T_SoftPuff.png`), and properly seated `DriverSilhouette` (including forward cab on GAZ-53).
+2. **4-Mood Anti-Dull Environment & World Life (`6012de6`):**
+   - `Assets/_Project/Scripts/World/ShiftAtmosphereController.cs`: 4 live moods — `Morning`, `GoldenHour` (default hero look), `Dusk`, `NightStorm` (with lightning flash loop). Supports launch arg `-mood morning|goldenhour|dusk|nightstorm`.
+   - World life & color accents: `LaneSignalLight.cs` (Red/Green canopy signals tied to `BarrierArm.IsOpen`), `RotatingBeacon.cs` (amber spinning beacons), `FlagWindWave.cs` (4-segment fluttering flags), booth `ChimneySmoke`, orange/white safety cones, painted blue/red/yellow oil drums, and `+8` saturation in `BorderPost_Volume.asset`.
+   - `Assets/_Project/Editor/ReviewShots.cs` captures both standard shots and `mood_01_morning.png`..`mood_04_night_storm.png` into `Builds/Shots/`.
+3. **Real CC0 Foliage & Forest Horizon (`13c53eb`):**
+   - `Tools/TextureGen/download_nature_props.py` downloaded 4 lightweight (<1 MB) CC0 Poly Haven foliage assets (`shrub_02`, `shrub_03`, `fern_02`, `weed_plant_02`) into `Assets/_Project/Art/Models/PolyHaven/` with packed RGBA `*_diff_1k.png` for double-sided URP alpha cutout (`_AlphaClip = 1`, `_Cutoff = 0.38`, `_Cull = 0` in `PolyHavenProps.cs`).
+   - Removed polka-dot `GrassPatch` tufts and flat `PerimeterHills` wall; replaced thin birch sticks with dense multi-tier `PostDressing.SpruceGrove` (`T_PineBough.png`).
+4. **2 GB RAM / Low-End Device Protection (`6012de6` + `13c53eb`):**
+   - `Assets/_Project/Scripts/Core/DeviceQuality.cs`: High tier = 2× MSAA, 2048 2-cascade soft shadows, `renderScale = 0.92f`, `shadowDistance = 36f`. Low tier (`QualityTier.Low`) sets `QualitySettings.globalTextureMipmapLimit = 1` (~75% less texture VRAM), MSAA 1x, disables ReflectionProbes/post-FX/`TierOptional` foliage & smoke particles while keeping all 4 moods and under-car contact shadows active.
+   - Android **ASTC 6×6** enforced across road, building, prop, foliage, and vehicle texture importers (`ASTC_HDR_6x6` max 1024 on `dam_road_2k.hdr`).
 
----
-
-## 3. What Is Already Built & Pushed
-
-- **Unity `6000.7.0f1` URP project** bootstrapped from `com.unity.template.urp-blank-17.3.2.tgz` (`Assets/`, `Packages/`, `ProjectSettings/`).
-- **Repo hygiene**: Unity `.gitignore`, `.gitattributes`, `README.md`.
-- **7 Milestone 1 Core C# Scripts** (zero external package dependencies, compile cleanly on first open):
-  - `Assets/_Project/Scripts/Core/GameConfig.cs`
-  - `Assets/_Project/Scripts/Core/SaveManager.cs` (includes `SaveData`)
-  - `Assets/_Project/Scripts/Inspection/InspectionTypes.cs`
-  - `Assets/_Project/Scripts/Inspection/NPCDataGenerator.cs`
-  - `Assets/_Project/Scripts/Inspection/InspectionController.cs`
-  - `Assets/_Project/Scripts/Vehicle/VehiclePathMover.cs`
-  - `Assets/_Project/Scripts/Vehicle/InspectionCameraRig.cs`
-  - `Assets/_Project/Scripts/Contraband/ContrabandStash.cs`
+### B. One Tiny Known Visual Cleanup Item
+- In `mood_02_golden_booth.png` / `04_inbound_lane.png`, there is a small stray glowing yellow beacon cylinder sitting near the booth window sill (`CheckpointBooth_Concrete` children near `x = -0.3, y = 1.2`). Remove/reposition it during the next `BorderPostSceneBuilder.cs` update.
 
 ---
 
-## 4. Immediate Next Steps for the Next Agent
+## 3. Finalized Gameplay & Upgrade Blueprint (Build Next!)
 
-1. **Verify Unity `6000.7.0f1` + Android Build Support** on the active PC, open `BorderCheck`, and verify zero console compile errors.
-2. **Import User's Free Asset Store Packs** (Window → Package Manager → My Assets): `DOTween (HOTween v2)`, `Free-FlashLight`, `Yughues Free Concrete Materials`, plus the user's chosen free vehicle/prop/character packs.
-3. **Download Direct CC0 Assets** into `Assets/_Project/Art/` & `Assets/_Project/Audio/`:
-   - `ambientCG.com` 1K Wet Asphalt, Weathered Concrete, Rusted Metal
-   - `polyhaven.com` 2K Dusk/Overcast HDRI skybox
-   - `fonts.google.com` `Courier Prime` (passports) + `Barlow Condensed` (HUD)
-   - `freesound.org` (CC0) stamp thud, paper flip, metallic latch, rain/wind ambience, car idle loop
-4. **Milestone 1 `BorderPost.unity` — greybox done (2026-12-16):**
-   - The scene is generated, never hand-edited: menu **BorderCheck → Build BorderPost Scene (Milestone 1)** (`Assets/_Project/Editor/BorderPostSceneBuilder.cs`). Re-run it after changing the builder; it overwrites the scene, materials, volume profile and `PlaceholderCar.prefab`.
-   - Contents: dusk HDRI sky, exp² fog, ACES/Bloom/Vignette/colour grade, amber floodlights with fake light shafts, wet asphalt with puddles, mud tyre tracks from the smuggler track, booth with half-painted-over emblem, new-state flag, bilingual sign (Cyrillic stencil on the back), power lines, leaning concrete fence, pine line, watchtower, barrier (`BarrierArm`), placeholder car with random paint and 30% mud (`VehicleAppearance`).
-   - `Milestone1Showcase` runs the automatic tour (lift entry, window, hood, trunk, let in or pit) only when launched with `-showcase` or `-view`; without them the officer walks the post. `FpsOverlay` stays for device checks.
-   - Device build: menu **BorderCheck → Build and Run on Android Device** (`AndroidDevBuild.cs`, IL2CPP ARM64, package `com.arbisolapps.bordercheck`). The Pixel 7 connects over wireless ADB.
-   - Built-in modules **Particle System** and **Audio** were disabled in the template and are now enabled in `Packages/manifest.json` (user approved 2026-12-16).
-   - Look pass (2026-12-17): inspection post v2 per `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` §7 — canopy over both lanes with the painted-over CUSTOMS fascia and fluorescent tubes, approach chicane, speed bump, STOP disc, kiosk with roller shutter, chain-link impound, watchtower searchlight (`SearchlightSweep`), furnished booth interior. 21 CC0 Poly Haven models live in `Art/Models/PolyHaven/<id>/` (FBX 1K + `Textures/` with diff, nor_gl and packed `_ms_` maps); `Editor/PolyHavenProps.cs` configures their import (Mesh LODs on) and remaps their materials. Sign, hazard and fence textures come from `Tools/TextureGen/generate_post_textures.py` (Pillow + Bahnschrift, fixed seed).
-   - Concept-art pass (2026-12-17): canopy removed; post rebuilt to the approved concept render per `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` §7 (v3). Procedural dressing in `Editor/PostDressing.cs`; textures from `Tools/TextureGen/generate_vibe_textures.py`. Low-end support: `Core/DeviceQuality` + `TierOptional` (see §7). Review shots: BorderCheck > Capture Review Shots, `08_concept_angle` matches the concept. Not yet measured on the Pixel (wireless adb was down).
-   - Review renders: menu **BorderCheck/Capture Review Shots** writes 7 fixed 20:9 shots to `Builds/Shots/` (git-ignored); **BorderCheck/Log Prop Bounds** lists where every Poly Haven prop actually landed.
-   - Gotchas: never overwrite a Poly Haven model's root scale (centimetre FBX files carry x100 there). `desk_lamp_arm_01` was dropped: its rig has nested scales that throw a part 15 m into the sky. Moving parts (barrier arm, searchlight) must not be static or Android static batching bakes them in place.
-   - Next for M1: swap the placeholder car for the shortlisted models (needs the user's Sketchfab downloads).
-5. **Controls decision (2026-12-17):** tap-to-walk between walk points + fixed close-up inspection cameras; never a virtual joystick. Spec in `docs/GAME_DESIGN_AND_MODEL.md` §1 and `docs/TECHNICAL_ARCHITECTURE.md` (`Player/`). Evidence in `docs/MARKET_RESEARCH.md`. Adds roughly a week to Milestone 2 (estimate).
-6. **Build Milestone 2 (Days 4–7):**
-   - Tap-to-walk: `WalkPoint`, `WalkGraph`, `TapToWalkController`, `LookDragInput`, `CameraModeDirector`, `OfficerActions`, `UI/ActionBarView` — done 2026-12-17 and played through on the Pixel (walk, re-tap, look, both barriers, pit, turn back, bonnet and boot lids, cargo close-up).
-   - Tactile Passport + Cargo Manifest UI (`DocumentsView`), live 3D mugshot (`RenderTexture`), stamp slam + checklist (`ReportPanel`), 6 rules, `Let In` / `Turn Back` / `Arrest` wired to `InspectionController`.
+### A. Controls & Inspection Flow (Replaces `TapToWalkController`)
+User explicitly decided against amber tap-to-walk ground rings and against clunky/twitchy joysticks (see `docs/MARKET_RESEARCH.md`):
+- **Movement:** **Weighted FPS Virtual Joystick** on the left half of the screen (~2.4 m/s calm walking speed, gentle acceleration/deceleration curve, subtle head-bob) + **Right-half touch drag to look** (`LookDragInput`). Keep the player bounded inside the compound via `CharacterController` + simple perimeter colliders.
+- **Snap-to-Inspect Close-Ups:** Approaching an interactive hotspot (or tapping its crisp context button when nearby: `Driver Window`, `Bonnet`, `Boot / Cargo`, `Under-Car Pit`, `Booth Desk / Barrier Switch`) smoothly transitions `CameraModeDirector` / `InspectionCameraRig` into a **steady, hands-free close-up anchor** so document inspection, UV flashlight sweeps, and crowbar tapping never fight movement. Include a clean `Back / Step Away` button.
+- **Zero Wait Timers & Fair Monetization:** No 5-min/2-hr wait gates, no energy hard-locks, voluntary Rewarded Ads only (e.g., 2× shift bonus).
+
+### B. Core Inspection Loop & Tactical TMP UI
+Replace the temporary `LegacyRuntime.ttf` `UiTheme`/`ActionBarView` with crisp **TextMeshPro (TMP)** UI (using `Courier Prime` for documents & `Barlow Condensed` for tactical HUD):
+1. **Top Tactical HUD:** `DAY 1 | $250 | Cars: 2/5 | Mood icon` + compact tool bar (`Documents`, `UV Torch`, `Crowbar/Knife`, `Radio Log`, `Daily Decree`, `Upgrades`).
+2. **Physical Desk Documents (`DocumentsView`):** Large, high-contrast, easy-to-read **Passport**, **Vehicle Registration / Cargo Manifest**, and **Daily Decree** pinned on the clipboard, plus a live 3D mugshot (`RenderTexture` or crisp driver portrait). Tap mismatched fields to mark discrepancies (date expired, wrong plate, banned entry reason, misspelled name, wanted smuggler match via crackling **Booth Radio Bulletin**).
+3. **Physical Vehicle & Contraband Search:**
+   - Open hood, trunk, or GAZ-53 cargo doors (`VehicleAppearance` / `VehicleRig` animated lids).
+   - Spawn real 3D contraband props (`Cash`, `Alcohol`, `Tobacco`, `Drugs` inside `ContrabandStash` zones: hood, trunk, spare tire/panel, cargo crates, under-car pit).
+   - **UV Flashlight** reveals secret smuggler UV stamp/markings on suspicious panels/crates; **Crowbar / Knife** cracks open stashes with tactile tap + audio + haptic feedback.
+4. **Decision & Physical Stamp Slam:** `APPROVE` (green stamp → lift exit barrier), `DENY / TURN BACK` (red stamp → U-turn out), `WAVE TO PIT` (pull car into side pit bay to inspect undercarriage or juggle 2 cars), `ARREST` (escort/send to Detention Block + confiscate contraband to Impound).
+5. **Day-by-Day Escalation (4–5 cars/shift):**
+   - **Day 1:** Passports, Plates, Daily Decree (Morning / Golden Hour).
+   - **Day 2:** Trunk/Bonnet search + Crowbar/Knife + Arrests.
+   - **Day 3:** UV Flashlight + hidden panels + Rainy Dusk shifts.
+   - **Day 4:** Driver Bribes (Accept for risky cash vs. Arrest!) + GAZ-53 Cargo Trucks + Night Storm shifts.
+   - **Day 5:** Under-Car Pit Bay checks + waving vehicles aside.
+   - **Day 6+:** K-9 Sniffer Dog + multi-layer smugglers.
+
+### C. Approved 6-Pillar Infrastructure Upgrade System (Visual + Mechanical)
+Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/World/PostUpgradeController.cs` so every upgrade **visibly transforms `BorderPost.unity` AND changes gameplay**:
+
+| Pillar | `SaveData` Field (0–3) | Visual Progression (`Tier_0` → `Tier_3` in `BorderPost.unity`) | Mechanical Gameplay Impact |
+|---|---|---|---|
+| **1. Road & Inbound Lanes** | `roadLevel` | Lv 0 cracked mud-edged tarmac + puddles → Lv 1–2 patched asphalt + lane stripes + curbs → Lv 3 clean dark highway apron + reflective markers + 2-stage queue | Faster car pull-in speed (`VehicleQueueController`), higher daily traffic cap, and **muddy smuggler tire tracks** pop visually on clean asphalt |
+| **2. Guard Booth & Barriers** | `boothLevel` | Lv 0 rusty manual lever outside → Lv 1–2 electric desk barrier switch + intercom → Lv 3 reinforced booth + **auto-plate scanner** & red mismatch LED + dual-gate remote | Saves walking outside for every car; Lv 3 auto-flags plate mismatches on the desk |
+| **3. Canopy & Floodlights** | `canopyLevel` | Lv 0 dim single bulb / bare posts → Lv 1–2 full CUSTOMS canopy + 3 cage lamps + Red/Green lane signals → Lv 3 bright LED floodlights + under-canopy UV strip | Massively improves visibility inside trunks/cabins during **Dusk** & **Night Storm** shifts |
+| **4. Search Hangar & Pit Bay** | `hangarLevel` | Lv 0 open outdoor pit → Lv 1–2 covered Search Hangar + bright pit worklights + tool rack → Lv 3 hydraulic lift / **X-ray scanner gate** (outlines 1 contraband zone on trucks) + fast tool repair bench | Lets you wave suspicious cars/trucks into side bay; Lv 3 cuts GAZ-53 cargo search time in half |
+| **5. Contraband Impound** | `storageLevel` | Lv 0 small wire pen (5 crates) → Lv 1–2 roofed warehouse (15 crates) → Lv 3 armored vault (35 crates) + auto-dispatch convoy | Higher capacity (no mid-shift full-storage interruptions) + **+25% contraband bounty** |
+| **6. Detention & Security** | `prisonLevel` / `securityLevel` | Lv 0 2 cramped cells → Lv 1–2 5 reinforced cells + watchtower searchlight → Lv 3 10 cells + **K-9 Sniffer Dog kennel** at booth | Watchtower deters runners; **Sniffer Dog** barks near the exact zone (`Hood`/`Trunk`/`Cargo`/`Pit`) holding hidden contraband |
+
+- **2 GB RAM Implementation Rule:** Do **NOT** create separate scenes per upgrade level. Use `Tier_0`..`Tier_3` child groups inside `BorderPost.unity` (`SetActive(tier == activeTier)`) + material swaps on the existing road mesh. Play a crisp 2-second camera pan + dust puff + construction clank SFX on purchase (no fake mobile build timers).
 
 ---
 
-## 5. Additional Reference Docs in This Repo
-- `docs/GAME_DESIGN_AND_MODEL.md` — Full core loop, meta loop, economy, retention, and monetization blueprint.
-- `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` — Art direction, lighting recipe, and verified \$0 asset links.
-- `docs/TECHNICAL_ARCHITECTURE.md` — C# architecture, namespaces, scene hierarchy, and Milestone 2–5 script plan.
+## 4. Recommended Implementation Order for Claude
+
+1. **Milestone A — Controls + Core Playable Loop (Gameplay Pass 1):**
+   - Clean up the stray yellow beacon on the booth sill (`BorderPostSceneBuilder.cs`).
+   - Replace `TapToWalkController` / amber walk rings with **Weighted FPS Virtual Joystick** + `CharacterController` + **Snap-to-Inspect** anchors.
+   - Wire `InspectionController`, `NPCDataGenerator`, `VehicleQueueController`, `ShiftAtmosphereController`, and `SaveManager` into a complete end-to-end 4–5 car shift loop (Day 1 → Shift Summary → Day 2).
+   - Build crisp **TMP UI**: Top Tactical HUD, legible **Passport / Manifest / Daily Decree** desk panel, **Radio Bulletin** subtitle/log, physical **APPROVE / DENY / PIT / ARREST** stamp slam + haptics, and **End-of-Shift Summary**.
+2. **Milestone B — 3D Contraband, Tools & Audio Feel:**
+   - Add interactive 3D contraband props (`Cash`, `Alcohol`, `Tobacco`, `Drugs`) inside Hood/Trunk/Cargo/Pit (`ContrabandStash`), working **UV Flashlight** beam/reveal, and **Crowbar/Knife** crack-open interaction.
+   - Add free CC0 audio SFX into `Assets/_Project/Audio/` (stamp thud, paper flip, metallic barrier clang, car idle/drive, rain/wind ambience, radio static, crowbar pry, dog bark).
+3. **Milestone C — 6-Pillar Infrastructure Upgrade System:**
+   - Extend `SaveData` & `GameConfig`, build `PostUpgradeController.cs` + `UpgradeBoardView` (accessible at booth desk or between shifts), author `Tier_0..Tier_3` toggles & road material swaps in `BorderPostSceneBuilder.cs`, and wire all 6 mechanical hooks (including Lv 3 Plate Scanner, X-Ray outline, and K-9 Sniffer Dog).
+4. **Milestone D — Pixel 7 Live Device Build & Profiling:**
+   - Install **Android Build Support** (OpenJDK + SDK & NDK) for Unity `6000.7.0f1` on this PC (see §5 below), then run **BorderCheck → Build and Run on Android Device** (`AndroidDevBuild.cs`, package `com.arbisolapps.bordercheck`) targeting Pixel 7 (`-s adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp`). Verify 60 FPS on Pixel 7 and test `QualityTier.Low` memory footprint (<450 MB RSS for 2 GB devices).
+
+---
+
+## 5. Dev Tooling, Automation & Gotchas on This PC
+
+- **Automated Unity Rebuild & Screenshot Pipeline:**
+  - `Assets/_Project/Editor/CommandFileRunner.cs` watches `Temp/BorderCheckCommand.txt` whenever Unity `6000.7.0f1` is open in **Edit Mode** (it skips while in Play Mode!).
+  - Run `& 'C:\Users\workw\UnityProjects\BorderCheck\Tools\Dev\cycle.ps1'` from PowerShell to focus Unity, wait for compilation, run `BorderCheck/Build BorderPost Scene (Milestone 1)`, and render all review + 4-mood shots to `Builds/Shots/`.
+- **Desktop Path (OneDrive):** On this Windows PC, Desktop is `C:\Users\workw\OneDrive\Desktop` (`[Environment]::GetFolderPath('Desktop')`), NOT `C:\Users\workw\Desktop`.
+- **Android Build Support Status (Desktop PC):**
+  - `C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\PlaybackEngines\AndroidPlayer` is **not installed yet** on this PC.
+  - Unity Hub 4.0.3 (`C:\Program Files\WindowsApps\UnityTechnologies.UnityHub_4.0.3.65535_x64__2vrhnee42bhxm\app\Unity Hub.exe`) removed CLI `install-modules`; install Android modules via Unity Hub UI (*Installs → 6000.7.0f1 → Add Modules → Android Build Support + OpenJDK + Android SDK & NDK Tools*) or via Unity's new standalone `unity` CLI (`irm https://unity.com/install.ps1 | iex`).
+- **ADB Device Selection:** Two Android devices may be connected (`adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp` = **Pixel 7**, `RZCX727QWCX` = Samsung). Always target Pixel 7 explicitly with `-s adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp`.
+- **Poly Haven & Unity Gotchas:**
+  - Never overwrite a Poly Haven model's root scale (cm FBX files carry `×100` there).
+  - Never mark moving parts (`BarrierArm`, `SearchlightSweep`, `RotatingBeacon`, `FlagWindWave`) as `Static` or Android static batching freezes them.
+  - `desk_lamp_arm_01` was intentionally dropped (broken nested rig scale).
+  - Unity `6000.7` may auto-add `com.unity.ai.*` packages to `Packages/manifest.json` — keep them removed before committing.
+- **2-PC Git Discipline (Desktop + Ryzen 5 7320U / 16 GB RAM Laptop):**
+  - Always `git pull` before opening Unity; always commit `.meta` files together with assets; keep exact Unity `6000.7.0f1` on both machines.
+
+---
+
+## 6. Key Reference Files in This Repo
+- `CLAUDE.md` — Concise project rules for Claude.
+- `docs/MARKET_RESEARCH.md` — Competitor review analysis (why we chose weighted FPS joystick + Snap-to-Inspect + zero wait timers + big TMP fonts).
+- `docs/GAME_DESIGN_AND_MODEL.md` — Full economy, documents, rules, and signature 1990s features (Radio Bulletins, Mud Tracks, Daily Decree).
+- `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` — Art direction, lighting recipe, and free CC0 asset sources.
+- `docs/TECHNICAL_ARCHITECTURE.md` — Namespaces, scene hierarchy, and C# script layout.
+- `Assets/_Project/Editor/BorderPostSceneBuilder.cs` — Master procedural scene generator.
+- `Assets/_Project/Scripts/World/ShiftAtmosphereController.cs` — 4-mood atmosphere system.
+- `Assets/_Project/Scripts/Core/DeviceQuality.cs` — 2 GB RAM / Low-Mid-High quality tier manager.
