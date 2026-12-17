@@ -651,7 +651,6 @@ namespace BorderCheck.EditorTools
 
             BuildAtmosphere(parent, m);
             BuildLandscape(parent, m);
-            BuildPerimeterHills(parent, m);
             BuildStory(parent, m);
             BuildReflectionProbe(parent);
         }
@@ -967,23 +966,26 @@ namespace BorderCheck.EditorTools
             }
         }
 
-        /// <summary>Birch forest, distant pylons, razor wire, anti-tank hedgehogs and weeds.</summary>
+        /// <summary>Layered spruce/pine forest framing the border post, distant pylons, razor wire, hedgehogs, and real Poly Haven shrubs/ferns.</summary>
         private static void BuildLandscape(Transform parent, Mats m)
         {
             var root = new GameObject("Landscape").transform;
             root.SetParent(parent);
 
-            var woods = new GameObject("Birches").transform;
+            var woods = new GameObject("Forest").transform;
             woods.SetParent(root);
-            // Groves stay clear of the road (x -7.5..4) and the watchtower (x -18..-16, z 21..23).
-            PostDressing.BirchGrove(woods, new Vector3(-32f, 0f, 0f), new Vector2(24f, 120f), 70, 11);
-            PostDressing.BirchGrove(woods, new Vector3(34f, 0f, 10f), new Vector2(20f, 100f), 50, 23);
-            PostDressing.BirchGrove(woods, new Vector3(-24f, 0f, 50f), new Vector2(14f, 20f), 18, 37);
-            // A few strays close to the post break up the tree line.
-            PostDressing.Birch(woods, new Vector3(-11f, 0f, -27f), 10.5f, 41);
-            PostDressing.Birch(woods, new Vector3(-10.4f, 0f, -24.6f), 8.2f, 42);
-            PostDressing.Birch(woods, new Vector3(9.6f, 0f, 7.5f), 11.5f, 43);
-            PostDressing.Birch(woods, new Vector3(23f, 0f, -18f), 9f, 44);
+            // Dense Eastern-European spruce/pine belts bridging the flat ground seamlessly into dam_road_2k.hdr's mountain tree-line.
+            PostDressing.SpruceGrove(woods, new Vector3(-28f, 0f, 6f), new Vector2(22f, 96f), 42, 211, 9.5f, 16f);
+            PostDressing.SpruceGrove(woods, new Vector3(31f, 0f, 8f), new Vector2(18f, 92f), 34, 223, 9.5f, 16f);
+            PostDressing.SpruceGrove(woods, new Vector3(-22f, 0f, 34f), new Vector2(28f, 24f), 20, 237, 10f, 16.5f);
+            PostDressing.SpruceGrove(woods, new Vector3(24f, 0f, 34f), new Vector2(28f, 24f), 18, 249, 10f, 16.5f);
+            // Hero close-range pines framing the watchtower, customs office and approach road.
+            PostDressing.Spruce(woods, new Vector3(-16.5f, 0f, 5.5f), 12.5f, 301);
+            PostDressing.Spruce(woods, new Vector3(-18.5f, 0f, 18.0f), 14.0f, 302);
+            PostDressing.Spruce(woods, new Vector3(-12.5f, 0f, -24.5f), 11.5f, 303);
+            PostDressing.Spruce(woods, new Vector3(23.5f, 0f, -15.5f), 12.0f, 304);
+            PostDressing.Spruce(woods, new Vector3(11.5f, 0f, 23.5f), 13.5f, 305);
+            PostDressing.Spruce(woods, new Vector3(-11.0f, 0f, 23.0f), 12.0f, 306);
 
             var power = new GameObject("Pylons").transform;
             power.SetParent(root);
@@ -1002,25 +1004,42 @@ namespace BorderCheck.EditorTools
             PostDressing.Hedgehog(defence, new Vector3(-10.2f, 0f, -20f), 48f);
             PostDressing.Hedgehog(defence, new Vector3(8.2f, 0f, 2.4f), 33f);
 
-            // Weeds are cosmetic overdraw: off on low-end devices.
-            var weeds = new GameObject("Weeds").transform;
-            weeds.SetParent(root);
-            weeds.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
-            // Right verge weeds stop short of the guard booth on its plinth (z -11.4..-7.2).
-            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, -23f), new Vector2(2.2f, 18f), 32, 101);
-            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, 1f), new Vector2(2.2f, 14f), 25, 113);
-            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, 27f), new Vector2(2.2f, 18f), 32, 102);
-            PostDressing.GrassPatch(weeds, new Vector3(-9.2f, 0f, 0f), new Vector2(2.6f, 60f), 90, 103);
-            PostDressing.GrassPatch(weeds, new Vector3(-3.6f, 0f, -2f), new Vector2(0.5f, 9f), 18, 104);
-            PostDressing.GrassPatch(weeds, new Vector3(16f, 0f, -5.5f), new Vector2(8f, 12f), 50, 105);
-            PostDressing.GrassPatch(weeds, new Vector3(-12f, 0f, -26f), new Vector2(4f, 6f), 24, 106);
-            // Sparse field grass so the open ground between road and birch belts is not a flat mud plane.
-            PostDressing.GrassPatch(weeds, new Vector3(-17f, 0f, -20f), new Vector2(6f, 50f), 160, 107);
-            PostDressing.GrassPatch(weeds, new Vector3(-17f, 0f, 30f), new Vector2(6f, 40f), 120, 108);
-            PostDressing.GrassPatch(weeds, new Vector3(11.5f, 0f, -42f), new Vector2(5f, 30f), 90, 109);
-            PostDressing.GrassPatch(weeds, new Vector3(12f, 0f, 45f), new Vector2(6f, 16f), 60, 110);
-            PostDressing.GrassPatch(weeds, new Vector3(-10f, 0f, -62f), new Vector2(5f, 40f), 100, 111);
-            PostDressing.GrassPatch(weeds, new Vector3(8f, 0f, -70f), new Vector2(5f, 40f), 100, 112);
+            // Real CC0 Poly Haven shrubs, ferns and weeds clustered naturally along fence bases, ditch verges and building corners.
+            // Tagged Medium+ so 2 GB Low-tier phones skip decorative ground flora automatically.
+            var flora = new GameObject("Foliage_PolyHaven").transform;
+            flora.SetParent(root);
+            flora.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+
+            var clusters = new (string id, Vector3 pos, float yaw, float scale)[]
+            {
+                // Left concrete fence verge & watchtower base
+                ("shrub_02", new Vector3(-12.2f, 0f, -16.0f), 20f, 1.35f),
+                ("shrub_03", new Vector3(-12.6f, 0f, -14.2f), 110f, 1.15f),
+                ("fern_02",  new Vector3(-11.4f, 0f, -14.8f), 45f, 1.1f),
+                ("shrub_02", new Vector3(-12.4f, 0f, -4.5f), 75f, 1.4f),
+                ("weed_plant_02", new Vector3(-11.5f, 0f, -3.2f), 15f, 1.0f),
+                ("shrub_03", new Vector3(-12.5f, 0f, 5.8f), 200f, 1.3f),
+                ("shrub_02", new Vector3(-13.2f, 0f, 12.2f), 40f, 1.55f),
+                ("fern_02",  new Vector3(-13.8f, 0f, 14.5f), 160f, 1.25f),
+                ("shrub_03", new Vector3(-11.8f, 0f, 17.5f), 310f, 1.4f),
+
+                // Right verge along hangar, customs office, impound & border fence
+                ("shrub_02", new Vector3(10.8f, 0f, -8.2f), 130f, 1.25f),
+                ("weed_plant_02", new Vector3(10.1f, 0f, -7.4f), 20f, 0.95f),
+                ("shrub_03", new Vector3(11.4f, 0f, 2.6f), 60f, 1.2f),
+                ("fern_02",  new Vector3(10.5f, 0f, 3.2f), 220f, 1.05f),
+                ("shrub_02", new Vector3(10.8f, 0f, 13.0f), 290f, 1.35f),
+                ("shrub_03", new Vector3(11.6f, 0f, 17.4f), 85f, 1.4f),
+                ("shrub_02", new Vector3(9.4f, 0f, -24.5f), 170f, 1.45f),
+                ("fern_02",  new Vector3(8.5f, 0f, -23.4f), 30f, 1.1f),
+                ("weed_plant_02", new Vector3(6.2f, 0f, 4.4f), 110f, 0.9f),
+                ("weed_plant_02", new Vector3(-3.8f, 0f, -4.0f), 250f, 0.85f),
+            };
+            for (int i = 0; i < clusters.Length; i++)
+            {
+                var (id, pos, yaw, sc) = clusters[i];
+                PolyHavenProps.Place(id, flora, pos, yaw, 0f, PolyHavenProps.Align.Bottom, castShadows: false, scale: sc, name: $"{id}_{i}");
+            }
         }
 
         /// <summary>One realtime probe rendered once at startup, box-projected under the canopy so wet asphalt and cars reflect the warm lamps.</summary>

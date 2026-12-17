@@ -142,6 +142,112 @@ namespace BorderCheck.EditorTools
             return root;
         }
 
+        /// <summary>
+        /// Full-bodied Eastern-European Spruce/Pine tree: dark tapering trunk with 6–8 stacked radiating tiers of drooping
+        /// conifer boughs (T_PineBough.png) tapering to a natural spire. ~220 triangles, mobile-friendly and lush.
+        /// </summary>
+        public static GameObject Spruce(Transform parent, Vector3 pos, float height, int seed)
+        {
+            EnsureFolders();
+            var rng = new System.Random(seed);
+
+            var trunk = new MeshBuilder(1);
+            float lean = height * F(rng, 0.005f, 0.025f);
+            float leanYaw = F(rng, 0f, 360f) * Mathf.Deg2Rad;
+            var leanDir = new Vector3(Mathf.Cos(leanYaw), 0f, Mathf.Sin(leanYaw));
+            float r0 = height * 0.022f + 0.06f;
+            var pts = new[]
+            {
+                Vector3.zero,
+                leanDir * (lean * 0.25f) + Vector3.up * (height * 0.35f),
+                leanDir * (lean * 0.65f) + Vector3.up * (height * 0.72f),
+                leanDir * lean + Vector3.up * (height * 0.96f),
+            };
+            trunk.Tube(0, pts, new[] { r0, r0 * 0.65f, r0 * 0.32f, 0.02f }, 6, 0.4f, 1f);
+
+            var foliage = new MeshBuilder(1);
+            int tiers = Mathf.Clamp(Mathf.RoundToInt(height * 1.05f), 9, 14);
+            float baseFrac = F(rng, 0.12f, 0.18f);
+            float maxRadius = height * F(rng, 0.22f, 0.28f);
+
+            for (int tier = 0; tier < tiers; tier++)
+            {
+                float tf = tier / (float)(tiers - 1); // 0 = lowest wide tier, 1 = top spire
+                float y = height * Mathf.Lerp(baseFrac, 0.96f, tf);
+                float radius = maxRadius * Mathf.Lerp(1.0f, 0.18f, Mathf.Pow(tf, 0.78f));
+                int boughs = tf > 0.8f ? 4 : (tf > 0.45f ? 5 : 6);
+                float yawBase = tier * 43f + F(rng, 0f, 40f);
+                var center = leanDir * (lean * Mathf.Lerp(baseFrac, 0.96f, tf)) + Vector3.up * y;
+
+                for (int b = 0; b < boughs; b++)
+                {
+                    float yaw = yawBase + (360f / boughs) * b + F(rng, -16f, 16f);
+                    float droop = Mathf.Lerp(32f, 18f, tf) + F(rng, -5f, 6f);
+                    float bLen = radius * F(rng, 0.98f, 1.22f);
+                    float bWid = bLen * F(rng, 0.85f, 1.08f);
+                    var dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                    var bCentre = center + dir * (bLen * 0.42f) + Vector3.down * (bLen * 0.18f);
+                    var rot = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(90f + droop, 0f, F(rng, -12f, 12f));
+                    var n = (dir * 0.65f + Vector3.up * 0.75f).normalized;
+                    foliage.Card(0, bCentre, rot, bWid, bLen, n);
+                    if (tf < 0.85f && b % 2 == 0)
+                    {
+                        var sideRot = Quaternion.Euler(0f, yaw + 90f, 0f) * Quaternion.Euler(F(rng, -10f, 10f), 0f, -droop);
+                        foliage.Card(0, bCentre, sideRot, bLen * 0.9f, bWid * 0.62f, n);
+                    }
+                }
+            }
+            // Compact natural crown tip
+            var topPos = leanDir * lean + Vector3.up * (height * 0.965f);
+            foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f), 0f), height * 0.08f, height * 0.09f, Vector3.up);
+            foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f) + 90f, 0f), height * 0.08f, height * 0.09f, Vector3.up);
+
+            string key = $"Spruce_s{seed}_h{Mathf.RoundToInt(height * 10f)}";
+            var trunkMesh = SaveMesh(trunk.ToMesh(key + "_Trunk", false), key + "_Trunk");
+            var foliageMesh = SaveMesh(foliage.ToMesh(key + "_Foliage", false), key + "_Foliage");
+
+            var root = new GameObject($"Spruce_{seed}");
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+
+            var trunkGo = MeshObject("Trunk", root.transform, trunkMesh, new[] { SpruceBarkMat() }, true, true);
+            var leafGo = MeshObject("Foliage", root.transform, foliageMesh, new[] { PineBoughMat() }, false, true);
+            var tint = new Color(F(rng, 0.78f, 1.04f), F(rng, 0.84f, 1.06f), F(rng, 0.78f, 1.02f), 1f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", tint);
+            leafGo.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+            MarkStatic(trunkGo);
+            MarkStatic(leafGo);
+            return root;
+        }
+
+        /// <summary>Scatters lush spruce/pine trees in a rectangle with natural spacing and varied heights.</summary>
+        public static void SpruceGrove(Transform parent, Vector3 centre, Vector2 size, int count, int seed,
+            float minHeight = 8.5f, float maxHeight = 15.5f)
+        {
+            var rng = new System.Random(seed);
+            var container = new GameObject($"SpruceGrove_{seed}");
+            container.transform.SetParent(parent, false);
+            container.transform.position = centre;
+
+            var placed = new List<Vector2>();
+            const float minSpacing = 2.8f;
+            int attempts = count * 40;
+            for (int i = 0; i < attempts && placed.Count < count; i++)
+            {
+                var p = new Vector2(centre.x + F(rng, -0.5f, 0.5f) * size.x, centre.z + F(rng, -0.5f, 0.5f) * size.y);
+                bool tooClose = false;
+                for (int k = 0; k < placed.Count; k++)
+                {
+                    if ((placed[k] - p).sqrMagnitude < minSpacing * minSpacing) { tooClose = true; break; }
+                }
+                if (tooClose) continue;
+                placed.Add(p);
+                float h = F(rng, minHeight, maxHeight);
+                Spruce(container.transform, new Vector3(p.x, centre.y, p.y), h, seed * 1009 + placed.Count * 7919);
+            }
+        }
+
         /// <summary>Scatters birches in a rectangle (centre and size in X/Z) with about 1.5 m minimum spacing.</summary>
         public static void BirchGrove(Transform parent, Vector3 centre, Vector2 size, int count, int seed,
             float minHeight = 7f, float maxHeight = 13f)
@@ -518,6 +624,12 @@ namespace BorderCheck.EditorTools
         }
 
         // ---------------------------------------------------------------- materials
+
+        private static Material SpruceBarkMat() => Mat("M_Vibe_SpruceBark", m =>
+            SetLit(m, null, Hex("#2C221B"), 0.08f, 0f, null));
+
+        private static Material PineBoughMat() => Mat("M_Vibe_PineBough", m =>
+            SetCutout(m, VibeTexture("T_PineBough.png", true, false), 0.12f, new Color(0.88f, 0.94f, 0.86f)));
 
         private static Material BarkMat() => Mat("M_Vibe_BirchBark", m =>
             // Mid grey tint: at full white the trunks glow like sticks against the dark crowns at dusk.

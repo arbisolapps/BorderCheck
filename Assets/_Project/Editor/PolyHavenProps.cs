@@ -84,11 +84,13 @@ namespace BorderCheck.EditorTools
             string file = System.IO.Path.GetFileName(path);
             bool normal = file.Contains("_nor_");
             bool linear = file.Contains("_ms_") || file.Contains("_mask");
+            bool foliageCutout = file.EndsWith("_diff_1k.png");
 
             bool changed = false;
             if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
             if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; changed = true; }
             if (!normal && ti.sRGBTexture == linear) { ti.sRGBTexture = !linear; changed = true; }
+            if (foliageCutout && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
             var android = ti.GetPlatformTextureSettings("Android");
             if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != 1024)
             {
@@ -162,16 +164,24 @@ namespace BorderCheck.EditorTools
             var ms = LoadTex(texDir, set, "ms");
             var emi = LoadTex(texDir, set, "emissive");
 
+            bool isFoliage = id.StartsWith("shrub_") || id.StartsWith("fern_") || id.StartsWith("weed_");
             m.SetTexture("_BaseMap", diff);
-            m.SetColor("_BaseColor", Color.white);
+            m.SetColor("_BaseColor", isFoliage ? new Color(0.82f, 0.86f, 0.80f) : Color.white);
             m.SetTexture("_BumpMap", nor);
             SetKeyword(m, "_NORMALMAP", nor != null);
             m.SetTexture("_MetallicGlossMap", ms);
             SetKeyword(m, "_METALLICSPECGLOSSMAP", ms != null);
             m.SetFloat("_SmoothnessTextureChannel", 0f);
             m.SetFloat("_Metallic", 0f);
-            // With a packed map URP multiplies its alpha by _Smoothness; slightly boosted for the wet night look.
-            m.SetFloat("_Smoothness", ms != null ? 1f : 0.35f);
+            m.SetFloat("_Smoothness", ms != null ? 1f : (isFoliage ? 0.14f : 0.35f));
+
+            m.SetFloat("_AlphaClip", isFoliage ? 1f : 0f);
+            m.SetFloat("_Cutoff", 0.38f);
+            SetKeyword(m, "_ALPHATEST_ON", isFoliage);
+            m.SetOverrideTag("RenderType", isFoliage ? "TransparentCutout" : "Opaque");
+            m.renderQueue = isFoliage ? (int)RenderQueue.AlphaTest : (int)RenderQueue.Geometry;
+            m.SetFloat("_Cull", isFoliage ? 0f : 2f);
+            m.doubleSidedGI = isFoliage;
 
             if (emi != null)
             {
