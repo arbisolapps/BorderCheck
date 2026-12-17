@@ -80,7 +80,12 @@ namespace BorderCheck.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var cam = Object.FindAnyObjectByType<InspectionCameraRig>();
-            BuildRain(cam.transform, mats);
+            var rain = BuildRain(cam.transform, mats);
+            var weather = new GameObject("Weather").AddComponent<WeatherController>();
+            weather.transform.SetParent(managers.transform);
+            var weatherSo = new SerializedObject(weather);
+            weatherSo.FindProperty("rain").objectReferenceValue = rain;
+            weatherSo.ApplyModifiedPropertiesWithoutUndo();
             var showcase = new GameObject("Milestone1Showcase", typeof(Showcase.FpsOverlay)).AddComponent<Showcase.Milestone1Showcase>();
             showcase.transform.SetParent(managers.transform);
             var showSo = new SerializedObject(showcase);
@@ -121,13 +126,15 @@ namespace BorderCheck.EditorTools
                 bool isColor = path.EndsWith("_Color.jpg") || isGenerated;
                 bool changed = false;
 
-                if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
+                // Road layout textures span a whole 11.5 m x 20 m tile, so they keep 2048 along the road.
+                int maxSize = path.Contains("RoadMacro") ? 2048 : 1024;
+                if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; changed = true; }
                 if (isNormal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; changed = true; }
                 if (!isNormal && ti.sRGBTexture != isColor) { ti.sRGBTexture = isColor; changed = true; }
                 if (isGenerated)
                 {
                     // Signs are clamped; stripes and the fence mesh tile.
-                    bool tiles = ContainsAny(path, "HazardStripes", "ChainLink", "Bark", "Corrugated", "Rust", "Cracks");
+                    bool tiles = ContainsAny(path, "HazardStripes", "ChainLink", "Bark", "Corrugated", "Rust", "Cracks", "AsphaltDetail");
                     var wrap = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                     if (ti.wrapMode != wrap) { ti.wrapMode = wrap; changed = true; }
                     bool cutout = ContainsAny(path, "StopSign", "ChainLink", "Leaves", "Grass", "Notices", "Mural", "Cracks");
@@ -145,18 +152,17 @@ namespace BorderCheck.EditorTools
 
         private sealed class Mats
         {
-            public Material Asphalt, Concrete, ConcreteDark, PaintedMetal, Plaster, Gravel, Mud,
+            public Material Concrete, ConcreteDark, PaintedMetal, Plaster, Gravel, Mud,
                 BarrierRed, BarrierWhite, LinePaint, BoothGlow, Rubber, CarBody, CarGlass, Headlight,
-                Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, Puddle, MudCake, Rain,
+                Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, MudCake, Rain,
                 Hazard, BoothPlate, StopSign, ChainLink, WindowGlass, ShaftCool, SearchLens, SignBorder,
-                Cracks, Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural;
+                Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural;
         }
 
         private static Mats CreateMaterials()
         {
             return new Mats
             {
-                Asphalt = Lit("M_Asphalt_Wet", "Asphalt025C", Color.white * 0.5f, 0.62f),
                 Concrete = Lit("M_Concrete_Weathered", "Concrete049", Color.white, 0.18f),
                 ConcreteDark = Lit("M_Concrete_Kerb", "Concrete034", new Color(0.75f, 0.75f, 0.75f), 0.2f),
                 PaintedMetal = Lit("M_PaintedMetal_SovietGreen", "PaintedMetal006", SovietGreen, 0.3f),
@@ -176,7 +182,6 @@ namespace BorderCheck.EditorTools
                 PlasterFresh = Flat("M_Plaster_FreshPaintOver", Hex("#A9B0A3"), 0.1f),
                 FlagTeal = Flat("M_Flag_Teal", Hex("#2E6E6A"), 0.15f),
                 FlagOchre = Flat("M_Flag_Ochre", Hex("#C08A2E"), 0.15f),
-                Puddle = Flat("M_Puddle", new Color(0.015f, 0.016f, 0.018f), 0.88f),
                 MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.3f),
                 Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.66f, 0.7f, 0.78f, 0.16f), null),
                 Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
@@ -186,7 +191,6 @@ namespace BorderCheck.EditorTools
                 WindowGlass = PolyHavenProps.Glass(),
                 ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.7f, 0.8f, 1f, 0.05f), ShaftGradient()),
                 SignBorder = Tex("M_Sign_BorderControl", "T_Sign_BorderControl", Color.white, 0.5f),
-                Cracks = Tex("M_AsphaltCracks", "Vibe/T_AsphaltCracks", Color.white, 0.6f, alphaClip: true),
                 Rust = Tex("M_RustMetal", "Vibe/T_RustMetal", Color.white, 0.25f),
                 Corrugated = Tex("M_CorrugatedMetal", "Vibe/T_CorrugatedMetal", Color.white, 0.45f, normal: "Vibe/T_CorrugatedMetal_Normal"),
                 KioskSignA = Tex("M_KioskSign_A", "Vibe/T_KioskSign_A", Color.white, 0.2f),
@@ -364,7 +368,43 @@ namespace BorderCheck.EditorTools
             return m;
         }
 
-        private static Material GetOrCreateMaterial(string name)
+/// <summary>
+        /// Road tile material: the generated layout (colour, smoothness in alpha, normal) mapped once per tile,
+        /// with Asphalt025C as a x2 detail layer repeating every 4 m.
+        /// </summary>
+        private static Material RoadMaterial(string variant)
+        {
+            var m = GetOrCreateMaterial($"M_Road_{variant}");
+            string dir = $"{TexRoot}/Generated/Road";
+            var macro = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/T_RoadMacro_{variant}.png");
+            var macroNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/T_RoadMacro_{variant}_Normal.png");
+            var detail = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/T_AsphaltDetail.png");
+            var detailNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/Asphalt025C/Asphalt025C_1K-JPG_NormalGL.jpg");
+
+            m.SetTexture("_BaseMap", macro);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Smoothness", 1f);
+            m.SetFloat("_SmoothnessTextureChannel", 1f);
+            SetKeyword(m, "_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A", true);
+            m.SetTexture("_BumpMap", macroNormal);
+            m.SetFloat("_BumpScale", 1f);
+            SetKeyword(m, "_NORMALMAP", true);
+            m.SetTexture("_OcclusionMap", null);
+            SetKeyword(m, "_OCCLUSIONMAP", false);
+
+            m.SetTexture("_DetailAlbedoMap", detail);
+            m.SetTextureScale("_DetailAlbedoMap", new Vector2(3f, 5f));
+            m.SetFloat("_DetailAlbedoMapScale", 1f);
+            m.SetTexture("_DetailNormalMap", detailNormal);
+            m.SetFloat("_DetailNormalMapScale", 0.8f);
+            SetKeyword(m, "_DETAIL_MULX2", true);
+            SetKeyword(m, "_DETAIL_SCALED", false);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+                private static Material GetOrCreateMaterial(string name)
         {
             string path = $"{MatRoot}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -468,17 +508,19 @@ namespace BorderCheck.EditorTools
             for (int ix = -5; ix <= 5; ix++)
             for (int iz = -5; iz <= 5; iz++)
                 Box($"Ground_Mud_{ix}_{iz}", ground, new Vector3(ix * tile, -0.06f, iz * tile), new Vector3(tile, 0.1f, tile), m.Mud, 5f);
+            // Road tiles: a painted layout texture per tile (ruts, patches, sealed cracks, puddles, faded dashes)
+            // with the asphalt photo texture as a fine detail layer. Three layouts are mixed so no repeat shows.
+            var roadMats = new[] { RoadMaterial("A"), RoadMaterial("B"), RoadMaterial("C") };
             for (int iz = -5; iz < 5; iz++)
             {
                 float z = (iz + 0.5f) * tile;
-                Box($"Road_WetAsphalt_{iz}", ground, new Vector3(-1.75f, 0f, z), new Vector3(11.5f, 0.02f, tile), m.Asphalt, 0f, new Vector2(3f, 5f));
+                var road = Quad($"Road_WetAsphalt_{iz}", ground, new Vector3(-1.75f, 0.01f, z), new Vector2(11.5f, tile), 0f, roadMats[((iz * 7) % 3 + 3) % 3]);
+                road.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 Box($"Shoulder_Gravel_R_{iz}", ground, new Vector3(6.5f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, 0f, new Vector2(1.5f, 5f));
                 Box($"Shoulder_Gravel_L_{iz}", ground, new Vector3(-10f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, 0f, new Vector2(1.5f, 5f));
             }
 
-            // Road markings: faded centre dashes and the stop line in front of the booth
-            for (int i = -24; i <= 24; i++)
-                if (Mathf.Abs(i) > 1) Box($"Line_Dash_{i}", parent, new Vector3(-3.9f, 0.012f, i * 4f), new Vector3(0.12f, 0.005f, 2f), m.LinePaint);
+            // Stop line in front of the booth (the faded centre dashes are painted into the road layout).
             Box("Line_Stop", parent, new Vector3(LaneX, 0.012f, 2.7f), new Vector3(3.6f, 0.005f, 0.35f), m.LinePaint);
             Box("SpeedBump", parent, new Vector3(LaneX, 0.025f, -4.5f), new Vector3(3.6f, 0.05f, 0.45f), m.Hazard, tiling: new Vector2(7f, 1f));
 
@@ -519,7 +561,7 @@ namespace BorderCheck.EditorTools
             }
         }
 
-        /// <summary>Birch forest, distant pylons, razor wire, anti-tank hedgehogs, weeds and asphalt cracks.</summary>
+        /// <summary>Birch forest, distant pylons, razor wire, anti-tank hedgehogs and weeds.</summary>
         private static void BuildLandscape(Transform parent, Mats m)
         {
             var root = new GameObject("Landscape").transform;
@@ -571,17 +613,6 @@ namespace BorderCheck.EditorTools
             PostDressing.GrassPatch(weeds, new Vector3(12f, 0f, 45f), new Vector2(6f, 16f), 60, 110);
             PostDressing.GrassPatch(weeds, new Vector3(-10f, 0f, -62f), new Vector2(5f, 40f), 100, 111);
             PostDressing.GrassPatch(weeds, new Vector3(8f, 0f, -70f), new Vector2(5f, 40f), 100, 112);
-
-            // Crack decals over the wet asphalt.
-            var cracks = new GameObject("AsphaltCracks").transform;
-            cracks.SetParent(root);
-            var crackSpots = new[] { (2.2f, -9f, 15f), (1.6f, -16f, 70f), (-5.4f, -6f, 130f), (2.6f, 8f, 200f), (-5.8f, 12f, 40f), (2f, -27f, 300f) };
-            for (int i = 0; i < crackSpots.Length; i++)
-            {
-                var (x, z, yaw) = crackSpots[i];
-                var q = Quad($"Cracks_{i}", cracks, new Vector3(x, 0.02f, z), new Vector2(5f, 5f), 0f, m.Cracks);
-                q.transform.rotation = Quaternion.Euler(90f, yaw, 0f);
-            }
         }
 
         /// <summary>One realtime probe rendered once at startup, so puddles and wet asphalt reflect the lamps.</summary>
@@ -840,15 +871,6 @@ namespace BorderCheck.EditorTools
             var root = new GameObject("Atmosphere").transform;
             root.SetParent(parent);
 
-            // Rain puddles on the asphalt catch the street lamps.
-            var puddles = new[] { (1.2f, -6f, 2.6f, 1.6f), (2.9f, -11f, 1.8f, 1.1f), (-2.8f, -9.5f, 2.2f, 1.4f), (2.4f, 7f, 2.0f, 1.3f), (-5.6f, 9f, 3f, 1.5f), (3.2f, -19f, 2.4f, 1.0f) };
-            for (int i = 0; i < puddles.Length; i++)
-            {
-                var (x, z, sx, sz) = puddles[i];
-                var p = Cylinder($"Puddle_{i}", root, new Vector3(x, 0.013f, z), new Vector3(sx, 0.002f, sz), m.Puddle);
-                p.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            }
-
             // Mud tyre tracks: the forest smuggler track joins the road from the right shoulder.
             for (int t = 0; t < 2; t++)
             {
@@ -934,7 +956,7 @@ namespace BorderCheck.EditorTools
         /// Camera-attached rain: many thin, faint, fast streaks of varied length. Real rain at dusk is barely
         /// visible except against light, so the streaks stay dim and thin rather than bright white bars.
         /// </summary>
-        private static void BuildRain(Transform camera, Mats m)
+        private static ParticleSystem BuildRain(Transform camera, Mats m)
         {
             var go = new GameObject("Rain");
             go.transform.SetParent(camera, false);
@@ -965,6 +987,7 @@ namespace BorderCheck.EditorTools
             r.sharedMaterial = m.Rain;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+            return ps;
         }
 
         private static void BuildWatchtower(Transform parent, Vector3 pos, Mats m)

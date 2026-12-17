@@ -10,9 +10,14 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Lighting: blue-hour brightness in the light setup (works on Low without post); lamps at 70 so pools show; fake light cones removed; thinner, fainter rain.
 - Compound: customs office, detention block, search hangar, staff trailer (`Editor/BuildingKit.cs`, catalog menu).
 - Birches: sparse autumn crowns; field grass on open ground; orphaned old birch meshes removed.
+- Road: three generated layout textures per 20 m tile (ruts, sealed cracks, soft repair patches, puddles, faded dashes) with Asphalt025C as a detail layer; `Tools/TextureGen/generate_road_textures.py`. Old crack decals and puddle discs removed.
 - Credits screen: corner button and scrollable panel generated from `CREDITS.md` (`BorderCheck/Update Credits`, run by the scene builder).
 
 ## Queue
+- Running: rain varies per shift (WeatherController: dry 40%, drizzle 30%, rain 30%; `-weather` launch flag). Built in the editor; device check pending with the border-look build.
+- Next: make it read as a border post, not a toll gate (user chose 2026-12-17): steel canopy with floodlights over the lanes, state border sign, flags, red-green border post, "Customs" sign on the office, marked inspection bay with an under-car pit beside the booth.
+- Later (user, 2026-12-17): drivers in every car, also the person who hands papers at the window. Best free source: Mixamo (semi-realistic, has a seated driving animation; needs the user's Adobe sign-in in Chrome).
+- Design question for the user: should upgrades also change how the post looks (road potholed > patched > fresh asphalt; office trailer > refurbished; booth roof)? The design doc has 4 upgrades that are numbers only: queue capacity, storage, prison slots, payout.
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
 - Later: moving waiting queue behind the active car (Milestone 2); arriving cars drive down the same lane, so static dressing would block them.
 - Later: Milestone 2 tap-to-walk, DOTween, contraband list.
@@ -32,6 +37,7 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 
 ## Decided for you, not yet shown
 - Credits screen look: bottom-right "Credits" button inside the safe area; full-screen near-black panel (90%); cream body text #E8DFC8, sage headings #9EB08A, amber buttons #FFAE52; built-in sans font; body 30 px at 1080p. Placeholder until the menu UI is designed.
+- Credits final home: main menu (Settings > About > Credits). The game has no ending, so there is no end roll (user, 2026-12-17). The corner button is removed once the menu exists.
 - The Zil stays listed in the credits even though it is not in the game yet (over-attribution is harmless and keeps the list identical to `CREDITS.md`).
 
 ## Decisions
