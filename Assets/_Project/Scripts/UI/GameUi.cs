@@ -98,7 +98,8 @@ namespace BorderCheck.UI
             _toast.Tick();
             officer.Blocked = PanelOpen;
             // Nothing moves behind a full-screen panel, so the frame rate can drop there (keeps the phone cooler).
-            ThermalGovernor.PanelCovering = PanelOpen;
+            // (The questions card leaves the driver in view, so it does not count.)
+            ThermalGovernor.PanelCovering = _documents.IsOpen || _sheet.IsOpen;
             bool hasPapers = shift.TravellerAt(CarSpot.Stop) != null || shift.TravellerAt(CarSpot.Pit) != null;
             _hud.SetVisible(shift.State != ShiftState.Summary);
             var torchMode = InspectionTorch.Instance != null ? InspectionTorch.Instance.Mode : TorchMode.Off;
@@ -117,6 +118,8 @@ namespace BorderCheck.UI
         public void OpenPapers(DocumentsView.Page page, CarSpot? spot = null)
         {
             if (!_running || _sheet.IsOpen) return;
+            // From questioning straight to the papers: the card is put away first.
+            _questions.Close();
             _documents.Open(page, spot);
         }
 

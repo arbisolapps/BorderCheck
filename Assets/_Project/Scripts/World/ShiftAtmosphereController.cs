@@ -39,6 +39,8 @@ namespace BorderCheck.World
 
         private Coroutine _lightningRoutine;
         private Volume _gradeVolume;
+        private SphericalHarmonicsL2 _sceneAmbientProbe;
+        private bool _sceneAmbientSaved;
 
         private void Awake()
         {
@@ -126,19 +128,25 @@ namespace BorderCheck.World
 
                 case ShiftMood.NightStorm:
                     ApplyLighting(
-                        sunColor: Hex("#4C6B9B"),
-                        sunIntensity: 0.28f,
+                        // Moon fill is lifted (and the ambient is explicit, below) so cars in the queue and the lane outside the lamp pools keep
+                        // their form; Low tier phones run without post-processing, so this must come from the lighting.
+                        sunColor: Hex("#5A7BAE"),
+                        sunIntensity: 0.42f,
                         sunEuler: new Vector3(32f, -30f, 0f),
-                        shadowStrength: 0.68f,
+                        shadowStrength: 0.62f,
                         skyExposure: 0.24f,
                         skyTint: new Color(0.24f, 0.34f, 0.50f),
                         ambientIntensity: 0.42f,
                         reflectionIntensity: 0.72f,
-                        fogColor: Hex("#0E1724"),
+                        fogColor: Hex("#172334"),
                         fogDensity: 0.0165f,
                         lampScale: 1.25f,
                         nightVisualsOn: true,
-                        windowEmissionScale: 1.35f
+                        windowEmissionScale: 1.35f,
+                        // Explicit moonlit ambient instead of the storm sky (whose probe is near black), so cars
+                        // outside the lamp pools keep their shape while the warm lamp pools still lead. Colours are gamma,
+                        // like the Lighting window's gradient colours; Unity linearises them in a linear-space project.
+                        nightAmbient: new[] { new Color(0.5f, 0.63f, 0.88f), new Color(0.32f, 0.38f, 0.5f), new Color(0.1f, 0.11f, 0.13f) }
                     );
                     if (updateWeather && weather != null) weather.SetWeather(Weather.Rain);
                     if (Application.isPlaying) _lightningRoutine = StartCoroutine(StormLightningLoop());
@@ -173,7 +181,8 @@ namespace BorderCheck.World
         private void ApplyLighting(
             Color sunColor, float sunIntensity, Vector3 sunEuler, float shadowStrength,
             float skyExposure, Color skyTint, float ambientIntensity, float reflectionIntensity,
-            Color fogColor, float fogDensity, float lampScale, bool nightVisualsOn, float windowEmissionScale)
+            Color fogColor, float fogDensity, float lampScale, bool nightVisualsOn, float windowEmissionScale,
+            Color[] nightAmbient = null)
         {
             if (keyLight != null)
             {
@@ -190,7 +199,29 @@ namespace BorderCheck.World
                 RenderSettings.skybox = skyboxMaterial;
             }
 
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+            // Keep the probe the scene was built with, so a later sky mood can return to it even where the sky
+            // probe is not recomputed (edit mode, or a player without realtime environment updates).
+            if (!_sceneAmbientSaved)
+            {
+                _sceneAmbientProbe = RenderSettings.ambientProbe;
+                _sceneAmbientSaved = true;
+            }
+            if (nightAmbient != null && nightAmbient.Length == 3)
+            {
+                // Trilight: sky, horizon and ground colours. The probe is also written directly, so the night ambient
+                // holds on every device even where Unity does not recompute it; UpdateEnvironment below recomputes the
+                // same thing from the trilight colours where it does.
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = nightAmbient[0];
+                RenderSettings.ambientEquatorColor = nightAmbient[1];
+                RenderSettings.ambientGroundColor = nightAmbient[2];
+                RenderSettings.ambientProbe = TrilightProbe(nightAmbient[0].linear, nightAmbient[1].linear, nightAmbient[2].linear);
+            }
+            else
+            {
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Skybox;
+                RenderSettings.ambientProbe = _sceneAmbientProbe;
+            }
             RenderSettings.ambientIntensity = ambientIntensity;
             RenderSettings.reflectionIntensity = reflectionIntensity;
             RenderSettings.fog = true;
@@ -225,6 +256,28 @@ namespace BorderCheck.World
             }
 
             DynamicGI.UpdateEnvironment();
+        }
+
+        /// <summary>
+        /// Spherical-harmonics probe for a sky / horizon / ground ambient: an even horizon term plus a lobe from above
+        /// (sky minus horizon) and one from below (ground minus horizon). Checked against its own evaluation so an
+        /// up-facing surface always gets the sky colour.
+        /// </summary>
+        private static SphericalHarmonicsL2 TrilightProbe(Color sky, Color equator, Color ground)
+        {
+            SphericalHarmonicsL2 Build(Vector3 up)
+            {
+                var sh = new SphericalHarmonicsL2();
+                sh.AddAmbientLight(equator);
+                sh.AddDirectionalLight(up, sky - equator, 1f);
+                sh.AddDirectionalLight(-up, ground - equator, 1f);
+                return sh;
+            }
+            var probe = Build(Vector3.up);
+            var dirs = new[] { Vector3.up, Vector3.down };
+            var res = new Color[2];
+            probe.Evaluate(dirs, res);
+            return res[0].grayscale >= res[1].grayscale ? probe : Build(Vector3.down);
         }
 
         private IEnumerator StormLightningLoop()

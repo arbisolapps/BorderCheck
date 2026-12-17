@@ -91,6 +91,17 @@ namespace BorderCheck.Player
         /// <summary>True while a scripted <see cref="WalkTo"/> is under way.</summary>
         public bool Walking => _walkTarget.HasValue;
 
+        /// <summary>True while the view is still easing round to something (<see cref="TurnToFace"/>).</summary>
+        public bool Turning => _turnTarget.HasValue;
+
+        // What the body last bumped into, for the log when a walk gives up.
+        private string _lastBump;
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (_walkTarget.HasValue && hit.collider != null) _lastBump = hit.collider.name;
+        }
+
         /// <summary>Places the officer at <paramref name="position"/> looking at <paramref name="lookAt"/>, pitch included.</summary>
         public void Teleport(Vector3 position, Vector3 lookAt)
         {
@@ -302,6 +313,7 @@ namespace BorderCheck.Player
                 }
                 else if (Time.time - _stuckSince > StuckTime)
                 {
+                    Debug.Log($"[BorderCheck] Walk gave up at {transform.position:F1}, {distance:F1} m short; last bumped into '{_lastBump}'");
                     StopWalking();
                     TurnToFace(_walkLookAt);
                     return Vector3.zero;

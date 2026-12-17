@@ -25,6 +25,7 @@ namespace BorderCheck.Contraband
             internal Vector3 RestPos;
             internal Quaternion RestRot;
             internal float Lift;
+            internal Vector3 RestScale;
         }
 
         /// <summary>Spacing between the three places, across the bay (metres).</summary>
@@ -53,7 +54,14 @@ namespace BorderCheck.Contraband
         public void Build(ContrabandStash stash, Transform spot, Vector3[] places, GameObject hidden, int hiddenAt)
         {
             var size = DefaultSize;
-            if (hidden != null && TryBounds(hidden, out var b))
+            // The stash has already hidden the package (lid shut); an inactive renderer has no bounds, so measure it
+            // switched on for a moment.
+            bool wasActive = hidden != null && hidden.activeSelf;
+            if (hidden != null) hidden.SetActive(true);
+            Bounds b = default;
+            bool measured = hidden != null && TryBounds(hidden, out b);
+            if (hidden != null) hidden.SetActive(wasActive);
+            if (measured)
             {
                 var local = spot.InverseTransformVector(b.size);
                 size = Vector3.Max(size, new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)) * Margin);
@@ -74,22 +82,13 @@ namespace BorderCheck.Contraband
                     Body = body.transform,
                     Hides = i == hiddenAt ? hidden : null,
                     RestPos = body.transform.localPosition,
-                    RestRot = body.transform.localRotation
+                    RestRot = body.transform.localRotation,
+                    RestScale = body.transform.localScale
                 };
-                if (cover.Hides != null) cover.Mark = ChalkMark(body.transform, spot);
+                if (cover.Hides != null) cover.Mark = ChalkMark(transform, body.transform.position + spot.up * (size.y * 0.5f + 0.004f), spot);
                 _covers.Add(cover);
                 stash.Hold(body);
             }
-            InspectionTorch.ModeChanged += OnTorch;
-            OnTorch(InspectionTorch.UvOn ? TorchMode.Uv : TorchMode.Off);
-        }
-
-        private void OnDestroy() => InspectionTorch.ModeChanged -= OnTorch;
-
-        private void OnTorch(TorchMode mode)
-        {
-            foreach (var c in _covers)
-                if (c.Mark != null) c.Mark.SetActive(mode == TorchMode.Uv && !c.Checked);
         }
 
         /// <summary>Whether <paramref name="package"/> is out in the open (not under a cover still to be checked).</summary>
@@ -111,26 +110,36 @@ namespace BorderCheck.Contraband
 
         private void Update()
         {
+            bool uv = InspectionTorch.UvOn;
             foreach (var c in _covers)
             {
+                // The chalk shows under UV, on a cover still in place in an open bay.
+                if (c.Mark != null)
+                {
+                    bool show = uv && !c.Checked && c.Body != null && c.Body.gameObject.activeInHierarchy;
+                    if (c.Mark.activeSelf != show) c.Mark.SetActive(show);
+                }
                 if (!c.Checked || c.Lift >= 1f || c.Body == null) continue;
-                // Lifted and tipped off to the side over a normal beat, easing out.
+                // Lifted up and out of the bay over a normal beat, easing out, so it never lands on its neighbour.
                 c.Lift = Mathf.Min(1f, c.Lift + Time.deltaTime / Core.MotionTokens.Normal);
                 float e = 1f - (1f - c.Lift) * (1f - c.Lift);
                 // In the car's own space, so a car that moves off carries its covers with it.
-                var aside = c.RestRot * new Vector3(0.22f, 0.12f, 0f) * e;
-                c.Body.localPosition = c.RestPos + aside;
-                c.Body.localRotation = c.RestRot * Quaternion.Euler(0f, 0f, -38f * e);
+                c.Body.localPosition = c.RestPos + c.RestRot * new Vector3(0f, 0.25f, 0f) * e;
+                c.Body.localRotation = c.RestRot * Quaternion.Euler(0f, 0f, -20f * e);
+                c.Body.localScale = c.RestScale * (1f - e);
+                if (c.Lift >= 1f) c.Body.gameObject.SetActive(false);
             }
         }
 
-        /// <summary>A chalk cross on the cover's top, in ink that only shows under UV.</summary>
-        private static GameObject ChalkMark(Transform cover, Transform spot)
+        /// <summary>
+        /// A chalk cross on a cover's top at <paramref name="at"/>, in ink that only shows under UV. Parented to the
+        /// unscaled holder, not the stretched cover, so it stays a clean cross.
+        /// </summary>
+        private static GameObject ChalkMark(Transform holder, Vector3 at, Transform spot)
         {
             var go = new GameObject("UvChalkMark");
-            go.transform.SetParent(cover, false);
-            go.transform.localPosition = new Vector3(0f, 0.51f, 0f);
-            go.transform.rotation = Quaternion.LookRotation(-spot.up, spot.forward) * Quaternion.Euler(0f, 0f, 14f);
+            go.transform.SetParent(holder, false);
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-spot.up, spot.forward) * Quaternion.Euler(0f, 0f, 14f));
             var text = go.AddComponent<TextMeshPro>();
             if (UI.UiTheme.HudFontBold != null) text.font = UI.UiTheme.HudFontBold;
             text.text = "X";
@@ -138,9 +147,6 @@ namespace BorderCheck.Contraband
             text.color = ChalkGlow;
             text.alignment = TextAlignmentOptions.Center;
             text.rectTransform.sizeDelta = new Vector2(0.4f, 0.4f);
-            // The mark keeps its size in the world whatever the cover's scale.
-            var s = cover.lossyScale;
-            go.transform.localScale = new Vector3(1f / Mathf.Max(0.01f, s.x), 1f / Mathf.Max(0.01f, s.y), 1f / Mathf.Max(0.01f, s.z));
             go.SetActive(false);
             return go;
         }

@@ -105,6 +105,7 @@ namespace BorderCheck.Shift
             _rng = new Random(Day * 7919 + 17);
             Decree = NPCDataGenerator.MakeDecree(Day, _rng);
             _plan = NPCDataGenerator.PlanShift(Day, carsPerShift, Decree, _rng);
+            if (ForceShowcaseFaults) ShowcaseFaults();
 
             if (atmosphere != null && !LaunchArgs.Has("-mood")) atmosphere.ApplyMood(MoodFor(Day));
 
@@ -139,6 +140,9 @@ namespace BorderCheck.Shift
         /// car with both a bonnet and a boot carries a package in each, so every run shows a search on device.
         /// </summary>
         public bool ForceSearchCar { get; set; }
+
+        /// <summary>Development smoke test only (set by <see cref="ShiftAutoPlay"/>): see <see cref="ShowcaseFaults"/>.</summary>
+        public bool ForceShowcaseFaults { get; set; }
 
         private bool _forcedSearch;
 
@@ -328,6 +332,24 @@ namespace BorderCheck.Shift
             _props[entry] = prop;
             stash.Hold(prop);
             return prop;
+        }
+
+        /// <summary>
+        /// Development autoplay: makes sure the shift has a forged passport and a driver whose story does not match
+        /// (when the decree checks them), taking the place of other paper faults, else of one honest driver.
+        /// </summary>
+        private void ShowcaseFaults()
+        {
+            var wanted = new List<Violation>();
+            if (Decree.sealRequired) wanted.Add(Violation.ForgedPassport);
+            if (Decree.questioning) wanted.Add(Violation.StoryMismatch);
+            foreach (var w in wanted)
+            {
+                if (_plan.Contains(w)) continue;
+                int at = _plan.FindIndex(v => v != Violation.None && v != Violation.Wanted && v != Violation.Contraband && !wanted.Contains(v));
+                if (at < 0) at = _plan.IndexOf(Violation.None);
+                if (at >= 0) _plan[at] = w;
+            }
         }
 
         private static string ModelName(string objectName)

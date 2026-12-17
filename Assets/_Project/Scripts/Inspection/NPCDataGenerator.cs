@@ -127,6 +127,14 @@ namespace BorderCheck.Inspection
             if (decree.questioning) paperFaults.Add(Violation.StoryMismatch);
             if (decree.sealRequired) paperFaults.Add(Violation.ForgedPassport);
             Shuffle(paperFaults, rng);
+            // The day a rule arrives, its fault is in the shift (it takes the one paper-fault place from day 2): day 2
+            // brings permits and questioning, day 3 the UV seal. Later days give a newer fault that place half the time.
+            Violation lead = Violation.None;
+            if (day == 2) lead = rng.Next(2) == 0 ? Violation.PermitExpired : Violation.StoryMismatch;
+            else if (day == 3) lead = Violation.ForgedPassport;
+            else if (day > 3 && rng.NextDouble() < 0.5)
+                lead = new[] { Violation.PermitExpired, Violation.StoryMismatch, Violation.ForgedPassport }[rng.Next(3)];
+            if (lead != Violation.None && paperFaults.Remove(lead)) paperFaults.Insert(0, lead);
 
             if (day == 1)
             {

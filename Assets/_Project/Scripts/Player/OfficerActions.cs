@@ -305,6 +305,8 @@ namespace BorderCheck.Player
                     break;
             }
 
+            // The bar holds three buttons and Back must stay: drop the quietest extras (the decree is also a papers tab).
+            if (_actions.Count > 2) _actions.RemoveRange(2, _actions.Count - 2);
             // The torch is the player's to switch (HUD); under the car there is nothing to see without it.
             if (preset == InspectionCameraPreset.Pit && hint == null && torch != null && torch.Mode == TorchMode.Off)
                 hint = "Too dark: switch the torch on";

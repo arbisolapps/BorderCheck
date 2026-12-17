@@ -51,7 +51,11 @@ namespace BorderCheck.Shift
         {
             // Before any Start: cars are given their papers as they spawn.
             _active = LaunchArgs.Has("-autoplay") && shift != null;
-            if (_active) shift.ForceSearchCar = true;
+            if (_active)
+            {
+                shift.ForceSearchCar = true;
+                shift.ForceShowcaseFaults = true;
+            }
         }
 
         private void Start()
@@ -171,6 +175,8 @@ namespace BorderCheck.Shift
 
                 if (t.contraband.Count > 0 && shift.Decree.searchesAllowed)
                     yield return Search(vehicle, car);
+                else if (shift.Decree.searchesAllowed)
+                    yield return LookInBays(vehicle);
 
                 if (car == 1 && shift.CanSendToPit)
                 {
@@ -237,6 +243,8 @@ namespace BorderCheck.Shift
                 var preset = stash.stashId == "Hood" ? InspectionCameraPreset.Hood
                     : stash.stashId == "Trunk" ? InspectionCameraPreset.Trunk : InspectionCameraPreset.CargoBay;
                 director.EnterInspect(preset);
+                // A player searching switches the torch on.
+                InspectionTorch.Instance?.Set(TorchMode.Torch);
                 yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.3f);
                 yield return Shot($"{part}_closed");
 
@@ -273,6 +281,31 @@ namespace BorderCheck.Shift
                 Tap(stash.transform, $"the {part} lid");
                 yield return new WaitForSeconds(0.5f);
             }
+        }
+
+        /// <summary>
+        /// Opens each bay of a car with nothing hidden and shoots it once per model, so the search covers are seen
+        /// laid out in every vehicle, not just the smuggler's.
+        /// </summary>
+        private IEnumerator LookInBays(VehiclePathMover vehicle)
+        {
+            string model = vehicle.name.Split(' ')[0].Replace("Veh_", "");
+            foreach (var stash in vehicle.GetComponentsInChildren<ContrabandStash>())
+            {
+                if (stash.stashId != "Hood" && stash.stashId != "Trunk") continue;
+                string key = $"bay_{model}_{stash.stashId}".ToLowerInvariant();
+                if (_taken.Contains(key) || OfficerActions.CoversIn(vehicle, stash.stashId) == null) continue;
+                director.EnterInspect(stash.stashId == "Hood" ? InspectionCameraPreset.Hood : InspectionCameraPreset.Trunk);
+                InspectionTorch.Instance?.Set(TorchMode.Torch);
+                yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.3f);
+                if (!stash.IsOpen) stash.ToggleOpen();
+                yield return new WaitForSeconds(0.9f);
+                yield return Shot(key);
+                stash.ToggleOpen();
+                InspectionTorch.Instance?.Set(TorchMode.Off);
+                yield return new WaitForSeconds(0.5f);
+            }
+            yield return Leave();
         }
 
         /// <summary>Taps the middle of <paramref name="target"/> on screen through the officer's tap handling.</summary>
@@ -332,7 +365,19 @@ namespace BorderCheck.Shift
                 Log($"walk to {where} blocked after {WalkTimeout:F0}s; placed there");
                 officer.Teleport(to, lookAt);
             }
-            yield return new WaitForSeconds(0.3f);
+            yield return Settle();
+        }
+
+        /// <summary>Waits for the eased turn at the end of a walk to finish (at most a second and a half).</summary>
+        private IEnumerator Settle()
+        {
+            float waited = 0f;
+            while (officer.Turning && waited < 1.5f)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.2f);
         }
 
         /// <summary>
@@ -354,6 +399,7 @@ namespace BorderCheck.Shift
             var stand = window.position - window.forward * 0.6f;
             var off = stand - officer.transform.position;
             off.y = 0f;
+            yield return Settle();
             if (officer.Walking || off.magnitude > 0.5f)
             {
                 Log($"go to driver stopped {off.magnitude:F1} m short at {officer.transform.position:F1} (from {from:F1}, {waited:F1}s); placed there");
