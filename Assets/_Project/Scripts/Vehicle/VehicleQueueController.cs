@@ -50,6 +50,8 @@ namespace BorderCheck.Vehicle
         [SerializeField] private Transform[] arrestPath;
         [Tooltip("Pit bay to the search hangar apron.")]
         [SerializeField] private Transform[] pitArrestPath;
+        [Tooltip("Parking bays in the impound lot. Arrested cars drive to one and stay; empty = removed at the path end.")]
+        [SerializeField] private Transform[] impoundBays;
 
         [Header("Checkpoint")]
         [SerializeField] private BarrierArm entryBarrier;
@@ -103,6 +105,11 @@ namespace BorderCheck.Vehicle
 
         // Headlamps: every car on the road, after dark.
         private readonly List<VehicleLights> _lights = new List<VehicleLights>();
+
+        // Impounded cars stay parked in their bay until a newer arrest needs it.
+        private VehiclePathMover[] _parked;
+        private int _nextBay;
+        private const float BayClearTimeout = 8f;
         private ShiftAtmosphereController _atmosphere;
         private bool _night;
         private float _nextLights;
@@ -257,7 +264,7 @@ namespace BorderCheck.Vehicle
             VehicleAtBooth = false;
             CurrentVehicle = null;
             Debug.Log($"[BorderCheck] Arrested at the stop: {car.name}");
-            car.FollowPath(arrestPath, () => Depart(car));
+            Impound(car, arrestPath);
         }
 
         /// <summary>Arrests the driver of the car in the pit bay.</summary>
@@ -268,7 +275,7 @@ namespace BorderCheck.Vehicle
             VehicleAtPit = false;
             PitVehicle = null;
             Debug.Log($"[BorderCheck] Arrested in the pit: {car.name}");
-            car.FollowPath(pitArrestPath, () => Depart(car));
+            Impound(car, pitArrestPath);
         }
 
         private IEnumerator LiftEntryRoutine(VehiclePathMover car)
@@ -307,6 +314,54 @@ namespace BorderCheck.Vehicle
                 _exitBusy = false;
                 car.FollowPath(departPath, () => Depart(car));
             });
+        }
+
+        /// <summary>Drives an arrested car to the impound lot's gate, then into a free bay where it stays parked.</summary>
+        private void Impound(VehiclePathMover car, Transform[] path)
+        {
+            if (impoundBays == null || impoundBays.Length == 0)
+            {
+                car.FollowPath(path, () => Depart(car));
+                return;
+            }
+            if (_parked == null || _parked.Length != impoundBays.Length) _parked = new VehiclePathMover[impoundBays.Length];
+            int bay = _nextBay++ % impoundBays.Length;
+            car.FollowPath(path, () => StartCoroutine(ParkRoutine(car, bay)));
+        }
+
+        private IEnumerator ParkRoutine(VehiclePathMover car, int bay)
+        {
+            // The oldest impounded car leaves its bay while nobody is looking; the new one waits at the gate till then.
+            var old = _parked[bay];
+            float waited = 0f;
+            while (old != null && IsSeen(old) && waited < BayClearTimeout)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            if (old != null) Destroy(old.gameObject);
+            _parked[bay] = car;
+            if (car == null) yield break;
+            car.FollowPath(new[] { impoundBays[bay] }, () => Park(car));
+        }
+
+        private void Park(VehiclePathMover car)
+        {
+            Debug.Log($"[BorderCheck] Impounded: {car.name}");
+            if (car.TryGetComponent<VehicleLights>(out var lights))
+            {
+                lights.Set(false, false);
+                _lights.Remove(lights);
+            }
+            if (car.TryGetComponent<DriverSeat>(out var seat)) seat.Vacate();
+            OnVehicleDeparted?.Invoke(car);
+        }
+
+        private static bool IsSeen(VehiclePathMover car)
+        {
+            foreach (var r in car.GetComponentsInChildren<Renderer>())
+                if (r.isVisible) return true;
+            return false;
         }
 
         private void Depart(VehiclePathMover car)

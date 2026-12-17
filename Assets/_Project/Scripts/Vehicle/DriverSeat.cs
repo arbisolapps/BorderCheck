@@ -47,6 +47,18 @@ namespace BorderCheck.Vehicle
         /// <summary>Swaps the silhouette for the realistic driver from now on (the car has reached the barrier).</summary>
         public void Feature() => _featured = true;
 
+        /// <summary>Empties the seat for good: the car is parked and its driver has been taken away.</summary>
+        public void Vacate()
+        {
+            if (_driver != null) Destroy(_driver);
+            _driver = null;
+            _look = null;
+            _animator = null;
+            if (silhouette != null) silhouette.SetActive(false);
+            _roster = null;
+            enabled = false;
+        }
+
         private void Update()
         {
             if (_roster == null || _traveller == null || !_roster.HasModels) return;
