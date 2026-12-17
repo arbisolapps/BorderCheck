@@ -86,7 +86,7 @@ namespace BorderCheck.Inspection
 
             if (cameraRig != null)
             {
-                cameraRig.SetPreset(InspectionCameraPreset.BoothOverview);
+                cameraRig.SetPreset(InspectionCameraPreset.PostOverview);
             }
 
             OnInspectionCompleted?.Invoke(result);

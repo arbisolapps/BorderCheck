@@ -4,7 +4,7 @@ namespace BorderCheck.Vehicle
 {
     public enum InspectionCameraPreset
     {
-        BoothOverview,
+        PostOverview,
         DriverWindow,
         Hood,
         Trunk,
@@ -17,7 +17,7 @@ namespace BorderCheck.Vehicle
     public class InspectionCameraRig : MonoBehaviour
     {
         [Header("Camera Anchors")]
-        [SerializeField] private Transform boothAnchor;
+        [SerializeField] private Transform overviewAnchor;
         [SerializeField] private Transform driverWindowAnchor;
         [SerializeField] private Transform hoodAnchor;
         [SerializeField] private Transform trunkAnchor;
@@ -44,11 +44,11 @@ namespace BorderCheck.Vehicle
         private Transform _vehicleTrunk;
         private Transform _vehicleCargo;
 
-        public InspectionCameraPreset ActivePreset { get; private set; } = InspectionCameraPreset.BoothOverview;
+        public InspectionCameraPreset ActivePreset { get; private set; } = InspectionCameraPreset.PostOverview;
 
         private void Start()
         {
-            SetPreset(InspectionCameraPreset.BoothOverview);
+            SetPreset(InspectionCameraPreset.PostOverview);
         }
 
         public void SetPreset(InspectionCameraPreset preset)
@@ -56,12 +56,12 @@ namespace BorderCheck.Vehicle
             ActivePreset = preset;
             _currentTarget = preset switch
             {
-                InspectionCameraPreset.BoothOverview => boothAnchor,
+                InspectionCameraPreset.PostOverview => overviewAnchor,
                 InspectionCameraPreset.DriverWindow => driverWindowAnchor,
                 InspectionCameraPreset.Hood => hoodAnchor,
                 InspectionCameraPreset.Trunk => trunkAnchor,
                 InspectionCameraPreset.CargoBay => cargoBayAnchor,
-                _ => boothAnchor
+                _ => overviewAnchor
             };
         }
 
@@ -95,7 +95,7 @@ namespace BorderCheck.Vehicle
         /// <summary>The anchor child of the vehicle at the booth for this preset, or null to use the scene anchor.</summary>
         private Transform ResolveVehicleAnchor(InspectionCameraPreset preset)
         {
-            if (preset == InspectionCameraPreset.BoothOverview) return null;
+            if (preset == InspectionCameraPreset.PostOverview) return null;
 
             if (_queue == null) _queue = FindAnyObjectByType<VehicleQueueController>();
             VehiclePathMover vehicle = _queue != null ? _queue.CurrentVehicle : null;

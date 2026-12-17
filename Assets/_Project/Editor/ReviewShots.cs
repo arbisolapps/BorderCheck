@@ -18,14 +18,17 @@ namespace BorderCheck.EditorTools
         {
             ("01_approach", new Vector3(2f, 1.4f, -32f), new Vector3(-0.5f, 3.2f, 0f)),
             ("02_establishing", new Vector3(15f, 6.5f, -30f), new Vector3(-1.5f, 2f, 0f)),
-            ("03_booth_window", new Vector3(-0.8f, 1.72f, 0.6f), new Vector3(9f, 1f, -8f)),
+            ("03_booth_window", new Vector3(5.8f, 1.72f, -9.6f), new Vector3(-3f, 1.2f, -20f)),
             ("04_inbound_lane", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-3f, 2.2f, 2f)),
             ("05_kiosk_impound", new Vector3(3.2f, 1.8f, -24f), new Vector3(15f, 1f, -9f)),
-            ("06_booth_interior", new Vector3(-2.75f, 1.65f, -1.1f), new Vector3(-0.6f, 1.05f, 0.4f)),
+            ("06_booth_interior", new Vector3(7.55f, 1.65f, -8.2f), new Vector3(5.4f, 1.05f, -9.7f)),
             ("07_exit_watchtower", new Vector3(2f, 1.7f, -5f), new Vector3(-12f, 5f, 20f)),
             // Matches the approved concept render: elevated three-quarter view over the queue toward the booth.
             ("08_concept_angle", new Vector3(12f, 7.5f, -22f), new Vector3(-1.5f, 1.5f, 1f)),
             ("09_compound", new Vector3(3.5f, 2.6f, -14f), new Vector3(17f, 3.5f, 6f)),
+            ("10_border_gate", new Vector3(2.6f, 1.7f, 12f), new Vector3(0f, 2.2f, 36f)),
+            ("11_inspection_bay", new Vector3(3.2f, 2.4f, 7.8f), new Vector3(7.2f, -0.6f, 14f)),
+            ("12_officer_island", new Vector3(-1.0f, 1.7f, 3.2f), new Vector3(4f, 1.0f, -16f)),
         };
 
         /// <summary>Logs the world bounds of every placed Poly Haven model, to catch props that landed in the wrong spot.</summary>

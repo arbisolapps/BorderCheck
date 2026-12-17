@@ -37,6 +37,20 @@ namespace BorderCheck.EditorTools
 
         private const float LaneX = 2f;
 
+        /// <summary>
+        /// Two-barrier layout along the inbound lane (z): the queue waits south of the entry barrier, cars stop for
+        /// inspection beside the island at z 0.3, and the control zone (booth, pit bay, office, impound, detention)
+        /// lies between the entry and exit barriers. The border fence crosses the road just past the exit barrier.
+        /// </summary>
+        private const float EntryZ = -12f, ExitZ = 30f, FenceZ = 34f;
+
+        /// <summary>Queue slots south of the entry barrier, nearest first; 8 m apart so a GAZ-53 fits.</summary>
+        private const int QueueSlots = 5;
+        private const float QueueSpacing = 8f;
+
+        /// <summary>Opening of the under-car inspection pit in the bay on the right after the barrier (x, z).</summary>
+        private static readonly Vector2 PitMin = new Vector2(6.55f, 11.5f), PitMax = new Vector2(7.45f, 15.5f);
+
         [MenuItem("BorderCheck/Build BorderPost Scene (Milestone 1)")]
         public static void Build()
         {
@@ -63,19 +77,25 @@ namespace BorderCheck.EditorTools
             new GameObject("DeviceQuality", typeof(DeviceQuality)).transform.SetParent(managers.transform);
 
             BuildLighting(lighting.transform, volumeProfile);
-            BuildEnvironment(environment.transform, mats, out var barrier);
+            BuildEnvironment(environment.transform, mats, out var entryBarrier, out var exitBarrier);
             BuildParkedVehicles(environment.transform, vehicles);
-            BuildCompound(environment.transform);
-            BuildPathsAndCamera(paths.transform, out var arrive, out var letIn, out var turnBack);
+            BuildCompound(environment.transform, mats);
+            var qp = BuildPathsAndCamera(paths.transform);
 
             var queue = new GameObject("VehicleQueueController").AddComponent<VehicleQueueController>();
             queue.transform.SetParent(managers.transform);
             var so = new SerializedObject(queue);
             SetArray(so.FindProperty("vehiclePrefabs"), QueuePrefabs(vehicles, placeholderCar));
-            SetArray(so.FindProperty("arrivePath"), arrive);
-            SetArray(so.FindProperty("letInPath"), letIn);
-            SetArray(so.FindProperty("turnBackPath"), turnBack);
-            so.FindProperty("barrier").objectReferenceValue = barrier;
+            so.FindProperty("spawnPoint").objectReferenceValue = qp.Spawn;
+            SetArray(so.FindProperty("queueSlots"), qp.Slots);
+            SetArray(so.FindProperty("enterPath"), qp.Enter);
+            SetArray(so.FindProperty("letInPath"), qp.LetIn);
+            SetArray(so.FindProperty("pitPath"), qp.Pit);
+            SetArray(so.FindProperty("pitExitPath"), qp.PitExit);
+            SetArray(so.FindProperty("departPath"), qp.Depart);
+            SetArray(so.FindProperty("turnBackPath"), qp.TurnBack);
+            so.FindProperty("entryBarrier").objectReferenceValue = entryBarrier;
+            so.FindProperty("exitBarrier").objectReferenceValue = exitBarrier;
             so.FindProperty("autoDemoLoop").boolValue = false;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -156,7 +176,8 @@ namespace BorderCheck.EditorTools
                 BarrierRed, BarrierWhite, LinePaint, BoothGlow, Rubber, CarBody, CarGlass, Headlight,
                 Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, MudCake, Rain,
                 Hazard, BoothPlate, StopSign, ChainLink, WindowGlass, ShaftCool, SearchLens, SignBorder,
-                Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural;
+                Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural,
+                SignStateBorder, SignCustoms, SignInspection, BorderPostPaint;
         }
 
         private static Mats CreateMaterials()
@@ -191,6 +212,10 @@ namespace BorderCheck.EditorTools
                 WindowGlass = PolyHavenProps.Glass(),
                 ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.7f, 0.8f, 1f, 0.05f), ShaftGradient()),
                 SignBorder = Tex("M_Sign_BorderControl", "T_Sign_BorderControl", Color.white, 0.5f),
+                SignStateBorder = Tex("M_Sign_StateBorder", "Border/T_Sign_StateBorder", Color.white, 0.5f),
+                SignCustoms = Tex("M_Sign_Customs", "Border/T_Sign_Customs", Color.white, 0.5f),
+                SignInspection = Tex("M_Sign_Inspection", "Border/T_Sign_Inspection", Color.white, 0.5f),
+                BorderPostPaint = Tex("M_BorderPost", "Border/T_BorderPost", Color.white, 0.3f),
                 Rust = Tex("M_RustMetal", "Vibe/T_RustMetal", Color.white, 0.25f),
                 Corrugated = Tex("M_CorrugatedMetal", "Vibe/T_CorrugatedMetal", Color.white, 0.45f, normal: "Vibe/T_CorrugatedMetal_Normal"),
                 KioskSignA = Tex("M_KioskSign_A", "Vibe/T_KioskSign_A", Color.white, 0.2f),
@@ -495,7 +520,7 @@ namespace BorderCheck.EditorTools
 
         // ---------------------------------------------------------------- environment
 
-        private static void BuildEnvironment(Transform parent, Mats m, out BarrierArm barrier)
+        private static void BuildEnvironment(Transform parent, Mats m, out BarrierArm entryBarrier, out BarrierArm exitBarrier)
         {
             // Ground and road (road spans x -7.5..4: outbound lane, booth island, inbound lane).
             // Stacked ground layers keep at least 1 cm between their tops (mud -0.01, gravel 0.0, asphalt 0.01),
@@ -507,7 +532,8 @@ namespace BorderCheck.EditorTools
             ground.SetParent(parent);
             for (int ix = -5; ix <= 5; ix++)
             for (int iz = -5; iz <= 5; iz++)
-                Box($"Ground_Mud_{ix}_{iz}", ground, new Vector3(ix * tile, -0.06f, iz * tile), new Vector3(tile, 0.1f, tile), m.Mud, 5f);
+                HoledBox($"Ground_Mud_{ix}_{iz}", ground, new Vector3(ix * tile, -0.06f, iz * tile), new Vector3(tile, 0.1f, tile), m.Mud,
+                    new Vector2(5f / tile, 5f / tile));
             // Road tiles: a painted layout texture per tile (ruts, patches, sealed cracks, puddles, faded dashes)
             // with the asphalt photo texture as a fine detail layer. Three layouts are mixed so no repeat shows.
             var roadMats = new[] { RoadMaterial("A"), RoadMaterial("B"), RoadMaterial("C") };
@@ -516,7 +542,7 @@ namespace BorderCheck.EditorTools
                 float z = (iz + 0.5f) * tile;
                 var road = Quad($"Road_WetAsphalt_{iz}", ground, new Vector3(-1.75f, 0.01f, z), new Vector2(11.5f, tile), 0f, roadMats[((iz * 7) % 3 + 3) % 3]);
                 road.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                Box($"Shoulder_Gravel_R_{iz}", ground, new Vector3(6.5f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, 0f, new Vector2(1.5f, 5f));
+                HoledBox($"Shoulder_Gravel_R_{iz}", ground, new Vector3(6.5f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, new Vector2(0.3f, 0.25f));
                 Box($"Shoulder_Gravel_L_{iz}", ground, new Vector3(-10f, -0.01f, z), new Vector3(5f, 0.02f, tile), m.Gravel, 0f, new Vector2(1.5f, 5f));
             }
 
@@ -524,12 +550,16 @@ namespace BorderCheck.EditorTools
             Box("Line_Stop", parent, new Vector3(LaneX, 0.012f, 2.7f), new Vector3(3.6f, 0.005f, 0.35f), m.LinePaint);
             Box("SpeedBump", parent, new Vector3(LaneX, 0.025f, -4.5f), new Vector3(3.6f, 0.05f, 0.45f), m.Hazard, tiling: new Vector2(7f, 1f));
 
+            // Raised island between the lanes: the officer stands here at the driver's window.
+            Box("Island_Kerb", parent, new Vector3(-1.8f, 0.1f, 0f), new Vector3(3.2f, 0.2f, 9f), m.ConcreteDark, tiling: new Vector2(1f, 3f));
             BuildBooth(parent, m);
-            barrier = BuildBarrier(parent, m);
+            entryBarrier = BuildBarrier(parent, m, "EntryBarrier", EntryZ);
+            exitBarrier = BuildBarrier(parent, m, "ExitBarrier", ExitZ);
             BuildStreetLamps(parent);
 
             BuildApproach(parent);
             BuildKioskAndImpound(parent, m);
+            BuildBorderLine(parent, m);
             BuildWatchtower(parent, new Vector3(-17f, 0f, 22f), m);
 
             BuildAtmosphere(parent, m);
@@ -551,6 +581,7 @@ namespace BorderCheck.EditorTools
                 ("Lamp_Booth", new Vector3(4.9f, 0f, -1.6f), -90f, 16f),
                 ("Lamp_Approach", new Vector3(4.9f, 0f, -18f), -90f, 13f),
                 ("Lamp_Exit", new Vector3(4.9f, 0f, 17f), -90f, 13f),
+                ("Lamp_ExitBarrier", new Vector3(4.9f, 0f, ExitZ - 1.6f), -90f, 13f),
                 ("Lamp_Outbound", new Vector3(-8.8f, 0f, -15f), 90f, 13f),
             };
             foreach (var (name, pos, yaw, range) in lamps)
@@ -594,17 +625,19 @@ namespace BorderCheck.EditorTools
             PostDressing.Hedgehog(defence, new Vector3(8.4f, 0f, -29.5f), 65f);
             PostDressing.Hedgehog(defence, new Vector3(-9.6f, 0f, -9f), 10f);
             PostDressing.Hedgehog(defence, new Vector3(-10.2f, 0f, -20f), 48f);
-            PostDressing.Hedgehog(defence, new Vector3(6.6f, 0f, 9f), 33f);
+            PostDressing.Hedgehog(defence, new Vector3(8.2f, 0f, 2.4f), 33f);
 
             // Weeds are cosmetic overdraw: off on low-end devices.
             var weeds = new GameObject("Weeds").transform;
             weeds.SetParent(root);
             weeds.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
-            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, -12f), new Vector2(2.2f, 40f), 70, 101);
-            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, 22f), new Vector2(2.2f, 26f), 45, 102);
+            // Right verge weeds stop short of the guard booth on its plinth (z -11.4..-7.2).
+            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, -23f), new Vector2(2.2f, 18f), 32, 101);
+            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, 1f), new Vector2(2.2f, 14f), 25, 113);
+            PostDressing.GrassPatch(weeds, new Vector3(6.4f, 0f, 27f), new Vector2(2.2f, 18f), 32, 102);
             PostDressing.GrassPatch(weeds, new Vector3(-9.2f, 0f, 0f), new Vector2(2.6f, 60f), 90, 103);
             PostDressing.GrassPatch(weeds, new Vector3(-3.6f, 0f, -2f), new Vector2(0.5f, 9f), 18, 104);
-            PostDressing.GrassPatch(weeds, new Vector3(16f, 0f, -10f), new Vector2(8f, 12f), 50, 105);
+            PostDressing.GrassPatch(weeds, new Vector3(16f, 0f, -5.5f), new Vector2(8f, 12f), 50, 105);
             PostDressing.GrassPatch(weeds, new Vector3(-12f, 0f, -26f), new Vector2(4f, 6f), 24, 106);
             // Sparse field grass so the open ground between road and birch belts is not a flat mud plane.
             PostDressing.GrassPatch(weeds, new Vector3(-17f, 0f, -20f), new Vector2(6f, 50f), 160, 107);
@@ -647,7 +680,7 @@ namespace BorderCheck.EditorTools
             PolyHavenProps.Place("concrete_road_barrier_02", root, new Vector3(6.7f, 0f, -19.5f), 23f, name: "RoadBarrier_Spare");
         }
 
-        /// <summary>Shuttered exchange kiosk on the right verge and the fenced impound lot behind it.</summary>
+        /// <summary>Kiosk on the right verge beside the queue, and the fenced impound lot inside the control zone.</summary>
         private static void BuildKioskAndImpound(Transform parent, Mats m)
         {
             var root = new GameObject("Kiosk_And_Impound").transform;
@@ -656,7 +689,7 @@ namespace BorderCheck.EditorTools
             // Corrugated kiosk shack selling cigarettes and vodka to the queue; its counter faces the road (-X).
             var kiosk = new GameObject("Kiosk").transform;
             kiosk.SetParent(root);
-            kiosk.position = new Vector3(10.2f, 0f, -11f);
+            kiosk.position = new Vector3(10.2f, 0f, -20f);
             var ribs = new Vector2(3f, 1f);
             Box("Wall_Back", kiosk, new Vector3(1.2f, 1.3f, 0f), new Vector3(0.08f, 2.6f, 3.4f), m.Corrugated, tiling: ribs);
             Box("Wall_N", kiosk, new Vector3(0f, 1.3f, 1.7f), new Vector3(2.4f, 2.6f, 0.08f), m.Corrugated, tiling: new Vector2(2f, 1f));
@@ -690,25 +723,25 @@ namespace BorderCheck.EditorTools
             PolyHavenProps.Place("wooden_crate_01", kiosk, kiosk.TransformPoint(new Vector3(-1.7f, 0f, -2.15f)), -20f, name: "Crate_Front_2");
             PolyHavenProps.Place("Barrel_01", kiosk, kiosk.TransformPoint(new Vector3(-0.5f, 0f, 2.25f)), 0f, name: "Kiosk_Barrel");
             for (int i = 0; i < 3; i++)
-                PolyHavenProps.Place("old_tyre", root, new Vector3(9.4f + (i == 2 ? 0.05f : 0f), i * 0.16f, -13.3f), 15f * i, 90f, name: $"Tyre_Stack_{i}");
+                PolyHavenProps.Place("old_tyre", root, new Vector3(9.4f + (i == 2 ? 0.05f : 0f), i * 0.16f, -22.3f), 15f * i, 90f, name: $"Tyre_Stack_{i}");
 
             // Impound: chain-link with barbed wire, gate gap facing the road.
             var lot = new GameObject("Impound").transform;
             lot.SetParent(root);
-            ChainLinkRun("Fence_RoadS", lot, new Vector3(12f, 0f, -16f), new Vector3(12f, 0f, -11.5f), m);
-            ChainLinkRun("Fence_RoadN", lot, new Vector3(12f, 0f, -8.5f), new Vector3(12f, 0f, -4f), m);
-            ChainLinkRun("Fence_North", lot, new Vector3(12f, 0f, -4f), new Vector3(20f, 0f, -4f), m);
-            ChainLinkRun("Fence_Back", lot, new Vector3(20f, 0f, -4f), new Vector3(20f, 0f, -16f), m);
-            ChainLinkRun("Fence_South", lot, new Vector3(20f, 0f, -16f), new Vector3(12f, 0f, -16f), m);
+            ChainLinkRun("Fence_RoadS", lot, new Vector3(12f, 0f, -11.5f), new Vector3(12f, 0f, -7f), m);
+            ChainLinkRun("Fence_RoadN", lot, new Vector3(12f, 0f, -4f), new Vector3(12f, 0f, 0.5f), m);
+            ChainLinkRun("Fence_North", lot, new Vector3(12f, 0f, 0.5f), new Vector3(20f, 0f, 0.5f), m);
+            ChainLinkRun("Fence_Back", lot, new Vector3(20f, 0f, 0.5f), new Vector3(20f, 0f, -11.5f), m);
+            ChainLinkRun("Fence_South", lot, new Vector3(20f, 0f, -11.5f), new Vector3(12f, 0f, -11.5f), m);
 
-            PolyHavenProps.Place("covered_car", lot, new Vector3(15.2f, 0f, -7.8f), 8f);
-            PolyHavenProps.Place("old_military_crate", lot, new Vector3(13.6f, 0f, -14.8f), 90f);
-            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0f, -15.2f), 4f);
-            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0.35f, -15.2f), -11f, name: "wooden_crate_01_top");
-            PolyHavenProps.Place("Barrel_01", lot, new Vector3(19.1f, 0f, -5.1f), 0f);
-            PolyHavenProps.Place("barrel_03", lot, new Vector3(19.2f, 0f, -6.0f), 40f);
-            PolyHavenProps.Place("barrel_03", lot, new Vector3(18.3f, 0f, -6.4f), 70f, 90f, name: "barrel_03_tipped");
-            PolyHavenProps.Place("hand_truck", lot, new Vector3(13.0f, 0f, -5.0f), 200f);
+            PolyHavenProps.Place("covered_car", lot, new Vector3(15.2f, 0f, -3.3f), 8f);
+            PolyHavenProps.Place("old_military_crate", lot, new Vector3(13.6f, 0f, -10.3f), 90f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0f, -10.7f), 4f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0.35f, -10.7f), -11f, name: "wooden_crate_01_top");
+            PolyHavenProps.Place("Barrel_01", lot, new Vector3(19.1f, 0f, -0.6f), 0f);
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(19.2f, 0f, -1.5f), 40f);
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(18.3f, 0f, -1.9f), 70f, 90f, name: "barrel_03_tipped");
+            PolyHavenProps.Place("hand_truck", lot, new Vector3(13.0f, 0f, -0.5f), 200f);
         }
 
         /// <summary>Fence posts, alpha-clipped chain-link panels and three barbed strands between two points.</summary>
@@ -736,16 +769,17 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>
-        /// Squat concrete booth on the island between the lanes: thick overhanging slab roof, big service window facing
-        /// the inbound lane, a barred side window facing arriving cars beside the painted-over emblem, rusty door at the back.
+        /// Squat concrete guard booth on the right verge just inside the entry barrier: thick overhanging slab roof, big
+        /// service window facing the road and the queue, a barred side window and the painted-over emblem facing the
+        /// control zone, rusty door at the back. Built in local space (window on +X), then turned to face the road.
         /// </summary>
         private static void BuildBooth(Transform parent, Mats m)
         {
             var booth = new GameObject("CheckpointBooth_Concrete").transform;
             booth.SetParent(parent);
-            booth.position = new Vector3(-1.8f, 0f, 0f);
+            booth.SetPositionAndRotation(new Vector3(6.6f, 0f, EntryZ + 2.7f), Quaternion.Euler(0f, 180f, 0f));
 
-            Box("Island_Kerb", booth, new Vector3(0f, 0.1f, 0f), new Vector3(3.2f, 0.2f, 9f), m.ConcreteDark, tiling: new Vector2(1f, 3f));
+            Box("Plinth", booth, new Vector3(0f, 0.1f, 0f), new Vector3(3.0f, 0.2f, 4.2f), m.ConcreteDark, tiling: new Vector2(1f, 1.5f));
 
             const float floor = 0.2f, h = 2.7f, w = 2.4f, d = 3.6f, t = 0.22f;
             const float top = floor + h;
@@ -782,7 +816,7 @@ namespace BorderCheck.EditorTools
             Box("Frame_N", booth, new Vector3(frameX, floor + 1.55f, 1.2f), new Vector3(0.05f, 1.16f, 0.06f), m.PaintedMetal);
             Box("Frame_S", booth, new Vector3(frameX, floor + 1.55f, -1.2f), new Vector3(0.05f, 1.16f, 0.06f), m.PaintedMetal);
             Box("Window_Sill", booth, new Vector3(fx + t / 2f + 0.1f, floor + 1.0f, 0f), new Vector3(0.28f, 0.05f, 2.5f), m.PaintedMetal);
-            // Glass only on the far north end, so the booth camera (z 0.6, looking south-east) sees out clearly.
+            // Glass only on one end of the window (south once the booth is turned), so the booth camera sees out clearly.
             Box("Window_Glass", booth, new Vector3(fx, floor + 1.55f, 0.95f), new Vector3(0.02f, 1.08f, 0.5f), m.WindowGlass, castShadows: false);
             Box("Window_Frame_Mid", booth, new Vector3(frameX, floor + 1.55f, 0.7f), new Vector3(0.05f, 1.1f, 0.05f), m.PaintedMetal);
             Quad("BoothPlate", booth, new Vector3(fx + t / 2f + 0.005f, floor + 2.4f, 0.6f), new Vector2(0.6f, 0.3f), -90f, m.BoothPlate);
@@ -820,11 +854,11 @@ namespace BorderCheck.EditorTools
             lamp.shadows = LightShadows.None;
         }
 
-        private static BarrierArm BuildBarrier(Transform parent, Mats m)
+        private static BarrierArm BuildBarrier(Transform parent, Mats m, string name, float z)
         {
-            var root = new GameObject("BarrierArm").transform;
+            var root = new GameObject(name).transform;
             root.SetParent(parent);
-            root.position = new Vector3(4.6f, 0f, 3.2f);
+            root.position = new Vector3(4.6f, 0f, z);
 
             // Rusty motor housing; the arm rests on a striped fork post at the far side of the lane.
             Box("Housing", root, new Vector3(0f, 0.5f, 0f), new Vector3(0.45f, 1.0f, 0.45f), m.Rust);
@@ -924,28 +958,197 @@ namespace BorderCheck.EditorTools
             go.transform.rotation = Quaternion.LookRotation(b - a);
         }
 
+/// <summary>
+        /// The border itself: a fence line across the land at <see cref="FenceZ"/> with the road passing through an open
+        /// steel gate beside the barrier, the state border sign, an old red-green border post, and the inspection pit bay
+        /// just inside the line. The east runs that meet the customs office are built in <see cref="BuildCompound"/>.
+        /// </summary>
+        private static void BuildBorderLine(Transform parent, Mats m)
+        {
+            var root = new GameObject("BorderLine").transform;
+            root.SetParent(parent);
+
+            BorderFence("Fence_West", root, new Vector3(-46f, 0f, FenceZ), new Vector3(-8.3f, 0f, FenceZ), m);
+
+            // Gate leaves folded back flat along the fence on the inner side, leaving the road and the bay entrance clear.
+            GateLeaf("Gate_West", root, new Vector3(-8.3f, 0f, FenceZ + 0.3f), 180f, 5.6f, m);
+            GateLeaf("Gate_East", root, new Vector3(4.8f, 0f, FenceZ + 0.3f), 0f, 5.6f, m);
+
+            // State border sign facing arriving traffic, on the right verge at the fence.
+            var sign = new GameObject("Sign_StateBorder").transform;
+            sign.SetParent(root);
+            sign.position = new Vector3(7.9f, 0f, FenceZ - 0.6f);
+            Box("Post_L", sign, new Vector3(-1.2f, 1.3f, 0.11f), new Vector3(0.1f, 2.6f, 0.1f), m.PaintedMetal);
+            Box("Post_R", sign, new Vector3(1.2f, 1.3f, 0.11f), new Vector3(0.1f, 2.6f, 0.1f), m.PaintedMetal);
+            Box("Board", sign, new Vector3(0f, 2.15f, 0.03f), new Vector3(2.7f, 1.02f, 0.04f), m.PaintedMetal);
+            Quad("Face", sign, new Vector3(0f, 2.15f, 0.005f), new Vector2(2.66f, 1.0f), 0f, m.SignStateBorder);
+
+            // Old Soviet border post on the left verge, its emblem prised off.
+            var post = new GameObject("BorderPost_Old").transform;
+            post.SetParent(root);
+            post.position = new Vector3(-9.3f, 0f, FenceZ - 0.8f);
+            post.rotation = Quaternion.Euler(0f, 8f, 1.5f);
+            Box("Pillar", post, new Vector3(0f, 0.85f, 0f), new Vector3(0.24f, 1.7f, 0.24f), m.BorderPostPaint, tiling: new Vector2(1f, 1f));
+            Box("Cap", post, new Vector3(0f, 1.73f, 0f), new Vector3(0.3f, 0.06f, 0.3f), m.ConcreteDark);
+            Box("EmblemScar", post, new Vector3(0f, 1.25f, -0.125f), new Vector3(0.16f, 0.2f, 0.012f), m.Rust, castShadows: false);
+            Box("Footing", post, new Vector3(0f, 0.04f, 0f), new Vector3(0.5f, 0.08f, 0.5f), m.Concrete);
+
+            BuildInspectionBay(root, m);
+        }
+
+        /// <summary>
+        /// Tall border fence: concrete posts every 3 m, chain-link mesh, three barbed strands on top and a razor-wire
+        /// coil along the foot on the arriving side.
+        /// </summary>
+        private static void BorderFence(string name, Transform parent, Vector3 a, Vector3 b, Mats m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent);
+            float len = Vector3.Distance(a, b);
+            int spans = Mathf.Max(1, Mathf.CeilToInt(len / 3f));
+            const float height = 2.3f, plinth = 0.45f;
+            for (int i = 0; i <= spans; i++)
+            {
+                var p = Vector3.Lerp(a, b, i / (float)spans);
+                var postGo = Box($"Post_{i}", root, p + Vector3.up * 1.45f, new Vector3(0.14f, 2.9f, 0.14f), m.Concrete);
+                postGo.transform.rotation = Quaternion.Euler(0f, 0f, (i * 37 % 7 - 3) * 0.4f);
+            }
+            var mid = (a + b) * 0.5f;
+            float yaw = Quaternion.LookRotation(b - a).eulerAngles.y - 90f;
+            // Low concrete plinth under the mesh: it carries the line visually where the chain-link fades with distance.
+            var plinthGo = Box("Plinth", root, mid + Vector3.up * (plinth / 2f), new Vector3(len, plinth, 0.2f), m.Concrete, tiling: new Vector2(len / 3f, 0.3f));
+            plinthGo.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Quad("Mesh", root, mid + Vector3.up * (plinth + height / 2f), new Vector2(len, height), yaw, m.ChainLink, new Vector2(len, height));
+            for (int s = 0; s < 3; s++)
+            {
+                var off = Vector3.up * (2.68f + s * 0.1f);
+                WireSegment($"Barb_{s}", root, a + off, b + off, m.Wire);
+            }
+            var side = Vector3.Cross(Vector3.up, (b - a).normalized) * 0.7f;
+            PostDressing.RazorWireCoil(root, a + side, b + side);
+        }
+
+        /// <summary>One leaf of the steel border gate, hinged at <paramref name="hinge"/> and swung to <paramref name="yaw"/>.</summary>
+        private static void GateLeaf(string name, Transform parent, Vector3 hinge, float yaw, float width, Mats m)
+        {
+            var leaf = new GameObject(name).transform;
+            leaf.SetParent(parent);
+            leaf.position = hinge;
+            leaf.rotation = Quaternion.Euler(0f, yaw, 0f);
+            const float h = 2.4f, bottom = 0.15f;
+            Box("HingePost", parent, new Vector3(hinge.x, 1.6f, FenceZ), new Vector3(0.3f, 3.2f, 0.3f), m.ConcreteDark);
+            Box("Rail_Top", leaf, new Vector3(width / 2f, bottom + h, 0f), new Vector3(width, 0.08f, 0.08f), m.PaintedMetal);
+            Box("Rail_Mid", leaf, new Vector3(width / 2f, bottom + h / 2f, 0f), new Vector3(width, 0.06f, 0.06f), m.PaintedMetal);
+            Box("Rail_Bottom", leaf, new Vector3(width / 2f, bottom, 0f), new Vector3(width, 0.08f, 0.08f), m.PaintedMetal);
+            Box("Stile_Hinge", leaf, new Vector3(0.04f, bottom + h / 2f, 0f), new Vector3(0.08f, h, 0.08f), m.PaintedMetal);
+            Box("Stile_Free", leaf, new Vector3(width - 0.04f, bottom + h / 2f, 0f), new Vector3(0.08f, h, 0.08f), m.PaintedMetal);
+            var brace = Box("Brace", leaf, new Vector3(width / 2f, bottom + h / 4f, 0f), new Vector3(Mathf.Sqrt(width * width + h * h / 4f), 0.06f, 0.06f), m.PaintedMetal);
+            brace.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(h / 2f, width) * Mathf.Rad2Deg);
+            var mesh = Quad("Mesh", leaf, new Vector3(width / 2f, bottom + h / 2f, 0f), new Vector2(width, h), 0f, m.ChainLink, new Vector2(width, h));
+            mesh.transform.localRotation = Quaternion.identity;
+            // Painted-over star plate on the gate's road face.
+            Box("StarPlate", leaf, new Vector3(width * 0.5f, bottom + h * 0.72f, -0.05f), new Vector3(0.6f, 0.6f, 0.02f), m.Rust, castShadows: false);
+        }
+
+        /// <summary>
+        /// Concrete pull-in bay on the right just inside the border, with an under-car inspection pit, a steel rim,
+        /// steps at the far end, hazard edges and a lane sign. The ground tiles leave the pit opening empty.
+        /// </summary>
+        private static void BuildInspectionBay(Transform parent, Mats m)
+        {
+            var bay = new GameObject("InspectionBay").transform;
+            bay.SetParent(parent);
+            const float depth = 1.3f, padTop = 0.06f, wall = 0.12f;
+            Vector2 pc = (PitMin + PitMax) * 0.5f, ps = PitMax - PitMin;
+
+            HoledBox("Pad", bay, new Vector3(pc.x, padTop - 0.04f, pc.y), new Vector3(3.6f, 0.08f, 6.0f), m.ConcreteDark, new Vector2(0.5f, 0.5f));
+            // Apron joining the pad to the lane, so cars waved aside have a paved turn-off.
+            Box("Apron", bay, new Vector3((3.9f + pc.x - 1.8f) / 2f, 0.01f, pc.y), new Vector3(pc.x - 1.8f - 3.9f, 0.08f, 10f), m.ConcreteDark, tiling: new Vector2(0.6f, 4f));
+            float wallY = (padTop - depth) / 2f, wallH = padTop + depth;
+            Box("Wall_W", bay, new Vector3(PitMin.x - wall / 2f, wallY, pc.y), new Vector3(wall, wallH, ps.y), m.Concrete, castShadows: false);
+            Box("Wall_E", bay, new Vector3(PitMax.x + wall / 2f, wallY, pc.y), new Vector3(wall, wallH, ps.y), m.Concrete, castShadows: false);
+            Box("Wall_S", bay, new Vector3(pc.x, wallY, PitMin.y - wall / 2f), new Vector3(ps.x + 2f * wall, wallH, wall), m.Concrete, castShadows: false);
+            Box("Wall_N", bay, new Vector3(pc.x, wallY, PitMax.y + wall / 2f), new Vector3(ps.x + 2f * wall, wallH, wall), m.Concrete, castShadows: false);
+            Box("Floor", bay, new Vector3(pc.x, -depth - 0.03f, pc.y), new Vector3(ps.x, 0.06f, ps.y), m.MudCake, castShadows: false);
+            for (int i = 0; i < 3; i++)
+            {
+                float stepTop = -depth + (i + 1) * depth / 4f;
+                Box($"Step_{i}", bay, new Vector3(pc.x, (stepTop - depth) / 2f, PitMax.y - 0.15f - i * 0.28f),
+                    new Vector3(ps.x, stepTop + depth, 0.28f), m.Concrete, castShadows: false);
+            }
+            Box("Rim_W", bay, new Vector3(PitMin.x - 0.03f, padTop + 0.01f, pc.y), new Vector3(0.06f, 0.03f, ps.y + 0.12f), m.Rust, castShadows: false);
+            Box("Rim_E", bay, new Vector3(PitMax.x + 0.03f, padTop + 0.01f, pc.y), new Vector3(0.06f, 0.03f, ps.y + 0.12f), m.Rust, castShadows: false);
+            Box("Edge_W", bay, new Vector3(pc.x - 1.7f, padTop + 0.004f, pc.y), new Vector3(0.14f, 0.01f, 5.8f), m.Hazard, castShadows: false, tiling: new Vector2(1f, 23f));
+            Box("Edge_E", bay, new Vector3(pc.x + 1.7f, padTop + 0.004f, pc.y), new Vector3(0.14f, 0.01f, 5.8f), m.Hazard, castShadows: false, tiling: new Vector2(1f, 23f));
+
+            var sign = new GameObject("Sign_Inspection").transform;
+            sign.SetParent(bay);
+            sign.position = new Vector3(pc.x + 1.5f, 0f, PitMin.y - 1.3f);
+            Box("Post", sign, new Vector3(0f, 1.1f, 0.085f), new Vector3(0.07f, 2.2f, 0.07f), m.PaintedMetal);
+            Box("Board", sign, new Vector3(0f, 2.0f, 0.03f), new Vector3(1.0f, 0.52f, 0.03f), m.PaintedMetal);
+            Quad("Face", sign, new Vector3(0f, 2.0f, 0.01f), new Vector2(0.98f, 0.5f), 0f, m.SignInspection);
+        }
+
+        /// <summary>
+        /// A box with the inspection-pit opening cut out where it overlaps; otherwise one plain box.
+        /// <paramref name="uvPerMetre"/> keeps the texture scale of the pieces equal to the whole box.
+        /// </summary>
+        private static void HoledBox(string name, Transform parent, Vector3 centre, Vector3 size, Material mat, Vector2 uvPerMetre)
+        {
+            float x0 = centre.x - size.x / 2f, x1 = centre.x + size.x / 2f, z0 = centre.z - size.z / 2f, z1 = centre.z + size.z / 2f;
+            bool overlaps = PitMin.x < x1 && PitMax.x > x0 && PitMin.y < z1 && PitMax.y > z0;
+            if (!overlaps)
+            {
+                Box(name, parent, centre, size, mat, tiling: new Vector2(size.x * uvPerMetre.x, size.z * uvPerMetre.y));
+                return;
+            }
+            float hx0 = Mathf.Max(PitMin.x, x0), hx1 = Mathf.Min(PitMax.x, x1), hz0 = Mathf.Max(PitMin.y, z0), hz1 = Mathf.Min(PitMax.y, z1);
+            void Piece(string suffix, float ax, float bx, float az, float bz)
+            {
+                if (bx - ax < 0.001f || bz - az < 0.001f) return;
+                var c = new Vector3((ax + bx) / 2f, centre.y, (az + bz) / 2f);
+                var sz = new Vector3(bx - ax, size.y, bz - az);
+                Box($"{name}_{suffix}", parent, c, sz, mat, tiling: new Vector2(sz.x * uvPerMetre.x, sz.z * uvPerMetre.y));
+            }
+            Piece("S", x0, x1, z0, hz0);
+            Piece("N", x0, x1, hz1, z1);
+            Piece("W", x0, hx0, hz0, hz1);
+            Piece("E", hx1, x1, hz0, hz1);
+        }
+
+        /// <summary>Flagpole with a three-stripe flag of the new state, or a bare pole whose old flag was taken down.</summary>
+        private static void FlagPole(Transform parent, string name, Vector3 pos, float clothYaw, Mats m, bool bare = false)
+        {
+            var flag = new GameObject(name).transform;
+            flag.SetParent(parent);
+            flag.position = pos;
+            Cylinder("FlagPole", flag, new Vector3(0f, 3.5f, 0f), new Vector3(0.09f, 3.5f, 0.09f), m.PaintedMetal);
+            if (bare)
+            {
+                Box("Halyard", flag, new Vector3(0.06f, 3.6f, 0f), new Vector3(0.012f, 6.8f, 0.012f), m.Wire, castShadows: false);
+                return;
+            }
+            var cloth = new GameObject("Cloth").transform;
+            cloth.SetParent(flag, false);
+            cloth.localPosition = new Vector3(0f, 6.3f, 0f);
+            cloth.localRotation = Quaternion.Euler(0f, clothYaw, 0f);
+            Box("Stripe_Teal", cloth, new Vector3(0f, 0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagTeal, castShadows: false);
+            Box("Stripe_White", cloth, new Vector3(0f, 0f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.BarrierWhite, castShadows: false);
+            Box("Stripe_Ochre", cloth, new Vector3(0f, -0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagOchre, castShadows: false);
+        }
+
         private static void BuildStory(Transform parent, Mats m)
         {
             var root = new GameObject("Story_Details").transform;
             root.SetParent(parent);
 
             // New state flag beside the barrier.
-            var flag = new GameObject("NewStateFlag").transform;
-            flag.SetParent(root);
-            flag.position = new Vector3(6.2f, 0f, 5.5f);
-            Cylinder("FlagPole", flag, new Vector3(0f, 3.5f, 0f), new Vector3(0.09f, 3.5f, 0.09f), m.PaintedMetal);
-            var cloth = new GameObject("Cloth").transform;
-            cloth.SetParent(flag, false);
-            cloth.localPosition = new Vector3(0f, 6.3f, 0f);
-            cloth.localRotation = Quaternion.Euler(0f, 25f, 0f);
-            Box("Stripe_Teal", cloth, new Vector3(0f, 0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagTeal, castShadows: false);
-            Box("Stripe_White", cloth, new Vector3(0f, 0f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.BarrierWhite, castShadows: false);
-            Box("Stripe_Ochre", cloth, new Vector3(0f, -0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagOchre, castShadows: false);
+            FlagPole(root, "NewStateFlag", new Vector3(6.2f, 0f, 5.2f), 25f, m);
 
             // Old-regime enamel entry sign facing incoming traffic, painted into a texture so it never shows through the board.
             var sign = new GameObject("Sign_CustomsControl").transform;
             sign.SetParent(root);
-            sign.position = new Vector3(6.2f, 0f, -15f);
+            sign.position = new Vector3(-10.2f, 0f, -22f);
             Box("Post_L", sign, new Vector3(-1.3f, 1.2f, 0f), new Vector3(0.1f, 2.4f, 0.1f), m.PaintedMetal);
             Box("Post_R", sign, new Vector3(1.3f, 1.2f, 0f), new Vector3(0.1f, 2.4f, 0.1f), m.PaintedMetal);
             Box("Board", sign, new Vector3(0f, 2.3f, 0f), new Vector3(3f, 1.2f, 0.05f), m.PaintedMetal);
@@ -1055,29 +1258,55 @@ namespace BorderCheck.EditorTools
 
         // ---------------------------------------------------------------- paths & camera
 
-        private static void BuildPathsAndCamera(Transform parent, out Transform[] arrive, out Transform[] letIn, out Transform[] turnBack)
+        /// <summary>Waypoints the vehicle queue drives along.</summary>
+        private sealed class QueuePaths
         {
-            arrive = Path(parent, "Waypoints_Arrive", new[]
+            public Transform Spawn;
+            public Transform[] Slots, Enter, LetIn, Pit, PitExit, Depart, TurnBack;
+        }
+
+        private static QueuePaths BuildPathsAndCamera(Transform parent)
+        {
+            var qp = new QueuePaths();
+            qp.Spawn = Path(parent, "Waypoint_Spawn", new[] { ("P_Spawn", new Vector3(LaneX, 0f, -95f)) })[0];
+            var slots = new (string, Vector3)[QueueSlots];
+            for (int i = 0; i < QueueSlots; i++)
+                slots[i] = ($"Slot_{i}", new Vector3(LaneX, 0f, EntryZ - 3.5f - i * QueueSpacing));
+            qp.Slots = Path(parent, "Waypoints_QueueSlots", slots);
+            qp.Enter = Path(parent, "Waypoints_Enter", new[] { ("P0_InspectionStop", new Vector3(LaneX, 0f, 0.3f)) });
+            qp.LetIn = Path(parent, "Waypoints_LetIn", new[] { ("P0_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)) });
+            Vector2 pit = (PitMin + PitMax) * 0.5f;
+            qp.Pit = Path(parent, "Waypoints_ToPit", new[]
             {
-                ("P0_Spawn", new Vector3(LaneX, 0f, -90f)),
-                ("P1_Approach", new Vector3(LaneX, 0f, -25f)),
-                ("P2_BoothStop", new Vector3(LaneX, 0f, 0.3f)),
+                ("P0_PullOut", new Vector3(LaneX + 0.4f, 0f, 6f)),
+                ("P1_TurnIn", new Vector3(pit.x - 1.8f, 0f, pit.y - 4.3f)),
+                ("P2_LineUp", new Vector3(pit.x - 0.1f, 0f, pit.y - 2.3f)),
+                ("P3_OverPit", new Vector3(pit.x, 0f, pit.y)),
             });
-            letIn = Path(parent, "Waypoints_LetIn", new[]
+            qp.PitExit = Path(parent, "Waypoints_PitExit", new[]
             {
-                ("P0_PastGate", new Vector3(LaneX, 0f, 12f)),
-                ("P1_Despawn", new Vector3(LaneX, 0f, 90f)),
+                ("P0_PullForward", new Vector3(pit.x, 0f, pit.y + 5.5f)),
+                ("P1_Merge", new Vector3(LaneX + 2.6f, 0f, pit.y + 8.5f)),
+                ("P2_Lane", new Vector3(LaneX + 0.2f, 0f, pit.y + 11.5f)),
+                ("P3_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)),
             });
-            turnBack = Path(parent, "Waypoints_TurnBack", new[]
+            qp.Depart = Path(parent, "Waypoints_Depart", new[] { ("P0_Despawn", new Vector3(LaneX, 0f, 95f)) });
+            // Refused cars pull forward, U-turn round the north end of the island and leave down the outbound lane,
+            // so they never reverse into the queue at the entry barrier.
+            qp.TurnBack = Path(parent, "Waypoints_TurnBack", new[]
             {
-                ("P0_Reverse", new Vector3(0.6f, 0f, -8f)),
-                ("P1_UTurn", new Vector3(-5.5f, 0f, -14f)),
-                ("P2_Despawn", new Vector3(-5.5f, 0f, -90f)),
+                ("P0_PullForward", new Vector3(LaneX + 0.3f, 0f, 5.5f)),
+                ("P1_UTurn", new Vector3(0.6f, 0f, 8.3f)),
+                ("P2_UTurn", new Vector3(-2.4f, 0f, 8.6f)),
+                ("P3_Outbound", new Vector3(-5.0f, 0f, 6f)),
+                ("P4_Outbound", new Vector3(-5.7f, 0f, 0f)),
+                ("P5_Despawn", new Vector3(-5.7f, 0f, -95f)),
             });
 
             var anchorsRoot = new GameObject("CameraAnchors").transform;
             anchorsRoot.SetParent(parent);
-            var booth = Anchor(anchorsRoot, "BoothOverview", new Vector3(-0.8f, 1.72f, 0.6f), new Vector3(LaneX + 7f, 1.0f, -8f));
+            // The officer's standing spot on the island beside the stop, looking down the lane at the queue.
+            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.0f, 1.7f, 3.2f), new Vector3(LaneX + 2f, 1.0f, -16f));
             var window = Anchor(anchorsRoot, "DriverWindow", new Vector3(-0.3f, 1.45f, 0.2f), new Vector3(LaneX - 0.5f, 1.15f, 0.4f));
             var hood = Anchor(anchorsRoot, "Hood", new Vector3(LaneX, 2.3f, 5f), new Vector3(LaneX, 0.8f, 2.1f));
             var trunk = Anchor(anchorsRoot, "Trunk", new Vector3(LaneX, 2.1f, -4.6f), new Vector3(LaneX, 0.8f, -1.6f));
@@ -1097,12 +1326,13 @@ namespace BorderCheck.EditorTools
 
             var rig = camGo.AddComponent<InspectionCameraRig>();
             var so = new SerializedObject(rig);
-            so.FindProperty("boothAnchor").objectReferenceValue = booth;
+            so.FindProperty("overviewAnchor").objectReferenceValue = booth;
             so.FindProperty("driverWindowAnchor").objectReferenceValue = window;
             so.FindProperty("hoodAnchor").objectReferenceValue = hood;
             so.FindProperty("trunkAnchor").objectReferenceValue = trunk;
             so.FindProperty("cargoBayAnchor").objectReferenceValue = cargo;
             so.ApplyModifiedPropertiesWithoutUndo();
+            return qp;
         }
 
         private static Transform[] Path(Transform parent, string name, (string, Vector3)[] points)
@@ -1136,12 +1366,28 @@ namespace BorderCheck.EditorTools
         /// a low detention block behind it, an arched vehicle-search hangar south of the impound and a staff
         /// trailer. All stay between the road verge (x 9) and the right birch belt (x 24).
         /// </summary>
-        private static void BuildCompound(Transform parent)
+        private static void BuildCompound(Transform parent, Mats m)
         {
             var root = new GameObject("Compound").transform;
             root.SetParent(parent);
-            BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(18f, 0f, 10f), 90f, "CustomsOffice");
-            BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(19f, 0f, 27f), 90f, "DetentionBlock");
+            var office = BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(18f, 0f, 10f), 90f, "CustomsOffice");
+            var ob = PolyHavenProps.WorldBounds(office.GetComponentsInChildren<Renderer>());
+
+            // The border fence runs north of the whole compound, so the office, impound and detention are inside it.
+            BorderFence("Fence_East", root, new Vector3(4.8f, 0f, FenceZ), new Vector3(46f, 0f, FenceZ), m);
+
+            // Enamel customs sign over the ground-floor windows on the road side.
+            Box("Sign_Customs_Board", root, new Vector3(ob.min.x - 0.04f, 3.55f, ob.center.z), new Vector3(0.06f, 0.82f, 5.3f), m.PaintedMetal);
+            Quad("Sign_Customs", root, new Vector3(ob.min.x - 0.075f, 3.55f, ob.center.z), new Vector2(5.2f, 0.8f), 90f, m.SignCustoms);
+
+            // Flags in front of the office; the middle pole lost the old flag and nobody has a new one yet.
+            FlagPole(root, "OfficeFlag_S", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 1.5f), 30f, m);
+            FlagPole(root, "OfficeFlag_Bare", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 4f), 0f, m, bare: true);
+            FlagPole(root, "OfficeFlag_N", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 6.5f), 35f, m);
+            var detention = BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(19f, 0f, 27f), 90f, "DetentionBlock");
+            var db = PolyHavenProps.WorldBounds(detention.GetComponentsInChildren<Renderer>());
+            if (db.max.z > FenceZ - 0.5f)
+                Debug.LogWarning($"[BorderCheck] Detention block reaches z {db.max.z:0.0}, through the border fence at z {FenceZ}.");
             BuildingKit.Place("Rural_QuonsetHut_1", root, new Vector3(21f, 0f, -33f), 0f, "SearchHangar");
             BuildingKit.Place("Rural_TrailerH_2", root, new Vector3(12.6f, 0f, 24f), 0f, "StaffTrailer");
         }
@@ -1170,7 +1416,7 @@ namespace BorderCheck.EditorTools
         {
             var root = new GameObject("ParkedVehicles").transform;
             root.SetParent(parent);
-            Park(root, vehicles, "Veh_FairheavenSW84", new Vector3(17.6f, 0f, -12.2f), -80f);
+            Park(root, vehicles, "Veh_FairheavenSW84", new Vector3(17.6f, 0f, -7.7f), -80f);
             Park(root, vehicles, "Veh_LightbodyFlatbed90", new Vector3(7.2f, 0f, -28f), 4f);
         }
 

@@ -18,7 +18,7 @@ Assets/
       Vehicle/
         VehiclePathMover.cs      # [DONE] Smooth waypoint movement + wheel spin
         InspectionCameraRig.cs   # [DONE] Damped camera preset transitions + handheld bob
-        VehicleQueueController.cs# [DONE - M1] Spawns/despawns vehicles, barrier hand-off, demo loop
+        VehicleQueueController.cs# [DONE - M1] Visible queue of slots, entry/exit barriers, pit side bay, turn-back U-turn, demo loop
         VehicleAppearance.cs     # [DONE - M1] Random faded paint + mud-layer clue
         VehicleController.cs     # [TODO - M2] Ties VehiclePathMover + Stashes + LicensePlate + Driver
       Player/                    # Tap-to-walk (decided 2026-12-17, no joystick)
@@ -69,15 +69,15 @@ BorderPost
 ├── --- ENVIRONMENT ---
 │   ├── Road_WetAsphalt
 │   ├── CheckpointBooth_Concrete
-│   ├── BarrierArm (pivot for open/close animation)
+│   ├── EntryBarrier / ExitBarrier (BarrierArm, pivot for open/close animation)
 │   └── Props_CratesBarrelsFences
 ├── --- PATHS & CAMERAS ---
-│   ├── Waypoints_Arrive (P0_Spawn -> P1_Approach -> P2_BoothStop)
+│   ├── Waypoint_Spawn, Waypoints_QueueSlots (5), Waypoints_Enter, _LetIn, _ToPit, _PitExit, _Depart, _TurnBack
 │   ├── Waypoints_LetIn (P0_PastGate -> P1_Despawn)
 │   ├── Waypoints_TurnBack (P0_Reverse -> P1_UTurn -> P2_Despawn)
 │   ├── MainCamera (InspectionCameraRig, TapToWalkController, LookDragInput, CameraModeDirector)
 │   ├── WalkGraph (WalkPoints: Booth, BarrierLever, CarDriverSide, CarRear, CarPassengerSide, Kiosk, Impound, Cell)
-│   └── CameraAnchors (BoothOverview, DriverWindow, Hood, Trunk, CargoBay)
+│   └── CameraAnchors (PostOverview, DriverWindow, Hood, Trunk, CargoBay)
 └── --- UI CANVAS (Scale With Screen Size: 1080x1920 or 1920x1080) ---
     ├── HUD_TopBar (Money, XP, Energy, Day)
     ├── CameraSwitchBar (Booth | Window | Hood | Trunk | UV)

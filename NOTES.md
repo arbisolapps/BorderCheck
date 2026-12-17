@@ -1,9 +1,8 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Safe queue is empty: everything left is under "Waiting on the user" or later milestones. A heartbeat with nothing new should stop after one line.
-Latest device check (Pixel 7, 03:35): credits button opens, scrolls and closes by tap; High 60 FPS; no ground flicker in 8 of 8 still-camera shots.
-Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker_static.py <mp4>`.
+Layout v2 (user chose 2026-12-17): two barriers, officer on foot, queue of 5, guard booth on the right verge at the entry barrier, pit side bay, office/impound/detention inside the zone, fence moved north (z 34). Built in the editor; device check running. Next: review device shots, commit, push.
+Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots.
 
 ## Done (overnight 2026-12-17)
 - Vehicles: 7 real prefabs (`Editor/VehiclePrefabs.cs`) in the queue; impounded estate and pulled-over flatbed parked.
@@ -11,15 +10,15 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Compound: customs office, detention block, search hangar, staff trailer (`Editor/BuildingKit.cs`, catalog menu).
 - Birches: sparse autumn crowns; field grass on open ground; orphaned old birch meshes removed.
 - Road: three generated layout textures per 20 m tile (ruts, sealed cracks, soft repair patches, puddles, faded dashes) with Asphalt025C as a detail layer; `Tools/TextureGen/generate_road_textures.py`. Old crack decals and puddle discs removed.
+- Border look: fence line with gate, red State Border board, red-green border post, CUSTOMS sign and flags on the office, inspection pit bay (no canopy: user kept the approved concept).
+- Weather: dry 40%, drizzle 30%, rain 30% per shift (`WeatherController`, `-weather` launch flag); checked on the Pixel.
 - Credits screen: corner button and scrollable panel generated from `CREDITS.md` (`BorderCheck/Update Credits`, run by the scene builder).
 
 ## Queue
-- Running: rain varies per shift (WeatherController: dry 40%, drizzle 30%, rain 30%; `-weather` launch flag). Built in the editor; device check pending with the border-look build.
-- Next: make it read as a border post, not a toll gate (user chose 2026-12-17): steel canopy with floodlights over the lanes, state border sign, flags, red-green border post, "Customs" sign on the office, marked inspection bay with an under-car pit beside the booth.
+- Running: layout v2 (see Now).
 - Later (user, 2026-12-17): drivers in every car, also the person who hands papers at the window. Best free source: Mixamo (semi-realistic, has a seated driving animation; needs the user's Adobe sign-in in Chrome).
 - Design question for the user: should upgrades also change how the post looks (road potholed > patched > fresh asphalt; office trailer > refurbished; booth roof)? The design doc has 4 upgrades that are numbers only: queue capacity, storage, prison slots, payout.
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
-- Later: moving waiting queue behind the active car (Milestone 2); arriving cars drive down the same lane, so static dressing would block them.
 - Later: Milestone 2 tap-to-walk, DOTween, contraband list.
 
 ## Overnight restart steps (unattended run, 2026-12-17)
@@ -36,6 +35,9 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Delete unused assets: dam_road HDRI, rollershutter_door model.
 
 ## Decided for you, not yet shown
+- Layout v2 positions: entry barrier z -12, inspection stop z 0.3, exit barrier z 30, fence z 34; queue slots 8 m apart from z -15.5. The kiosk moved down beside the queue (z -20) and the "Border control" sign to the left verge (z -22).
+- Refused cars U-turn round the north end of the island instead of reversing, so they never back into the queue.
+- The showcase tour waves every third car into the pit bay.
 - Credits screen look: bottom-right "Credits" button inside the safe area; full-screen near-black panel (90%); cream body text #E8DFC8, sage headings #9EB08A, amber buttons #FFAE52; built-in sans font; body 30 px at 1080p. Placeholder until the menu UI is designed.
 - Credits final home: main menu (Settings > About > Credits). The game has no ending, so there is no end roll (user, 2026-12-17). The corner button is removed once the menu exists.
 - The Zil stays listed in the credits even though it is not in the game yet (over-attribution is harmless and keeps the list identical to `CREDITS.md`).
@@ -46,6 +48,9 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Zil 130 is a static show piece only (single mesh, no interior).
 - Rural set (arched hut, site trailer) for detention and storage; Midcity set for the customs office. Downtown and Brownstone sets skipped (American city style).
 - Car side doors do not open (fused to the body); bonnet and boot do. Papers go through the driver's window.
+- The player is the inspection officer on foot, never working from inside the booth (user, 2026-12-17). Two barriers: lift the entry barrier to bring a car in, lift the exit barrier to let it through. The booth is a guard hut on the verge.
+- The pit is a side bay: waving a car aside frees the stop for the next car (user chose "pit bay off to the side", 2026-12-17).
+- No canopy over the lanes: the approved concept stays (user, 2026-12-17). The border reads through the fence line, gate, signs, flags and striped post.
 
 ## Gotchas
 - Sketchfab downloads only start from a real click, not a script click; wait for each to finish before navigating away.
