@@ -12,8 +12,10 @@ namespace BorderCheck.UI
 {
     /// <summary>
     /// The papers spread on the booth desk. The driver's passport lies on the left (dark crest header, photo box,
-    /// ruled fields, machine-readable lines and a stamp box); the vehicle registration or the day's decree lies on
-    /// the right, so names, dates, model and plate can be compared side by side. Today's date sits at the top.
+    /// ruled fields, machine-readable lines and a stamp box); the vehicle registration, the entry permit (once the
+    /// decree asks for one) or the day's decree lies on the right, so names, dates, model and plate can be compared
+    /// side by side. Today's date sits at the top. The UV LAMP button bathes the papers in violet light: a genuine
+    /// passport shows the state seal, a forged one shows nothing.
     /// Tapping a passport or registration field rings it in red pen (a note for the player only; it never changes
     /// the judgement). A decision stamp punches a double-bordered rubber-stamp mark into the stamp box with a
     /// haptic thud, holds a beat so it is seen, then the decision is made.
@@ -25,6 +27,7 @@ namespace BorderCheck.UI
         {
             Passport,
             Registration,
+            Permit,
             Decree
         }
 
@@ -68,6 +71,18 @@ namespace BorderCheck.UI
         private readonly Field _owner, _vehicle, _plate, _purpose;
         private readonly TextMeshProUGUI _registrationNote;
 
+        private readonly GameObject _permit;
+        private readonly GameObject _permitFilled;
+        private readonly TextMeshProUGUI _permitEmpty;
+        private readonly Field _permitHolder, _permitPurpose, _permitValid;
+
+        private readonly GameObject[] _uvTint;
+        private readonly GameObject _seal;
+        private readonly TextMeshProUGUI _sealCountry;
+        private readonly Image _uvFill;
+        private readonly TextMeshProUGUI _uvLabel;
+        private bool _uv;
+
         private readonly GameObject _decree;
         private readonly TextMeshProUGUI _decreeTitle;
         private readonly TextMeshProUGUI _decreeBody;
@@ -77,8 +92,9 @@ namespace BorderCheck.UI
         private readonly Graphic[] _stampInk;
         private readonly TextMeshProUGUI _stampWord;
 
-        private readonly Image _regFill, _decreeFill;
-        private readonly TextMeshProUGUI _regLabel, _decreeLabel;
+        private readonly Image _regFill, _decreeFill, _permitFill;
+        private readonly TextMeshProUGUI _regLabel, _decreeLabel, _permitLabel;
+        private readonly GameObject _permitTab;
         private readonly Button _stopTab, _pitTab;
         private readonly Image _stopFill, _pitFill;
         private readonly TextMeshProUGUI _stopLabel, _pitLabel;
@@ -114,7 +130,7 @@ namespace BorderCheck.UI
             // Top row: today's date on the left; car picker, right-hand page and Back on the right.
             var row = Row(board, "Top", -UiTheme.Gap);
             _today = UiTheme.AddTmp(row, "", UiTheme.HudSize + 4f, UiTheme.Amber, TextAlignmentOptions.MidlineLeft, UiTheme.HudFontBold, "Today");
-            _today.rectTransform.sizeDelta = new Vector2(420f, UiTheme.ButtonHeight);
+            _today.rectTransform.sizeDelta = new Vector2(300f, UiTheme.ButtonHeight);
             _today.textWrappingMode = TextWrappingModes.NoWrap;
             _today.richText = true;
             var spacer = UiTheme.NewRect("Spacer", row);
@@ -122,8 +138,12 @@ namespace BorderCheck.UI
             spacer.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             (_stopTab, _stopLabel, _stopFill) = UiTheme.AddButton(row, "STOP", false, () => Pick(CarSpot.Stop), 150f, name: "StopCar");
             (_pitTab, _pitLabel, _pitFill) = UiTheme.AddButton(row, "PIT", false, () => Pick(CarSpot.Pit), 150f, name: "PitCar");
-            (_, _regLabel, _regFill) = UiTheme.AddButton(row, "REGISTRATION", false, () => Show(Page.Registration), 290f, name: "Registration");
+            (_, _regLabel, _regFill) = UiTheme.AddButton(row, "REG. CARD", false, () => Show(Page.Registration), 220f, name: "Registration");
+            Button permitButton;
+            (permitButton, _permitLabel, _permitFill) = UiTheme.AddButton(row, "PERMIT", false, () => Show(Page.Permit), 180f, name: "Permit");
+            _permitTab = permitButton.gameObject;
             (_, _decreeLabel, _decreeFill) = UiTheme.AddButton(row, "DECREE", false, () => Show(Page.Decree), 220f, name: "Decree");
+            (_, _uvLabel, _uvFill) = UiTheme.AddButton(row, "UV LAMP", false, ToggleUv, 200f, name: "UvLamp");
             UiTheme.AddButton(row, "BACK", true, Close, 170f, name: "Back");
 
             // The two pages.
@@ -204,6 +224,28 @@ namespace BorderCheck.UI
             _registrationEmpty = UiTheme.AddTmp(reg, "", UiTheme.PaperBody, UiTheme.PaperInk, TextAlignmentOptions.TopLeft, UiTheme.PaperFont, "Empty");
             Place(_registrationEmpty.rectTransform, 40f, -(HeaderBand + 30f), PageWidth - 80f, 400f);
 
+            // ---- entry permit
+            var permit = UiTheme.NewRect("Permit", right);
+            UiTheme.Stretch(permit);
+            _permit = permit.gameObject;
+            Header(permit, "ENTRY PERMIT", out var permitSub);
+            permitSub.text = "ONE ENTRY";
+            var permitStripe = UiTheme.NewRect("Stripe", permit);
+            Place(permitStripe, 0f, -HeaderBand, PageWidth, 6f);
+            UiTheme.AddPanel(permitStripe, UiTheme.Sage, raycast: false);
+            var permitFilled = UiTheme.NewRect("Filled", permit);
+            UiTheme.Stretch(permitFilled);
+            _permitFilled = permitFilled.gameObject;
+            _permitHolder = AddField(permitFilled, "m.name", "HOLDER", 32f, -rtop, rw);
+            _permitPurpose = AddField(permitFilled, "m.purpose", "PURPOSE", 32f, -(rtop + RowHeight * 1.2f), rw);
+            _permitValid = AddField(permitFilled, "m.expiry", "VALID UNTIL", 32f, -(rtop + RowHeight * 2.4f), rw);
+            var permitNote = UiTheme.AddTmp(permitFilled, "The holder must be the passport holder, and the permit valid today.", 30f, Faint,
+                TextAlignmentOptions.TopLeft, UiTheme.PaperFont, "Note");
+            Place(permitNote.rectTransform, 32f, -(PageHeight - 150f), rw, 110f);
+            permitNote.fontStyle = FontStyles.Italic;
+            _permitEmpty = UiTheme.AddTmp(permit, "", UiTheme.PaperBody, UiTheme.PaperInk, TextAlignmentOptions.TopLeft, UiTheme.PaperFont, "Empty");
+            Place(_permitEmpty.rectTransform, 40f, -(HeaderBand + 30f), PageWidth - 80f, 400f);
+
             // ---- decree
             var dec = UiTheme.NewRect("Decree", right);
             UiTheme.Stretch(dec);
@@ -216,6 +258,10 @@ namespace BorderCheck.UI
             _decreeBody.fontSizeMin = 28f;
             _decreeBody.fontSizeMax = 34f;
             _decreeBody.lineSpacing = 4f;
+
+            // ---- UV lamp: violet light over both pages, and the state seal it shows on a genuine passport
+            _uvTint = new[] { UvTint(passport), UvTint(right) };
+            (_seal, _sealCountry) = Seal(passport);
 
             // ---- stamps
             var stamps = UiTheme.NewRect("Stamps", board);
@@ -239,6 +285,65 @@ namespace BorderCheck.UI
         }
 
         // ------------------------------------------------------------------ building
+
+        /// <summary>The UV lamp's violet wash over a page, above the paper and below the seal.</summary>
+        private static GameObject UvTint(RectTransform page)
+        {
+            var tint = UiTheme.NewRect("UvTint", page);
+            UiTheme.Stretch(tint);
+            UiTheme.AddPanel(tint, UvWash, raycast: false);
+            tint.gameObject.SetActive(false);
+            return tint.gameObject;
+        }
+
+        private static readonly Color UvWash = new Color(0.2f, 0.06f, 0.42f, 0.62f);
+        private static readonly Color UvGlow = new Color(0.62f, 1f, 0.42f, 0.92f);
+
+        /// <summary>
+        /// The state seal printed in UV ink across the passport fields: a glowing ring, the crest and the country,
+        /// invisible on the page until the lamp is on.
+        /// </summary>
+        private static (GameObject seal, TextMeshProUGUI country) Seal(RectTransform page)
+        {
+            var seal = UiTheme.NewRect("UvSeal", page);
+            Place(seal, PageWidth - 28f - 300f, -(HeaderBand + 150f), 300f, 300f);
+            seal.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            var ring = UiTheme.NewRect("Ring", seal);
+            UiTheme.Stretch(ring);
+            UiTheme.AddPanel(ring, UvGlow, raycast: false).sprite = UiTheme.Ring;
+            void Diamond(string name, float size, Color color)
+            {
+                var d = UiTheme.NewRect(name, seal);
+                d.anchorMin = d.anchorMax = d.pivot = new Vector2(0.5f, 0.5f);
+                d.sizeDelta = new Vector2(size, size);
+                d.anchoredPosition = new Vector2(0f, 26f);
+                d.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                UiTheme.AddPanel(d, color, raycast: false);
+            }
+            Diamond("Crest", 86f, UvGlow);
+            Diamond("Inset", 58f, UvWash);
+            var country = UiTheme.AddTmp(seal, "", 30f, UvGlow, TextAlignmentOptions.Center, UiTheme.HudFontBold, "Country");
+            Place(country.rectTransform, 30f, -190f, 240f, 44f);
+            country.textWrappingMode = TextWrappingModes.NoWrap;
+            country.enableAutoSizing = true;
+            country.fontSizeMin = 18f;
+            country.fontSizeMax = 30f;
+            var word = UiTheme.AddTmp(seal, "STATE SEAL", 22f, UvGlow, TextAlignmentOptions.Center, UiTheme.HudFont, "Word");
+            Place(word.rectTransform, 30f, -228f, 240f, 32f);
+            word.characterSpacing = 6f;
+            seal.gameObject.SetActive(false);
+            return (seal.gameObject, country);
+        }
+
+        private void ToggleUv() => SetUv(!_uv);
+
+        /// <summary>Switches the desk UV lamp over the papers, as its button does.</summary>
+        public void SetUv(bool on)
+        {
+            _uv = on;
+            Haptics.Tick();
+            if (IsOpen) Show(_page);
+        }
 
         private static RectTransform Row(RectTransform board, string name, float y)
         {
@@ -452,6 +557,7 @@ namespace BorderCheck.UI
         public void Show(Page page)
         {
             _page = page == Page.Passport ? Page.Registration : page;
+            if (_page == Page.Permit && !_shift.Decree.permitsRequired) _page = Page.Registration;
             var stop = _shift.TravellerAt(CarSpot.Stop);
             var pit = _shift.TravellerAt(CarSpot.Pit);
             if (_spot == CarSpot.Pit && pit == null) _spot = CarSpot.Stop;
@@ -468,6 +574,9 @@ namespace BorderCheck.UI
             _today.text = $"<size=70%><color=#E8DFC8B8>TODAY</color></size>  {GameCalendar.Format(decree.date)}";
             SetTab(_regFill, _regLabel, _page == Page.Registration);
             SetTab(_decreeFill, _decreeLabel, _page == Page.Decree);
+            SetTab(_permitFill, _permitLabel, _page == Page.Permit);
+            SetTab(_uvFill, _uvLabel, _uv);
+            _permitTab.SetActive(decree.permitsRequired);
             bool both = stop != null && pit != null;
             _stopTab.gameObject.SetActive(both);
             _pitTab.gameObject.SetActive(both);
@@ -476,8 +585,13 @@ namespace BorderCheck.UI
 
             FillPassport(t);
             _registration.SetActive(_page == Page.Registration);
+            _permit.SetActive(_page == Page.Permit);
             _decree.SetActive(_page == Page.Decree);
             FillRegistration(t);
+            FillPermit(t);
+            foreach (var tint in _uvTint) tint.SetActive(_uv);
+            _seal.SetActive(_uv && t != null && t.passportSealed);
+            if (t != null) _sealCountry.text = t.country.ToUpperInvariant();
             _decreeTitle.text = $"No. {decree.day}";
             _decreeBody.text = DecreeText(decree);
             foreach (var f in _fields) DrawPen(f);
@@ -535,6 +649,20 @@ namespace BorderCheck.UI
             _registrationNote.text = $"Compare with the plates on the car{(_spot == CarSpot.Pit ? " in the pit bay" : "")}, front and back.";
         }
 
+        private void FillPermit(Traveller t)
+        {
+            _permitFilled.SetActive(t != null);
+            _permitEmpty.gameObject.SetActive(t == null);
+            if (t == null)
+            {
+                _permitEmpty.text = "No permit on the desk.";
+                return;
+            }
+            _permitHolder.Value.text = t.permitName;
+            _permitPurpose.Value.text = NPCDataGenerator.ReasonText(t.reason);
+            _permitValid.Value.text = GameCalendar.Format(t.permitExpiry);
+        }
+
         /// <summary>Two passport-style machine-readable lines from the holder's details (decoration; never judged).</summary>
         private static string MachineLines(Traveller t)
         {
@@ -565,7 +693,8 @@ namespace BorderCheck.UI
 
         /// <summary>
         /// Rings (or un-rings) a passport or registration field in red pen. Keys: p.name, p.nationality, p.born,
-        /// p.number, p.expiry, r.owner, r.vehicle, r.plate, r.purpose. Marks belong to the traveller on the desk.
+        /// p.number, p.expiry, r.owner, r.vehicle, r.plate, r.purpose, m.name, m.purpose, m.expiry. Marks belong to the
+        /// traveller on the desk.
         /// </summary>
         public void TogglePen(string key)
         {

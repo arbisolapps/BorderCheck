@@ -33,9 +33,14 @@ namespace BorderCheck.UI
         private ToastView _toast;
         private DocumentsView _documents;
         private SheetView _sheet;
+        private QuestionsView _questions;
         private bool _running;
 
-        public bool PanelOpen => (_documents != null && _documents.IsOpen) || (_sheet != null && _sheet.IsOpen);
+        public bool PanelOpen => (_documents != null && _documents.IsOpen) || (_sheet != null && _sheet.IsOpen) ||
+                                 (_questions != null && _questions.IsOpen);
+
+        /// <summary>The questioning card, for automated play-throughs.</summary>
+        public QuestionsView Questions => _questions;
 
         /// <summary>The clipboard, for automated play-throughs that stamp through the same paths as the buttons.</summary>
         public DocumentsView Documents => _documents;
@@ -62,7 +67,7 @@ namespace BorderCheck.UI
             _running = true;
 
             var hudRoot = UiTheme.CreateCanvas("HudCanvas", transform, sortingOrder: 60);
-            _hud = new HudView(hudRoot, () => OpenPapers(DocumentsView.Page.Passport), () => OpenPapers(DocumentsView.Page.Decree), ShowRadioLog, ShowMenu);
+            _hud = new HudView(hudRoot, () => { if (InspectionTorch.Instance != null) InspectionTorch.Instance.Cycle(); }, () => OpenPapers(DocumentsView.Page.Passport), () => OpenPapers(DocumentsView.Page.Decree), ShowRadioLog, ShowMenu);
             // During a shift the credits live in the pause menu, not in a corner over the game.
             if (credits != null) credits.CornerButton = false;
             _radio = new RadioView(hudRoot);
@@ -71,6 +76,7 @@ namespace BorderCheck.UI
             var modalRoot = UiTheme.CreateCanvas("PanelCanvas", transform, sortingOrder: 70);
             _documents = new DocumentsView(modalRoot, shift, this, null);
             _sheet = new SheetView(modalRoot, "Sheet");
+            _questions = new QuestionsView(modalRoot);
 
             shift.StateChanged += OnStateChanged;
             shift.BulletinAired += b => _radio.Broadcast(b.message);
@@ -87,6 +93,7 @@ namespace BorderCheck.UI
             if (!_running) return;
             _documents.Tick();
             _sheet.Tick();
+            _questions.Tick();
             _radio.Tick();
             _toast.Tick();
             officer.Blocked = PanelOpen;
@@ -94,7 +101,16 @@ namespace BorderCheck.UI
             ThermalGovernor.PanelCovering = PanelOpen;
             bool hasPapers = shift.TravellerAt(CarSpot.Stop) != null || shift.TravellerAt(CarSpot.Pit) != null;
             _hud.SetVisible(shift.State != ShiftState.Summary);
+            var torchMode = InspectionTorch.Instance != null ? InspectionTorch.Instance.Mode : TorchMode.Off;
+            _hud.SetTorch(torchMode == TorchMode.Uv ? "UV" : torchMode == TorchMode.Torch ? "TORCH ON" : "TORCH", torchMode != TorchMode.Off);
             _hud.Refresh(shift.Day, GameCalendar.Format(shift.Decree.date), shift.CarsDecided, shift.CarsTotal, shift.Money, hasPapers);
+        }
+
+        /// <summary>Opens the questioning card for the driver at the stop.</summary>
+        public void OpenQuestions()
+        {
+            if (!_running || _sheet.IsOpen || _documents.IsOpen) return;
+            _questions.Open(shift.TravellerAt(CarSpot.Stop));
         }
 
         /// <summary>Opens the clipboard on <paramref name="page"/> for the car at <paramref name="spot"/> (or whichever is there).</summary>
@@ -111,8 +127,11 @@ namespace BorderCheck.UI
             var sb = new StringBuilder();
             for (int i = 0; i < d.rules.Count; i++) sb.Append($"{i + 1}.<pos=5%>{d.rules[i]}\n");
             sb.Append("\n<size=30><i>");
-            sb.Append($"{shift.CarsTotal} cars are waiting. Lift the entry barrier to wave each one in, read the papers, ");
-            sb.Append(d.searchesAllowed ? "search the bonnet and boot, " : "check the plate on the car, ");
+            sb.Append($"{shift.CarsTotal} cars are waiting. Lift the entry barrier to wave each one in, ");
+            if (d.questioning) sb.Append("question the driver, ");
+            sb.Append(d.permitsRequired ? "read the passport, card and permit, " : "read the papers, ");
+            if (d.sealRequired) sb.Append("check the seal under the UV lamp, ");
+            sb.Append(d.searchesAllowed ? "search the bonnet and boot place by place (the UV torch shows smugglers' chalk), " : "check the plate on the car, ");
             sb.Append("then stamp your decision.");
             if (d.bulletins.Count > 0) sb.Append(" Listen to the radio for wanted smugglers.");
             sb.Append("</i></size>");
@@ -163,6 +182,7 @@ namespace BorderCheck.UI
         {
             if (state != ShiftState.Summary) return;
             _documents.Close();
+            _questions.Close();
             if (director.Mode == CameraMode.Inspect) director.ExitInspect();
             var sb = new StringBuilder();
             sb.Append("<size=26><color=#1F1C1999><b>DRIVER<pos=36%>YOUR CALL<pos=56%>RIGHT CALL<pos=82%>PAY</b></color></size>\n");

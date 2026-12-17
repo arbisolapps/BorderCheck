@@ -74,6 +74,38 @@ namespace BorderCheck.Player
             _nextRefresh = 0f;
         }
 
+        /// <summary>A car waits at the stop, the officer is on foot and not already walking somewhere.</summary>
+        public bool CanGoToDriver => director.Mode == CameraMode.Walk && queue.VehicleAtBooth && !officer.Walking &&
+                                     RefreshAnchors(queue.CurrentVehicle) && _window != null;
+
+        /// <summary>
+        /// Walks the officer round the stopped car to stand at the driver's window, facing the driver. The stick or a
+        /// look drag takes over at any time.
+        /// </summary>
+        public void GoToDriver()
+        {
+            var car = queue.CurrentVehicle;
+            if (car == null || !RefreshAnchors(car) || _window == null) return;
+            // The window close-up sits 0.8 m off the glass; stand a little further back, clear of the door.
+            var stand = _window.position - _window.forward * 0.6f;
+            var driver = _window.position + _window.forward * 1.4f;
+            officer.WalkTo(stand, driver, BodyBounds(car), cancellable: true);
+            _nextRefresh = 0f;
+        }
+
+        /// <summary>The car's solid bounds (its colliders), which a walk steers round.</summary>
+        private static Bounds? BodyBounds(VehiclePathMover car)
+        {
+            Bounds? b = null;
+            foreach (var c in car.GetComponentsInChildren<Collider>())
+            {
+                if (c.isTrigger || !c.enabled) continue;
+                if (b.HasValue) { var e = b.Value; e.Encapsulate(c.bounds); b = e; }
+                else b = c.bounds;
+            }
+            return b;
+        }
+
         /// <summary>The car has pulled up at the stop: turn the officer's view to it.</summary>
         private void FaceArrivingCar(VehiclePathMover car)
         {
@@ -115,12 +147,20 @@ namespace BorderCheck.Player
             {
                 var spot = NearestSpot();
                 if (spot != Spot.None) DescribeSpot(spot, out title, out hint);
-                // The barrier lifts from wherever the officer stands; the lever spot already offers it.
+                // The barrier lifts from wherever the officer stands (the lever spot already offers it), and it comes
+                // first: a waiting car is the thing to deal with.
                 if (spot != Spot.EntryLever && CanLiftEntry)
                 {
-                    _actions.Add(new ActionBarView.Action("Lift barrier", LiftEntry));
+                    _actions.Insert(0, new ActionBarView.Action("Lift barrier", LiftEntry));
                     if (title == null) title = "Car at the barrier";
                 }
+                // A car at the stop and the officer away from it: one tap walks them round to the driver's window.
+                if (CanGoToDriver && spot != Spot.Window && spot != Spot.Bonnet && spot != Spot.Boot && spot != Spot.Cargo)
+                {
+                    _actions.Insert(0, new ActionBarView.Action("Go to driver", GoToDriver));
+                    if (title == null) title = "Car at the stop";
+                }
+                if (_actions.Count > 3) _actions.RemoveRange(3, _actions.Count - 3);
             }
 
             if (title == null && _actions.Count == 0)
@@ -192,6 +232,7 @@ namespace BorderCheck.Player
                 case Spot.Window:
                     title = "Driver's window";
                     _actions.Add(new ActionBarView.Action("Take papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Stop)));
+                    _actions.Add(new ActionBarView.Action("Question", ui.OpenQuestions));
                     _actions.Add(new ActionBarView.Action("Look in", () => director.EnterInspect(InspectionCameraPreset.DriverWindow)));
                     break;
 
@@ -249,6 +290,7 @@ namespace BorderCheck.Player
                     break;
                 case InspectionCameraPreset.DriverWindow:
                     _actions.Add(new ActionBarView.Action("Take papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Stop)));
+                    _actions.Add(new ActionBarView.Action("Question", ui.OpenQuestions));
                     break;
                 case InspectionCameraPreset.Hood:
                 case InspectionCameraPreset.Trunk:
@@ -263,12 +305,9 @@ namespace BorderCheck.Player
                     break;
             }
 
-            if (torch != null && torch.Available)
-                _actions.Add(new ActionBarView.Action(torch.On ? "Torch off" : "Torch on", () =>
-                {
-                    torch.Toggle();
-                    _nextRefresh = 0f;
-                }));
+            // The torch is the player's to switch (HUD); under the car there is nothing to see without it.
+            if (preset == InspectionCameraPreset.Pit && hint == null && torch != null && torch.Mode == TorchMode.Off)
+                hint = "Too dark: switch the torch on";
             _actions.Add(new ActionBarView.Action("Back", StepAway));
         }
 
@@ -279,6 +318,7 @@ namespace BorderCheck.Player
             if (lid == null || lid.Lidless) return;
             // Whether anything is hidden is for the player to find: the bar only opens and closes the lid.
             if (!lid.IsOpen) hint = $"Tap the {part} to open it";
+            else if (CoversIn(queue.CurrentVehicle, stashId) != null) hint = "Tap each place to check under it";
             _actions.Add(new ActionBarView.Action(lid.IsOpen ? $"Close {part}" : $"Open {part}", () =>
             {
                 lid.ToggleOpen();
@@ -330,14 +370,29 @@ namespace BorderCheck.Player
             var cam = Camera.main;
             if (lid == null || cam == null) return false;
 
+            var covers = CoversIn(car, stashId);
             if ((lid.IsOpen || lid.Lidless) && shift != null && shift.Decree.searchesAllowed && shift.PackagesIn(stashId) > 0)
             {
                 foreach (Transform child in car.transform)
                 {
                     if (!child.name.StartsWith("Contraband_") || !child.name.EndsWith("_" + stashId)) continue;
+                    // Still under a cover: it has to be found first.
+                    if (covers != null && !covers.Revealed(child.gameObject)) continue;
                     if (!OnScreen(child.GetComponentsInChildren<Renderer>(), cam, screen)) continue;
                     shift.SeizeIn(stashId);
                     Haptics.Tick();
+                    _nextRefresh = 0f;
+                    return true;
+                }
+            }
+            // A place in the open bay still to check: lift its cover and see what is under it.
+            if ((lid.IsOpen || lid.Lidless) && covers != null)
+            {
+                foreach (var cover in covers.Covers)
+                {
+                    if (cover.Checked || cover.Body == null || !OnScreen(cover.Body.GetComponentsInChildren<Renderer>(), cam, screen, 0f)) continue;
+                    var found = covers.Check(cover);
+                    if (found != null) Haptics.Thud(); else Haptics.Tick();
                     _nextRefresh = 0f;
                     return true;
                 }
@@ -365,8 +420,18 @@ namespace BorderCheck.Player
             return p.z > 0f ? new Vector2(p.x, p.y) : (Vector2?)null;
         }
 
+        /// <summary>The search covers laid in the bay <paramref name="stashId"/> of <paramref name="car"/>, or null.</summary>
+        public static SearchCovers CoversIn(VehiclePathMover car, string stashId)
+        {
+            if (car == null || stashId == null) return null;
+            var holder = car.transform.Find("SearchCovers_" + stashId);
+            return holder != null ? holder.GetComponent<SearchCovers>() : null;
+        }
+
         /// <summary>Whether <paramref name="screen"/> falls within the on-screen box of these renderers, padded for fingers.</summary>
-        private static bool OnScreen(Renderer[] renderers, Camera cam, Vector2 screen)
+        private static bool OnScreen(Renderer[] renderers, Camera cam, Vector2 screen) => OnScreen(renderers, cam, screen, TapPadding);
+
+        private static bool OnScreen(Renderer[] renderers, Camera cam, Vector2 screen, float padding)
         {
             if (renderers.Length == 0) return false;
             var b = renderers[0].bounds;
@@ -380,7 +445,7 @@ namespace BorderCheck.Player
                 xMin = Mathf.Min(xMin, p.x); xMax = Mathf.Max(xMax, p.x);
                 yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
             }
-            return screen.x >= xMin - TapPadding && screen.x <= xMax + TapPadding && screen.y >= yMin - TapPadding && screen.y <= yMax + TapPadding;
+            return screen.x >= xMin - padding && screen.x <= xMax + padding && screen.y >= yMin - padding && screen.y <= yMax + padding;
         }
 
         private void StepAway()

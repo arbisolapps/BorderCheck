@@ -29,7 +29,9 @@ namespace BorderCheck.Core
         /// <summary>Headroom forecast window (seconds) passed to getThermalHeadroom.</summary>
         private const int ForecastSeconds = 10;
         // Headroom 1.0 is where Android starts severe throttling; step down well before it.
-        private const float WarmHeadroom = 0.6f, HotHeadroom = 0.8f;
+        private const float WarmHeadroom = 0.65f, HotHeadroom = 0.85f;
+        /// <summary>A level is left only once headroom is this far below where it was entered, so it does not flicker.</summary>
+        private const float HeadroomBand = 0.1f;
         private const int CalmFrameRate = 30;
         private const float HotScaleDrop = 0.12f, HotShadowFactor = 0.6f, MinRenderScale = 0.6f;
 
@@ -95,6 +97,13 @@ namespace BorderCheck.Core
             }
         }
 
+        private static int LevelFor(int status, float headroom, float band)
+        {
+            if (status >= 2 || headroom >= HotHeadroom - band) return 2;
+            if (status >= 1 || headroom >= WarmHeadroom - band) return 1;
+            return 0;
+        }
+
         private void Poll()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR && BORDERCHECK_ANDROID_JNI
@@ -116,9 +125,9 @@ namespace BorderCheck.Core
             }
 
             // Status: 0 none, 1 light, 2 moderate, 3 severe and up.
-            int target = 0;
-            if (status >= 2 || headroom >= HotHeadroom) target = 2;
-            else if (status >= 1 || headroom >= WarmHeadroom) target = 1;
+            int target = LevelFor(status, headroom, 0f);
+            // Stepping back up needs the reading to clear the band below the threshold, not just dip under it.
+            if (target < Level) target = Mathf.Min(Level, LevelFor(status, headroom, HeadroomBand));
 
             if (target > Level)
             {

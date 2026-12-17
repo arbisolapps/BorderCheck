@@ -76,6 +76,10 @@ namespace BorderCheck.Inspection
 
             if (day >= 2)
             {
+                decree.permitsRequired = true;
+                decree.questioning = true;
+                decree.rules.Add("Entry permits must be valid today and in the passport holder's name.");
+                decree.rules.Add("Question every driver. The purpose they give must match their registration card.");
                 decree.hasBannedReason = true;
                 decree.bannedReason = BannableReasons[rng.Next(BannableReasons.Length)];
                 decree.rules.Add($"No entry for {ReasonText(decree.bannedReason).ToUpperInvariant()}.");
@@ -86,6 +90,8 @@ namespace BorderCheck.Inspection
                 var banned = Countries[rng.Next(Countries.Length)];
                 decree.bannedCountry = banned.name;
                 decree.rules.Add($"Citizens of {banned.name.ToUpperInvariant()} are refused entry.");
+                decree.sealRequired = true;
+                decree.rules.Add("Passports must show the state seal under the UV lamp. No seal: forged.");
             }
 
             int bulletins = day >= 4 ? 2 : day >= 2 ? 1 : 0;
@@ -117,6 +123,9 @@ namespace BorderCheck.Inspection
             var paperFaults = new List<Violation>(DayOneFaults);
             if (decree.hasBannedReason) paperFaults.Add(Violation.BannedReason);
             if (!string.IsNullOrEmpty(decree.bannedCountry)) paperFaults.Add(Violation.BannedCountry);
+            if (decree.permitsRequired) paperFaults.Add(Violation.PermitExpired);
+            if (decree.questioning) paperFaults.Add(Violation.StoryMismatch);
+            if (decree.sealRequired) paperFaults.Add(Violation.ForgedPassport);
             Shuffle(paperFaults, rng);
 
             if (day == 1)
@@ -182,7 +191,14 @@ namespace BorderCheck.Inspection
             t.country = country.name;
             t.female = IsFemaleName(t.passportName);
             t.passportNumber = $"{country.code} {rng.Next(100000, 1000000)}";
-            t.registrationName = planned == Violation.NameMismatch ? Misspell(t.passportName, rng) : t.passportName;
+            // A misspelt name is on the registration card, or (once permits are checked) sometimes on the permit.
+            bool permitTypo = planned == Violation.NameMismatch && decree.permitsRequired && rng.Next(2) == 0;
+            t.registrationName = planned == Violation.NameMismatch && !permitTypo ? Misspell(t.passportName, rng) : t.passportName;
+            t.permitName = permitTypo ? Misspell(t.passportName, rng) : t.passportName;
+            t.permitExpiry = planned == Violation.PermitExpired
+                ? decree.date.AddDays(-rng.Next(1, 40))
+                : decree.date.AddDays(rng.Next(2, 90));
+            t.passportSealed = planned != Violation.ForgedPassport;
 
             // Dates: valid passports run months to years ahead; expired ones ran out weeks to years ago.
             t.passportExpiry = planned == Violation.PassportExpired
@@ -202,6 +218,15 @@ namespace BorderCheck.Inspection
                 while (decree.hasBannedReason && t.reason == decree.bannedReason);
             }
 
+            // What they say at the window: the truth, unless their story is the planned fault.
+            if (planned == Violation.StoryMismatch)
+            {
+                do t.statedReason = (EntryReason)rng.Next(Enum.GetValues(typeof(EntryReason)).Length);
+                while (t.statedReason == t.reason);
+            }
+            else t.statedReason = t.reason;
+            t.stayDays = t.reason == EntryReason.Transit ? 1 : rng.Next(2, 22);
+
             // Packages: the planned smuggler, or now and then a muddy car that came by the forest track.
             bool smuggling = planned == Violation.Contraband
                              || (canHide && car.muddy && planned != Violation.Wanted && rng.NextDouble() < MudContrabandChance);
@@ -213,6 +238,9 @@ namespace BorderCheck.Inspection
                 for (int i = 0; i < count; i++)
                     t.contraband.Add(new ContrabandEntry { type = (ContrabandType)rng.Next(1, 5), stashId = stashes[i] });
             }
+
+            // Most smugglers stumble over "anything to declare?"; now and then an honest driver does too.
+            t.nervous = rng.NextDouble() < (t.contraband.Count > 0 ? 0.6 : 0.12);
 
             t.violations = planned | (t.contraband.Count > 0 ? Violation.Contraband : Violation.None);
             return t;

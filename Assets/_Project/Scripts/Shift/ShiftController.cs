@@ -285,33 +285,49 @@ namespace BorderCheck.Shift
 
             VehiclePlate.Apply(car.transform, t.physicalPlate, plateFont, plateBacking);
             if (drivers != null && car.TryGetComponent<DriverSeat>(out var seat)) seat.Seat(drivers, t);
-            foreach (var c in t.contraband) PlaceProp(car.transform, stashes, c);
+            HideAndCover(car.transform, stashes, t);
         }
 
         /// <summary>
-        /// Seats a package on the bay's StashSpot (a clear patch of floor found when the vehicle prefab was built) and
-        /// hands it to the stash, which keeps it hidden until the lid starts to open.
+        /// Lays the three search covers in each bay (bonnet, boot) and puts any package under one of them, picked at
+        /// random, so finding it takes checking the bay place by place (or the UV torch).
         /// </summary>
-        private void PlaceProp(Transform car, ContrabandStash[] stashes, ContrabandEntry entry)
+        private void HideAndCover(Transform car, ContrabandStash[] stashes, Traveller t)
         {
-            int index = (int)entry.type - 1;
-            if (contrabandProps == null || index < 0 || index >= contrabandProps.Length || contrabandProps[index] == null) return;
             foreach (var s in stashes)
             {
-                if (s.stashId != entry.stashId) continue;
-                var spot = car.Find("StashSpot_" + entry.stashId);
+                if (s.stashId != "Hood" && s.stashId != "Trunk") continue;
+                if (car.Find("SearchCovers_" + s.stashId) != null) continue;
+                var entry = t.contraband.Find(c => c.stashId == s.stashId);
+                var spot = car.Find("StashSpot_" + s.stashId);
                 if (spot == null)
                 {
-                    Debug.LogWarning($"[BorderCheck] {car.name}: no StashSpot_{entry.stashId}; the {entry.type} package is left out.");
-                    return;
+                    if (entry != null) Debug.LogWarning($"[BorderCheck] {car.name}: no StashSpot_{s.stashId}; the {entry.type} package is left out.");
+                    continue;
                 }
-                var prop = Instantiate(contrabandProps[index], car);
-                prop.transform.SetPositionAndRotation(spot.position, spot.rotation * Quaternion.Euler(0f, (_props.Count * 7) % 14 - 7, 0f));
-                prop.name = $"Contraband_{entry.type}_{entry.stashId}";
-                _props[entry] = prop;
-                s.Hold(prop);
-                return;
+                var places = SearchCovers.Places(spot);
+                int at = _rng.Next(places.Length);
+                var hidden = entry != null ? PlaceProp(car, s, entry, places[at], spot.rotation) : null;
+                var holder = new GameObject("SearchCovers_" + s.stashId);
+                holder.transform.SetParent(car, false);
+                holder.AddComponent<SearchCovers>().Build(s, spot, places, hidden, hidden != null ? at : -1);
             }
+        }
+
+        /// <summary>
+        /// Seats a package at <paramref name="at"/> on the bay's floor (the StashSpot patch found when the vehicle prefab
+        /// was built) and hands it to the stash, which keeps it hidden until the lid starts to open.
+        /// </summary>
+        private GameObject PlaceProp(Transform car, ContrabandStash stash, ContrabandEntry entry, Vector3 at, Quaternion facing)
+        {
+            int index = (int)entry.type - 1;
+            if (contrabandProps == null || index < 0 || index >= contrabandProps.Length || contrabandProps[index] == null) return null;
+            var prop = Instantiate(contrabandProps[index], car);
+            prop.transform.SetPositionAndRotation(at, facing * Quaternion.Euler(0f, (_props.Count * 7) % 14 - 7, 0f));
+            prop.name = $"Contraband_{entry.type}_{entry.stashId}";
+            _props[entry] = prop;
+            stash.Hold(prop);
+            return prop;
         }
 
         private static string ModelName(string objectName)

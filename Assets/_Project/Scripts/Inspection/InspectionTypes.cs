@@ -40,8 +40,8 @@ namespace BorderCheck.Inspection
 
     /// <summary>
     /// Everything that can be wrong with a traveller. Each one has evidence the officer can see: a field on the
-    /// passport or registration card, the plate on the car, a line of the daily decree, a radio bulletin, or a
-    /// package under the bonnet or in the boot.
+    /// passport, registration card or entry permit, the plate on the car, a line of the daily decree, a radio
+    /// bulletin, the state seal under UV light, what the driver says when questioned, or a package in the car.
     /// </summary>
     [Flags]
     public enum Violation
@@ -53,7 +53,13 @@ namespace BorderCheck.Inspection
         BannedReason = 1 << 3,
         BannedCountry = 1 << 4,
         Wanted = 1 << 5,
-        Contraband = 1 << 6
+        Contraband = 1 << 6,
+        /// <summary>No state seal on the passport under UV light (from the day the decree asks for it).</summary>
+        ForgedPassport = 1 << 7,
+        /// <summary>The entry permit ran out before today.</summary>
+        PermitExpired = 1 << 8,
+        /// <summary>Asked why they are travelling, the driver gives a different purpose from the registration card.</summary>
+        StoryMismatch = 1 << 9
     }
 
     /// <summary>Calendar of the shifts: day 1 is 14 March 1993, and each shift is the next day.</summary>
@@ -105,6 +111,20 @@ namespace BorderCheck.Inspection
         /// <summary>The plate actually bolted to the car.</summary>
         public string physicalPlate;
 
+        // Entry permit
+        public string permitName;
+        public DateTime permitExpiry;
+
+        /// <summary>Genuine passports carry the state seal, which shows only under UV light.</summary>
+        public bool passportSealed = true;
+
+        // Questioning at the window
+        /// <summary>The purpose the driver gives when asked; differs from <see cref="reason"/> when they lie.</summary>
+        public EntryReason statedReason;
+        public int stayDays;
+        /// <summary>A shaky answer to "anything to declare?": a tell, never proof.</summary>
+        public bool nervous;
+
         public bool muddy;
         public List<ContrabandEntry> contraband = new List<ContrabandEntry>();
         public Violation violations;
@@ -143,6 +163,12 @@ namespace BorderCheck.Inspection
         public string bannedCountry;
         public bool searchesAllowed;
         public bool arrestsAllowed;
+        /// <summary>Entry permits are checked: valid today and in the passport holder's name.</summary>
+        public bool permitsRequired;
+        /// <summary>Drivers are questioned: the purpose they give must match the registration card.</summary>
+        public bool questioning;
+        /// <summary>Passports must show the state seal under UV light.</summary>
+        public bool sealRequired;
         public List<WantedBulletin> bulletins = new List<WantedBulletin>();
         public List<string> rules = new List<string>();
     }
@@ -181,6 +207,10 @@ namespace BorderCheck.Inspection
             var v = Violation.None;
             if (t.passportExpiry < decree.date) v |= Violation.PassportExpired;
             if (!string.Equals(t.passportName, t.registrationName, StringComparison.Ordinal)) v |= Violation.NameMismatch;
+            if (decree.permitsRequired && !string.Equals(t.passportName, t.permitName, StringComparison.Ordinal)) v |= Violation.NameMismatch;
+            if (decree.permitsRequired && t.permitExpiry < decree.date) v |= Violation.PermitExpired;
+            if (decree.sealRequired && !t.passportSealed) v |= Violation.ForgedPassport;
+            if (decree.questioning && t.statedReason != t.reason) v |= Violation.StoryMismatch;
             if (!string.Equals(t.documentPlate, t.physicalPlate, StringComparison.Ordinal)) v |= Violation.PlateMismatch;
             if (decree.hasBannedReason && t.reason == decree.bannedReason) v |= Violation.BannedReason;
             if (!string.IsNullOrEmpty(decree.bannedCountry) && t.country == decree.bannedCountry) v |= Violation.BannedCountry;
@@ -202,6 +232,9 @@ namespace BorderCheck.Inspection
             if ((v & Violation.BannedCountry) != 0) parts.Add("banned country");
             if ((v & Violation.Wanted) != 0) parts.Add("wanted smuggler");
             if ((v & Violation.Contraband) != 0) parts.Add("contraband");
+            if ((v & Violation.ForgedPassport) != 0) parts.Add("forged passport");
+            if ((v & Violation.PermitExpired) != 0) parts.Add("permit expired");
+            if ((v & Violation.StoryMismatch) != 0) parts.Add("story did not match");
             string s = string.Join(", ", parts);
             return char.ToUpperInvariant(s[0]) + s.Substring(1);
         }

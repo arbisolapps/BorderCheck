@@ -68,13 +68,25 @@ namespace BorderCheck.Player
         /// <summary>Most the view tilts up or down when it is set to face something (degrees).</summary>
         private const float ComfortPitch = 25f;
 
-        // Scripted walk (development autoplay): the point being walked to and what to face on arrival.
+        // Scripted walk (Go to driver, development autoplay): the corners still to pass, the point being walked to and
+        // what to face on arrival.
+        private readonly System.Collections.Generic.List<Vector3> _waypoints = new System.Collections.Generic.List<Vector3>();
         private Vector3? _walkTarget;
         private Vector3 _walkLookAt;
+        private bool _walkCancellable;
+        private Vector3 _stuckFrom;
+        private float _stuckSince;
         // Eased turn towards a point (TurnToFace).
         private Vector3? _turnTarget;
+        private float _turnAsked;
         /// <summary>The eased turn ends once the view is within this many degrees of the target.</summary>
         private const float TurnDoneAngle = 0.5f;
+        /// <summary>A turn asked for while the player is walking waits this long for the stick to be let go, then lapses.</summary>
+        private const float TurnPatience = 4f;
+        /// <summary>A player's walk that has moved less than <see cref="StuckDistance"/> in this many seconds gives up.</summary>
+        private const float StuckTime = 1.5f, StuckDistance = 0.2f;
+        /// <summary>How far a walk keeps from the car it steers round (body radius plus a step).</summary>
+        private const float CarClearance = 0.75f;
 
         /// <summary>True while a scripted <see cref="WalkTo"/> is under way.</summary>
         public bool Walking => _walkTarget.HasValue;
@@ -100,10 +112,15 @@ namespace BorderCheck.Player
         }
 
         /// <summary>
-        /// Eases the view round to <paramref name="lookAt"/> (a car pulling up). Dragging to look, moving or a scripted
-        /// walk cancels it, so the player is never fought for the camera.
+        /// Eases the view round to <paramref name="lookAt"/> (a car pulling up). While the player is walking it waits
+        /// for the stick to be let go (and lapses after a few seconds); dragging to look or a scripted walk cancels it,
+        /// so the player is never fought for the camera.
         /// </summary>
-        public void TurnToFace(Vector3 lookAt) => _turnTarget = lookAt;
+        public void TurnToFace(Vector3 lookAt)
+        {
+            _turnTarget = lookAt;
+            _turnAsked = Time.time;
+        }
 
         /// <summary>Faces the way <paramref name="view"/> looks (used when stepping back from a close-up).</summary>
         public void FaceAlong(Quaternion view)
@@ -115,20 +132,82 @@ namespace BorderCheck.Player
         }
 
         /// <summary>
-        /// Development autoplay: walks to <paramref name="target"/> at the normal pace (colliders still apply), turning
-        /// to the direction of travel, then faces <paramref name="lookAt"/>. Player input is ignored meanwhile.
+        /// Walks to <paramref name="target"/> at the normal pace (colliders still apply), turning to the direction of
+        /// travel, then eases round to <paramref name="lookAt"/>. With <paramref name="avoid"/> (a car's bounds) the
+        /// walk goes round its corners instead of into it. A <paramref name="cancellable"/> walk (the player's Go to
+        /// driver) ends at a touch of the stick or a look drag, or when it stops making headway; otherwise player
+        /// input is ignored meanwhile (development autoplay).
         /// </summary>
-        public void WalkTo(Vector3 target, Vector3 lookAt)
+        public void WalkTo(Vector3 target, Vector3 lookAt, Bounds? avoid = null, bool cancellable = false)
         {
-            _walkTarget = new Vector3(target.x, 0f, target.z);
+            var to = new Vector3(target.x, 0f, target.z);
+            _waypoints.Clear();
+            if (avoid.HasValue) RouteAround(transform.position, to, avoid.Value, _waypoints);
+            _waypoints.Add(to);
+            _walkTarget = _waypoints[0];
+            _waypoints.RemoveAt(0);
             _walkLookAt = lookAt;
+            _walkCancellable = cancellable;
+            _stuckFrom = transform.position;
+            _stuckSince = Time.time;
+            _turnTarget = null;
         }
 
         /// <summary>Ends a scripted walk where the officer is.</summary>
         public void StopWalking()
         {
             _walkTarget = null;
+            _waypoints.Clear();
             Velocity = Vector3.zero;
+        }
+
+        /// <summary>
+        /// Corners of <paramref name="box"/> (grown by the clearance, on the ground) to pass so the straight legs from
+        /// <paramref name="from"/> to <paramref name="to"/> never cross it: none, one, or two neighbouring corners.
+        /// </summary>
+        private static void RouteAround(Vector3 from, Vector3 to, Bounds box, System.Collections.Generic.List<Vector3> route)
+        {
+            float x0 = box.min.x - CarClearance, x1 = box.max.x + CarClearance;
+            float z0 = box.min.z - CarClearance, z1 = box.max.z + CarClearance;
+            if (!Crosses(from, to, x0, x1, z0, z1)) return;
+            var corners = new[] { new Vector3(x0, 0f, z0), new Vector3(x1, 0f, z0), new Vector3(x1, 0f, z1), new Vector3(x0, 0f, z1) };
+            float best = float.MaxValue;
+            int a = -1, b = -1;
+            for (int i = 0; i < 4; i++)
+            {
+                if (Crosses(from, corners[i], x0, x1, z0, z1)) continue;
+                if (!Crosses(corners[i], to, x0, x1, z0, z1))
+                {
+                    float d = Vector3.Distance(from, corners[i]) + Vector3.Distance(corners[i], to);
+                    if (d < best) { best = d; a = i; b = -1; }
+                }
+                for (int step = 1; step <= 3; step += 2)
+                {
+                    int j = (i + step) % 4;
+                    if (Crosses(corners[j], to, x0, x1, z0, z1)) continue;
+                    float d = Vector3.Distance(from, corners[i]) + Vector3.Distance(corners[i], corners[j]) + Vector3.Distance(corners[j], to);
+                    if (d < best) { best = d; a = i; b = j; }
+                }
+            }
+            if (a >= 0) route.Add(corners[a]);
+            if (b >= 0) route.Add(corners[b]);
+        }
+
+        /// <summary>Whether the flat segment p→q passes through the inside of the rectangle (touching an edge does not count).</summary>
+        private static bool Crosses(Vector3 p, Vector3 q, float x0, float x1, float z0, float z1)
+        {
+            const float Inset = 0.05f;
+            x0 += Inset; x1 -= Inset; z0 += Inset; z1 -= Inset;
+            float t0 = 0f, t1 = 1f, dx = q.x - p.x, dz = q.z - p.z;
+            bool Clip(float den, float num)
+            {
+                if (Mathf.Approximately(den, 0f)) return num >= 0f;
+                float t = num / den;
+                if (den < 0f) { if (t > t1) return false; if (t > t0) t0 = t; }
+                else { if (t < t0) return false; if (t < t1) t1 = t; }
+                return true;
+            }
+            return Clip(-dx, p.x - x0) && Clip(dx, x1 - p.x) && Clip(-dz, p.z - z0) && Clip(dz, z1 - p.z) && t0 < t1;
         }
 
         private void Update()
@@ -141,6 +220,8 @@ namespace BorderCheck.Player
             // Fine control near the centre: past the dead zone, speed rises with the square of the deflection.
             float shaped = amount <= deadZone ? 0f : Mathf.Pow((amount - deadZone) / (1f - deadZone), 1.6f);
             Vector3 desired = Vector3.zero;
+            // The player takes back over from a Go to driver walk with the stick or a look drag.
+            if (_walkTarget.HasValue && _walkCancellable && (shaped > 0f || look.IsDragging || Blocked)) StopWalking();
             if (_walkTarget.HasValue)
             {
                 desired = ScriptedWalk();
@@ -174,11 +255,13 @@ namespace BorderCheck.Player
 
         private void EaseTurn(bool moving)
         {
-            if (moving || Blocked || look.IsDragging || _walkTarget.HasValue)
+            if (Blocked || look.IsDragging || _walkTarget.HasValue || Time.time - _turnAsked > TurnPatience && moving)
             {
                 _turnTarget = null;
                 return;
             }
+            // Walking: wait for the stick to be let go rather than turn the view under the player's thumb.
+            if (moving) return;
             var d = _turnTarget.Value - (transform.position + Vector3.up * eyeHeight);
             float heading = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             float pitch = Mathf.Clamp(Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, -ComfortPitch, ComfortPitch);
@@ -196,18 +279,40 @@ namespace BorderCheck.Player
             var to = _walkTarget.Value - transform.position;
             to.y = 0f;
             float distance = to.magnitude;
+            bool corner = _waypoints.Count > 0;
+            // Corners are passed, not stopped at.
+            if (corner && distance < 0.35f)
+            {
+                _walkTarget = _waypoints[0];
+                _waypoints.RemoveAt(0);
+                return ScriptedWalk();
+            }
             if (distance < 0.08f)
             {
                 _walkTarget = null;
-                Face(_walkLookAt);
+                TurnToFace(_walkLookAt);
                 return Vector3.zero;
+            }
+            if (_walkCancellable)
+            {
+                if ((transform.position - _stuckFrom).sqrMagnitude > StuckDistance * StuckDistance)
+                {
+                    _stuckFrom = transform.position;
+                    _stuckSince = Time.time;
+                }
+                else if (Time.time - _stuckSince > StuckTime)
+                {
+                    StopWalking();
+                    TurnToFace(_walkLookAt);
+                    return Vector3.zero;
+                }
             }
             // Turn towards the way ahead over a normal beat, and slow down over the last half metre.
             float heading = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
             float yaw = Mathf.LerpAngle(_baseYaw + look.Yaw, heading, MotionTokens.Damp(MotionTokens.Slow, Time.deltaTime));
             _baseYaw = yaw;
             look.SetLook(0f, Mathf.Lerp(look.Pitch, 0f, MotionTokens.Damp(MotionTokens.Slow, Time.deltaTime)));
-            return to / distance * MotionTokens.WalkSpeed * Mathf.Clamp01(distance / 0.5f + 0.2f);
+            return to / distance * MotionTokens.WalkSpeed * (corner ? 1f : Mathf.Clamp01(distance / 0.5f + 0.2f));
         }
 
         private Vector2 ReadMoveInput()

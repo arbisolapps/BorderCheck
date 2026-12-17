@@ -100,12 +100,19 @@ namespace BorderCheck.Shift
                     Log($"after the car stopped: camera mode {director.Mode}");
                     yield return Shot("arrival_turn");
                 }
-                else
+                else if (first && played == 0)
                 {
+                    // One lever case per run; everyone else lifts it from where they stand, as a player would.
                     yield return Walk(entryLever.position, QueueHead, "the entry lever");
                     yield return Until(() => queue.VehicleAtEntry, "a car waiting at the barrier");
                     yield return new WaitForSeconds(0.4f);
-                    if (first) yield return Shot("lever");
+                    yield return Shot("lever");
+                    queue.LiftEntryBarrier();
+                }
+                else
+                {
+                    yield return Until(() => queue.VehicleAtEntry, "a car waiting at the barrier");
+                    yield return new WaitForSeconds(0.4f);
                     queue.LiftEntryBarrier();
                 }
                 yield return Until(() => shift.TravellerAt(CarSpot.Stop) != null, "the car at the stop");
@@ -113,21 +120,45 @@ namespace BorderCheck.Shift
                 var vehicle = queue.CurrentVehicle;
                 Log($"car {car + 1}: {t.passportName}, {t.vehicleModel}, plate {t.physicalPlate}, faults [{t.violations}], expected {t.Expected}");
 
-                // Walk up to the driver's window, look in, then take the close-up.
-                var window = vehicle.transform.Find("CamAnchor_Window");
-                var driver = window.position + window.forward * 1.4f;
-                // The close-up sits 0.8 m off the glass; stand a little further back so the officer is not pressed into the door.
-                var stand = window.position - window.forward * 0.6f;
-                stand.y = officer.transform.position.y;
-                yield return Walk(stand, driver, "the driver's window");
+                // Go to driver (the player's button), look in, then take the close-up.
+                yield return GoToDriver(vehicle);
                 if (first) yield return Shot("window_standing");
                 director.EnterInspect(InspectionCameraPreset.DriverWindow);
                 yield return new WaitForSeconds(MotionTokens.CameraBlend + MotionTokens.WindowRoll);
                 if (first) yield return Shot("window");
 
+                // Question the driver at the window, as the decree asks from day 2.
+                if (shift.Decree.questioning)
+                {
+                    ui.OpenQuestions();
+                    foreach (Question q in Enum.GetValues(typeof(Question)))
+                    {
+                        ui.Questions.Ask(q);
+                        yield return new WaitForSeconds(0.25f);
+                    }
+                    if (first || ((t.violations & Violation.StoryMismatch) != 0 && !_taken.Contains("questions_story")))
+                        yield return Shot((t.violations & Violation.StoryMismatch) != 0 ? "questions_story" : "questions");
+                    ui.Questions.Close();
+                    yield return new WaitForSeconds(0.2f);
+                }
+
                 ui.OpenPapers(DocumentsView.Page.Registration, CarSpot.Stop);
                 yield return new WaitForSeconds(0.5f);
                 MarkFaults(t);
+                if (shift.Decree.permitsRequired && (first || (t.violations & Violation.PermitExpired) != 0))
+                {
+                    ui.Documents.Show(DocumentsView.Page.Permit);
+                    yield return new WaitForSeconds(0.2f);
+                    if (!_taken.Contains("papers_permit")) yield return Shot("papers_permit");
+                    ui.Documents.Show(DocumentsView.Page.Registration);
+                }
+                if (shift.Decree.sealRequired && (first || (t.violations & Violation.ForgedPassport) != 0))
+                {
+                    ui.Documents.SetUv(true);
+                    yield return new WaitForSeconds(0.2f);
+                    yield return Shot(t.passportSealed ? "papers_uv_seal" : "papers_uv_forged");
+                    ui.Documents.SetUv(false);
+                }
                 yield return new WaitForSeconds(0.2f);
                 bool faulty = t.violations != Violation.None;
                 if (first || (faulty && !_taken.Contains("papers_pen"))) yield return Shot(faulty ? "papers_pen" : "papers");
@@ -189,8 +220,9 @@ namespace BorderCheck.Shift
             if ((v & Violation.NameMismatch) != 0)
             {
                 ui.Documents.TogglePen("p.name");
-                ui.Documents.TogglePen("r.owner");
+                ui.Documents.TogglePen(t.registrationName != t.passportName ? "r.owner" : "m.name");
             }
+            if ((v & Violation.PermitExpired) != 0) ui.Documents.TogglePen("m.expiry");
             if ((v & Violation.PassportExpired) != 0) ui.Documents.TogglePen("p.expiry");
             if ((v & Violation.PlateMismatch) != 0) ui.Documents.TogglePen("r.plate");
             if ((v & Violation.BannedReason) != 0) ui.Documents.TogglePen("r.purpose");
@@ -208,13 +240,31 @@ namespace BorderCheck.Shift
                 yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.3f);
                 yield return Shot($"{part}_closed");
 
-                // Tap the lid, as a finger would, then the package inside.
+                // Tap the lid, as a finger would, then look under the covers (the UV torch shows the marked one),
+                // then tap the package.
                 if (!Tap(stash.transform, $"the {part} lid")) stash.ToggleOpen();
                 yield return new WaitForSeconds(0.9f);
                 yield return Shot($"{part}_open");
                 Transform package = null;
                 foreach (Transform child in vehicle.transform)
                     if (child.name.StartsWith("Contraband_") && child.name.EndsWith("_" + stash.stashId)) package = child;
+                var covers = OfficerActions.CoversIn(vehicle, stash.stashId);
+                if (covers != null)
+                {
+                    InspectionTorch.Instance?.Set(TorchMode.Uv);
+                    yield return new WaitForSeconds(0.3f);
+                    if (!_taken.Contains("uv_mark")) yield return Shot("uv_mark");
+                    InspectionTorch.Instance?.Set(TorchMode.Torch);
+                    // Check the places one by one, as a player without a hunch would, until the package shows.
+                    foreach (var cover in covers.Covers)
+                    {
+                        if (package != null && covers.Revealed(package.gameObject)) break;
+                        if (!Tap(cover.Body, $"a cover in the {part}")) covers.Check(cover);
+                        yield return new WaitForSeconds(MotionTokens.Normal + 0.35f);
+                    }
+                    yield return Shot($"{part}_uncovered");
+                    InspectionTorch.Instance?.Set(TorchMode.Off);
+                }
                 int before = shift.PackagesIn(stash.stashId);
                 if (package == null || !Tap(package, $"the package in the {part}")) shift.SeizeIn(stash.stashId);
                 Log($"car {car + 1}: seized {before - shift.PackagesIn(stash.stashId)} from {stash.stashId}");
@@ -246,8 +296,11 @@ namespace BorderCheck.Shift
             yield return Walk(pitSpot.position, queue.PitVehicle.transform.position + Vector3.up * 0.6f, "the pit bay");
             yield return Shot("pit_side");
             director.EnterInspect(InspectionCameraPreset.Pit);
+            // Too dark under the car without the torch.
+            InspectionTorch.Instance?.Set(TorchMode.Torch);
             yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.5f);
             yield return Shot("pit_under");
+            InspectionTorch.Instance?.Set(TorchMode.Off);
             ui.OpenPapers(DocumentsView.Page.Registration, CarSpot.Pit);
             yield return new WaitForSeconds(0.4f);
             ui.Documents.Slam(t.Expected);
@@ -280,6 +333,33 @@ namespace BorderCheck.Shift
                 officer.Teleport(to, lookAt);
             }
             yield return new WaitForSeconds(0.3f);
+        }
+
+        /// <summary>
+        /// Presses Go to driver and waits for the walk round the car. A walk that stops short (stuck on something)
+        /// is logged with where it stopped, then the officer is placed at the window.
+        /// </summary>
+        private IEnumerator GoToDriver(VehiclePathMover vehicle)
+        {
+            yield return Until(() => actions.CanGoToDriver, "Go to driver to be offered");
+            var from = officer.transform.position;
+            actions.GoToDriver();
+            float waited = 0f;
+            while (officer.Walking && waited < WalkTimeout)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            var window = vehicle.transform.Find("CamAnchor_Window");
+            var stand = window.position - window.forward * 0.6f;
+            var off = stand - officer.transform.position;
+            off.y = 0f;
+            if (officer.Walking || off.magnitude > 0.5f)
+            {
+                Log($"go to driver stopped {off.magnitude:F1} m short at {officer.transform.position:F1} (from {from:F1}, {waited:F1}s); placed there");
+                officer.Teleport(stand, window.position + window.forward * 1.4f);
+            }
+            yield return new WaitForSeconds(0.6f);
         }
 
         private static InspectionDecision Wrong(InspectionDecision right) =>

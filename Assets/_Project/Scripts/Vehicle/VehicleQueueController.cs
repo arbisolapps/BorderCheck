@@ -77,6 +77,9 @@ namespace BorderCheck.Vehicle
         /// <summary>Cars waiting in the queue, the one at the barrier included.</summary>
         public int QueueCount => _queue.Count;
 
+        /// <summary>The car at (or moving up to) the entry barrier, or null.</summary>
+        public VehiclePathMover HeadVehicle => _queue.Count > 0 ? _queue[0] : null;
+
         public event Action<VehiclePathMover> OnVehicleAtEntry;
         public event Action<VehiclePathMover> OnVehicleArrivedAtBooth;
         public event Action<VehiclePathMover> OnVehicleAtPit;
@@ -98,10 +101,55 @@ namespace BorderCheck.Vehicle
         private bool _exitBusy;
         private int _budget;
 
+        // Headlamps: every car on the road, after dark.
+        private readonly List<VehicleLights> _lights = new List<VehicleLights>();
+        private ShiftAtmosphereController _atmosphere;
+        private bool _night;
+        private float _nextLights;
+        private const float LightsRefresh = 0.25f;
+
         private void Start()
         {
+            _atmosphere = FindFirstObjectByType<ShiftAtmosphereController>();
+            if (_atmosphere != null)
+            {
+                _atmosphere.MoodChanged += OnMoodChanged;
+                OnMoodChanged(_atmosphere.CurrentMood);
+            }
             if (!ManagedByShift) BeginShift(int.MaxValue, firstPrefab: 0);
             if (autoDemoLoop) StartCoroutine(DemoLoop());
+        }
+
+        private void OnDestroy()
+        {
+            if (_atmosphere != null) _atmosphere.MoodChanged -= OnMoodChanged;
+        }
+
+        private void OnMoodChanged(ShiftMood mood)
+        {
+            _night = mood == ShiftMood.Dusk || mood == ShiftMood.NightStorm;
+            _nextLights = 0f;
+        }
+
+        private void Update()
+        {
+            if (Time.time < _nextLights) return;
+            _nextLights = Time.time + LightsRefresh;
+            // Lamps glow on every car after dark; road beams only on the cars around the booth (the one at the barrier,
+            // the one at the stop and the one in the pit bay), so at most six spot lights are ever on.
+            var head = HeadVehicle;
+            for (int i = _lights.Count - 1; i >= 0; i--)
+            {
+                var l = _lights[i];
+                if (l == null)
+                {
+                    _lights.RemoveAt(i);
+                    continue;
+                }
+                var car = l.GetComponent<VehiclePathMover>();
+                bool near = car == head || car == CurrentVehicle || car == PitVehicle;
+                l.Set(_night, _night && near);
+            }
         }
 
         /// <summary>
@@ -289,6 +337,8 @@ namespace BorderCheck.Vehicle
             lookDir.y = 0f;
             var rot = lookDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(lookDir) : Quaternion.identity;
             var car = Instantiate(prefab, position, rot, transform);
+            _lights.Add(car.TryGetComponent<VehicleLights>(out var lights) ? lights : car.gameObject.AddComponent<VehicleLights>());
+            _nextLights = 0f;
             _queue.Add(car);
             if (_budget != int.MaxValue) _budget--;
             OnVehicleSpawned?.Invoke(car);
