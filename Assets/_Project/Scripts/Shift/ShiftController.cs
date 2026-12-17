@@ -50,6 +50,8 @@ namespace BorderCheck.Shift
         [SerializeField] private Material plateBacking;
         [Tooltip("Package props by ContrabandType: index 0 Cash, 1 Alcohol, 2 Tobacco, 3 Drugs.")]
         [SerializeField] private GameObject[] contrabandProps;
+        [Tooltip("Realistic driver models; without them cars keep their simple silhouette drivers.")]
+        [SerializeField] private DriverRoster drivers;
 
         /// <summary>Pause between the last decision and the summary, so the last car visibly moves off.</summary>
         private const float SummaryBeat = 1.6f;
@@ -282,6 +284,7 @@ namespace BorderCheck.Shift
             car.name = $"{car.name.Replace("(Clone)", "")} [{t.physicalPlate}]";
 
             VehiclePlate.Apply(car.transform, t.physicalPlate, plateFont, plateBacking);
+            if (drivers != null && car.TryGetComponent<DriverSeat>(out var seat)) seat.Seat(drivers, t);
             foreach (var c in t.contraband) PlaceProp(car.transform, stashes, c);
         }
 

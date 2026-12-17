@@ -59,6 +59,7 @@ namespace BorderCheck.UI
         private readonly TextMeshProUGUI _passportEmpty;
         private readonly TextMeshProUGUI _country;
         private readonly TextMeshProUGUI _mrz;
+        private readonly RawImage _photo;
         private readonly Field _name, _nationality, _born, _number, _expiry;
 
         private readonly GameObject _registration;
@@ -136,7 +137,7 @@ namespace BorderCheck.UI
             var filled = UiTheme.NewRect("Filled", passport);
             UiTheme.Stretch(filled);
             _passportFilled = filled.gameObject;
-            Portrait(filled);
+            _photo = Portrait(filled);
             float x0 = 276f, w = PageWidth - x0 - 28f, top = HeaderBand + 20f;
             _name = AddField(filled, "p.name", "NAME", x0, -top, w);
             _nationality = AddField(filled, "p.nationality", "NATIONALITY", x0, -(top + RowHeight), w);
@@ -307,8 +308,11 @@ namespace BorderCheck.UI
             Diamond("Heart", 11f, UiTheme.Amber, 0f);
         }
 
-        /// <summary>Photo box with a plain head-and-shoulders silhouette.</summary>
-        private static void Portrait(RectTransform page)
+        /// <summary>
+        /// Photo box: a plain head-and-shoulders silhouette, covered by the traveller's real photo when the photo
+        /// booth can take one. Returns the photo image (hidden until it has a picture).
+        /// </summary>
+        private static RawImage Portrait(RectTransform page)
         {
             var box = UiTheme.NewRect("Photo", page);
             Place(box, 28f, -(HeaderBand + 24f), 220f, 272f);
@@ -325,7 +329,15 @@ namespace BorderCheck.UI
             head.sizeDelta = new Vector2(96f, 116f);
             head.anchoredPosition = new Vector2(0f, 92f);
             UiTheme.AddPanel(head, tone, raycast: false).sprite = UiTheme.Disc;
+            var print = UiTheme.NewRect("PhotoPrint", box);
+            UiTheme.Stretch(print);
+            var photo = print.gameObject.AddComponent<RawImage>();
+            // A touch warm and dim, like a print on the page rather than a screen.
+            photo.color = new Color(0.93f, 0.9f, 0.84f);
+            photo.raycastTarget = false;
+            photo.enabled = false;
             Frame(box, 2f, 0f, UiTheme.PaperRule);
+            return photo;
         }
 
         /// <summary>A rectangular border of <paramref name="thickness"/>, <paramref name="inset"/> in from the edges.</summary>
@@ -502,6 +514,9 @@ namespace BorderCheck.UI
             _number.Value.text = t.passportNumber;
             _expiry.Value.text = GameCalendar.Format(t.passportExpiry);
             _mrz.text = MachineLines(t);
+            var picture = PassportPhotoBooth.Instance != null ? PassportPhotoBooth.Instance.Shoot(t) : null;
+            _photo.texture = picture;
+            _photo.enabled = picture != null;
         }
 
         private void FillRegistration(Traveller t)

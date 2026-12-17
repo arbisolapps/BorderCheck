@@ -1,8 +1,50 @@
 # BorderCheck — Agent Handoff & Context Briefing (Updated 2026-12-17)
 
 > **Read this file first** when continuing **BorderCheck** in Claude or on the second PC.
-> **Status:** Visual direction & 6-pillar infrastructure upgrade system are **APPROVED by the user**. Next phase is **Gameplay Pass 1** + **Upgrade System** + **Pixel 7 APK build**.
+> **Status:** Milestones A and B (playable shift loop, inspection, contraband, TMP UI) are done and verified on the Pixel 7. Realistic drivers are nearly done, the environment texture pass is in progress, and Milestone C (upgrades) is next. **Read §0 first.**
 > **Note:** Ignore any legacy `NOTES.md`. Where older sections of `docs/GAME_DESIGN_AND_MODEL.md` mention "Tap-to-Walk" or "deferred dynamic weather", **this handoff supersedes them** with the user's finalized decisions below.
+
+---
+
+## 0. START HERE — state at the PC move (2026-12-17, evening)
+
+Everything from the desktop PC is pushed to `main` (plus one parked branch, below). On the other PC:
+
+1. `git pull` on `main` **before** opening Unity. Open with Unity **6000.7.0f1** exactly (Android Build Support installed).
+2. The first open re-imports everything, including six ~55 MB driver FBX files; allow several minutes.
+3. In the editor run **BorderCheck → Build BorderPost Scene (Milestone 1)**, then **BorderCheck → Capture Close-up Shots**, and look at `Builds/Shots/closeups/*_window.png` and `photo_*.png`. They should show seated, textured drivers and six passport photos. If that is right, the machine is ready.
+4. Pick the work up from "Now" below.
+
+### Now
+**Realistic drivers (Mixamo) are integrated and render correctly in the editor; two seat-clipping faults and the phone check remain.** Next step: fix the clipping (below), then build the APK and run the Pixel 7 autoplay.
+
+### Work in flight (in priority order)
+| # | Item | State | Next action |
+|---|---|---|---|
+| 1 | **Realistic drivers** | Built. Editor renders verified on all 7 cars plus 6 passport photos. Not yet on the phone. | Fix clipping: on `Veh_Ukrainer79` a knee shows through the driver door; on `Veh_Gaz53` an arm passes through the cab door. Seat position comes from `VehiclePrefabs.BuildDriverSilhouette` (`driverX` = steering-wheel X; Gaz uses a body-fraction Z). Try moving the seat ~5 cm inboard and, for the Gaz, set Z from the steering wheel; or add hand IK to the wheel in `DriverLook`. Rebuild the vehicle prefabs, re-capture close-ups, then build the APK and run `Tools/Dev/pixel_autoplay.ps1`. On the phone check: driver shown at the booth only, head turn toward the officer when the window is down, passport photo in the papers, FPS, and APK size (expected +5–9 MB). |
+| 2 | **Environment texture pass** (started by Antigravity, continued by a Claude session) | Scripts fixed and run. New Poly Haven CC0 textures are staged in `Tools/TextureGen/staged/`, **not yet installed** in `Assets`. New grime/decal code (`Editor/EnvironmentDetail.cs`) and the morning grade compile but have **never run in Unity**. Source of truth: `docs/HANDOFF_ENVIRONMENT_TEXTURES.md`. | Follow that file's "Next, in order": before shots, install textures, `Tools/Dev/cycle.ps1`, look and retune. If the scene build throws in `EnvironmentDetail`, comment out its one `EnvironmentDetail.Apply(...)` line in `BorderPostSceneBuilder.Build()` to unblock the drivers work. |
+| 3 | **Milestone C**: 6-pillar upgrades (§3C) | Approved, not started. Research done: `SaveData` already has `queueCapacityLevel`, `storageLevel`, `prisonLevel`, `payoutLevel`, `money`. | Plan first. Open question for the user: is today's approved look Tier 0, or must Tier 0 look worse than today? |
+| 4 | **APK size pass** | Measured **59.2 MB** (from 96.7) on the desktop, then **parked by the user until the end**. Kept on branch `wip/size-pass-deferred` (a stash commit). | Only when the user asks: `git stash apply origin/wip/size-pass-deferred`. Before rebuilding, delete `Assets/_Project/Art/Fonts/TMP_*.asset` (+ `.meta`), then build the scene twice (the first build runs stale code). |
+
+### Realistic drivers — how it fits together
+- **Files:** `Assets/_Project/Art/Models/Drivers/` holds `Brian`, `David`, `Joe`, `Leonard` (men), `Kate`, `Megan` (women) and `Animations/Driving.fbx`, all Mixamo "FBX for Unity" (Mixamo licence: free for commercial games, no credit needed). Plus `Textures/<Name>/` (extracted, 1024 px on disk), `Materials/<Name>/` (external materials), `DriverRoster.asset`, and `AC_DriverSeated.controller`.
+- **Import rules** (`Editor/DriverModels.cs`): Humanoid, high mesh compression, textures capped at **512 px ASTC 6x6** on Android, normal maps typed as NormalMap. **BorderCheck → Build Driver Roster** (also run by the scene build) extracts textures, makes the external materials, attaches textures by Mixamo naming (sheet `1001` = body, `1002` = hair cards when present), sorts men and women by file name, and builds the seated controller. **To add a character:** download from Mixamo ("FBX for Unity", T-pose), rename the file to the character's first name (women's names must be in `FemaleModels`), drop it in the folder, and run the roster.
+- **Runtime:** `NPCDataGenerator` sets `Traveller.female` from the first name. `ShiftController.Assign` calls `DriverSeat.Seat`, which picks a stable model and tint from a hash of the passport name. `DriverSeat` shows the full model only within 7.5 m of the camera and falls back to the cheap silhouette beyond 9 m (2 GB phones). `DriverLook` turns the head toward the officer when the window is down and the camera is within 4.5 m (`MotionTokens.DriverGlance`). `PassportPhotoBooth` (at y = 300 in the scene) renders a 256x320 photo per traveller into `DocumentsView`'s photo box.
+- **Gotchas learned:**
+  - Chrome silently drops Mixamo downloads made by automation. The user downloaded them by hand.
+  - Mixamo names exports `ChNN_nonPBR.fbx`; rename them on arrival.
+  - Textures cannot be linked to materials while an FBX is importing (`LoadAssetAtPath` returns null there), so they are attached afterwards in `WireMaterials`.
+  - Edit mode does not run Animators: `CloseUpShots` bakes the pose with `AnimationClip.SampleAnimation`. Runtime uses the Animator normally.
+
+### Dev tools added for this move (portable, no machine paths)
+- `Tools/Dev/editor_cmd.ps1 -Commands "BorderCheck/..." -Done "<log regex>"` sends menu commands to the open editor and prints their `[BorderCheck]` log lines. After editing scripts, send the scene build first, wait for `Library/ScriptAssemblies/Assembly-CSharp-Editor.dll` to change, then send the real commands: the first command runs the old compiled code.
+- `Tools/Dev/pixel_autoplay.ps1 [-Serial <adb serial>]` installs `Builds/Android/BorderCheck-dev.apk`, runs the `-autoplay` two-shift smoke test, and pulls screenshots to `Builds/Device/autoplay/`. The Pixel 7's wireless serial changes per pairing (read it from `adb devices`, or set `BC_SERIAL`). **Never use the RMX3939** (`0H54415I24100412`).
+- Build the APK with **BorderCheck → Build Android APK** (managed stripping pinned to Minimal in `AndroidDevBuild.cs`; that is what every device run was verified with).
+- Fairness check: **BorderCheck → Run Shift Fairness Check** (last result: 240 shifts / 1,200 travellers passed).
+
+### Commit history for today
+- `1e004e5`: playable shift loop and realistic inspection (Step 2 plus the six inspection fixes, verified on the Pixel).
+- Next commit (this move): drivers, the environment texture pass in progress, the portable tools, and this handoff.
 
 ---
 
@@ -138,7 +180,7 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
 - **Android Build Support (Desktop PC):** installed 2026-12-17 (Android Build Support, OpenJDK, SDK & NDK) under `C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\PlaybackEngines\AndroidPlayer`; adb is in its `SDK\platform-tools`. `BorderCheck/Build Android APK` builds `Builds/Android/BorderCheck-dev.apk` without installing; install with `adb -s 29211FDH200FT8 install -r`.
 - **Unity does not refresh while the PC is locked:** with the screen locked the editor never gets focus, so `Assets > Refresh` sees no file changes and nothing compiles. A clean editor restart (`Unity.exe -projectPath <repo> -logFile <repo>\Logs\Editor.log`) compiles at startup without focus. Launch with `-logFile` so `cycle.ps1` reads the right log.
 - **Compile check without the editor:** Unity's own compiler runs on the response files in `Library/Bee/artifacts/<dag>/Assembly-CSharp*.rsp` (`DotNetSdk\dotnet.exe exec DotNetSdk\sdk\<ver>\Roslyn\bincore\csc.dll -nostdlib -noconfig @file.rsp`); swap the `.cs` list for the current files to check code Unity has not seen yet.
-- **ADB Device Selection:** Two Android devices may be connected (`adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp` = **Pixel 7**, `RZCX727QWCX` = Samsung). Always target Pixel 7 explicitly with `-s adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp`.
+- **ADB Device Selection:** Several phones may be connected. The Pixel 7 is the only test device; its serial changes with each wireless pairing (it was `192.168.1.20:36305` on 2026-12-17, and USB serial `29211FDH200FT8`), so read it from `adb devices` and pass it with `-s`. Never use the Samsung (`RZCX727QWCX`) or the RMX3939 (`0H54415I24100412`).
 - **Poly Haven & Unity Gotchas:**
   - Never overwrite a Poly Haven model's root scale (cm FBX files carry `×100` there).
   - Never mark moving parts (`BarrierArm`, `SearchlightSweep`, `RotatingBeacon`, `FlagWindWave`) as `Static` or Android static batching freezes them.

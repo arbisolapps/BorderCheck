@@ -27,6 +27,19 @@ namespace BorderCheck.Inspection
             "Oleg", "Mila", "Bogdan", "Vera", "Stefan", "Lidia", "Yuri", "Zofia", "Arkady", "Galina"
         };
 
+        private static readonly HashSet<string> FemaleFirstNames = new HashSet<string>
+        {
+            "Elena", "Irina", "Katya", "Nadia", "Mila", "Vera", "Lidia", "Zofia", "Galina"
+        };
+
+        /// <summary>True when the first name of <paramref name="fullName"/> is a woman's name.</summary>
+        public static bool IsFemaleName(string fullName)
+        {
+            if (string.IsNullOrEmpty(fullName)) return false;
+            int space = fullName.IndexOf(' ');
+            return FemaleFirstNames.Contains(space < 0 ? fullName : fullName.Substring(0, space));
+        }
+
         private static readonly string[] LastNames =
         {
             "Kovacs", "Novak", "Petrov", "Volkov", "Sokolov", "Kaminski", "Orlov", "Moroz", "Kozlov", "Varga",
@@ -167,6 +180,7 @@ namespace BorderCheck.Inspection
                 }
             }
             t.country = country.name;
+            t.female = IsFemaleName(t.passportName);
             t.passportNumber = $"{country.code} {rng.Next(100000, 1000000)}";
             t.registrationName = planned == Violation.NameMismatch ? Misspell(t.passportName, rng) : t.passportName;
 

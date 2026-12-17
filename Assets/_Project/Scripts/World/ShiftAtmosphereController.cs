@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using BorderCheck.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace BorderCheck.World
 {
@@ -36,6 +38,7 @@ namespace BorderCheck.World
         public event Action<ShiftMood> MoodChanged;
 
         private Coroutine _lightningRoutine;
+        private Volume _gradeVolume;
 
         private void Awake()
         {
@@ -142,8 +145,29 @@ namespace BorderCheck.World
                     break;
             }
 
+            ApplyGrade(mood);
             Debug.Log($"[BorderCheck] Shift mood: {mood}");
             MoodChanged?.Invoke(mood);
+        }
+
+        /// <summary>
+        /// Per-mood colour grade on the scene's global volume (saturation, contrast, exposure and a colour filter).
+        /// Golden Hour, Dusk and Night keep the approved base grade; Morning is pulled back so the flat daylight does not
+        /// push the spruces and the tarmac into saturated plastic, and warmed slightly so the greens turn dry and olive.
+        /// Uses the volume's own profile instance, so no asset on disk is modified.
+        /// </summary>
+        private void ApplyGrade(ShiftMood mood)
+        {
+            if (_gradeVolume == null) _gradeVolume = FindFirstObjectByType<Volume>();
+            if (_gradeVolume == null) return;
+            var profile = _gradeVolume.profile;
+            if (profile == null || !profile.TryGet(out ColorAdjustments grade)) return;
+
+            bool morning = mood == ShiftMood.Morning;
+            grade.saturation.Override(morning ? -14f : 8f);
+            grade.contrast.Override(morning ? 14f : 12f);
+            grade.postExposure.Override(morning ? 0.04f : 0.22f);
+            grade.colorFilter.Override(morning ? new Color(1f, 0.955f, 0.89f) : Color.white);
         }
 
         private void ApplyLighting(

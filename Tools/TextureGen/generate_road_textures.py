@@ -124,34 +124,38 @@ def make_variant(name, seed, out):
     fine_var = noise(rng, 40, 70, 3)
 
     # Colour (sRGB 0..1) and height (0..1, 0.5 = road level) and smoothness.
-    grey = np.array([0.44, 0.43, 0.41], np.float32)
+    # Rich damp weathered charcoal tarmac (avoids pale plastic grey in Morning daylight).
+    grey = np.array([0.30, 0.30, 0.305], np.float32)
     col = np.ones((H, W, 3), np.float32) * grey
-    col *= (0.82 + 0.36 * base_var)[..., None]
-    col *= (0.94 + 0.12 * fine_var)[..., None]
-    height = 0.5 + (fine_var - 0.5) * 0.06
-    smooth_a = 0.42 + 0.14 * (noise(rng, 6, 10, 3) - 0.5)
+    col *= (0.84 + 0.30 * base_var)[..., None]
+    col *= (0.91 + 0.18 * fine_var)[..., None]
+    # Micro-stone aggregate grain so close-up tarmac never looks smooth or blurry.
+    micro = noise(rng, 160, 280, 2)
+    col *= (0.92 + 0.16 * micro)[..., None]
+    height = 0.5 + (fine_var - 0.5) * 0.08 + (micro - 0.5) * 0.05
+    smooth_a = 0.34 + 0.16 * (noise(rng, 6, 10, 3) - 0.5)
 
     # Wheel tracks: polished, slightly sunken ruts that hold water; oily strip between them.
     rut_vary = 0.75 + 0.5 * noise(rng, 1, 6, 2)
     for centre in (-5.7, 2.0):
         tracks, oil = lane_profile(X, centre)
         tracks = tracks * rut_vary
-        col *= (1.0 - 0.13 * tracks)[..., None]
-        height -= 0.12 * tracks
-        smooth_a = smooth_a + (0.78 - smooth_a) * np.clip(tracks * 0.9, 0, 1)
+        col *= (1.0 - 0.16 * tracks)[..., None]
+        height -= 0.11 * tracks
+        smooth_a = smooth_a + (0.72 - smooth_a) * np.clip(tracks * 0.85, 0, 1)
         oil = oil * (0.6 + 0.6 * noise(rng, 2, 30, 3))
-        col = col * (1.0 - 0.16 * oil)[..., None] + np.array([0.02, 0.012, 0.0], np.float32) * oil[..., None]
-        smooth_a = smooth_a + 0.12 * oil
+        col = col * (1.0 - 0.18 * oil)[..., None] + np.array([0.02, 0.014, 0.005], np.float32) * oil[..., None]
+        smooth_a = smooth_a + 0.10 * oil
 
-    # Crumbling, dusty edges on both sides of the carriageway.
-    edge_noise = noise(rng, 8, 40, 4)
-    left = smooth(0.55 + (edge_noise - 0.5) * 0.9 - (X - X0), 0.0, 0.35)
-    right = smooth(0.55 + (edge_noise - 0.5) * 0.9 - (4.0 - X), 0.0, 0.35)
+    # Crumbling, muddy-gravel edges on both sides matching rocky_trail_02 so no sharp ribbon seam shows.
+    edge_noise = noise(rng, 10, 48, 4)
+    left = smooth(0.85 + (edge_noise - 0.5) * 1.1 - (X - X0), 0.0, 0.55)
+    right = smooth(0.85 + (edge_noise - 0.5) * 1.1 - (4.0 - X), 0.0, 0.55)
     edge = np.maximum(left, right)
-    dust = np.array([0.52, 0.49, 0.44], np.float32)
-    col = col * (1 - edge[..., None] * 0.7) + dust * edge[..., None] * 0.7
-    height -= 0.18 * edge * (edge_noise > 0.5)
-    smooth_a = smooth_a * (1 - 0.6 * edge)
+    dust = np.array([0.30, 0.25, 0.20], np.float32) * (0.85 + 0.30 * micro[..., None])
+    col = col * (1 - edge[..., None] * 0.82) + dust * (edge[..., None] * 0.82)
+    height -= 0.20 * edge * (edge_noise > 0.45)
+    smooth_a = smooth_a * (1 - 0.72 * edge)
 
     # Repair patches: darker, fresher asphalt with a raised rim of tar sealant.
     patch_any = np.zeros((H, W), np.float32)
@@ -212,13 +216,13 @@ def make_variant(name, seed, out):
         img = Image.new("L", (W, H), 0)
         ImageDraw.Draw(img).ellipse([cx - r * PX_X, cy - r * PX_Z * 0.8, cx + r * PX_X, cy + r * PX_Z * 0.8], fill=255)
         holes = np.maximum(holes, blur(np.asarray(img, np.float32) / 255.0, 2.5))
-    puddle_field = noise(rng, 7, 12, 5, persistence=0.6)
-    puddles = smooth(puddle_field + tracks_all * 0.12 - 0.7, 0.0, 0.05) * end_fade[:, :]
-    puddles = np.maximum(puddles * (1 - edge), holes)
-    water = np.array([0.05, 0.055, 0.06], np.float32)
-    col = col * (1 - puddles[..., None] * 0.6) + water * puddles[..., None] * 0.6
-    smooth_a = smooth_a + (0.97 - smooth_a) * puddles
-    height -= 0.4 * holes
+    puddle_field = noise(rng, 6, 11, 5, persistence=0.62)
+    puddles = smooth(puddle_field + tracks_all * 0.14 - 0.68, 0.0, 0.08) * end_fade[:, :]
+    puddles = np.maximum(puddles * (1 - edge), holes * 0.75)
+    # Realistic damp wet-sheen darkening + mirror smoothness (instead of harsh black ink blotches).
+    col = col * (1.0 - puddles[..., None] * 0.38)
+    smooth_a = smooth_a + (0.94 - smooth_a) * puddles
+    height -= 0.28 * holes
 
     # Faded centre dashes at z = 2, 6, 10, 14, 18 m (2 m long, 12 cm wide), worn and dirty.
     paint = np.zeros((H, W), np.float32)

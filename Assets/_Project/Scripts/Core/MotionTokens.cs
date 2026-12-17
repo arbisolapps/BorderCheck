@@ -38,6 +38,9 @@ namespace BorderCheck.Core
         /// <summary>Driver's window winding down when the car stops at the booth.</summary>
         public const float WindowRoll = 0.8f;
 
+        /// <summary>Driver turning their head toward the officer at the window, and back.</summary>
+        public const float DriverGlance = 0.5f;
+
         /// <summary>Paper stamp punch: overshoot then settle, and the ink tilt it lands at (degrees).</summary>
         public const float StampTilt = -6f;
 

@@ -89,6 +89,8 @@ namespace BorderCheck.Inspection
     {
         // Passport
         public string passportName;
+        /// <summary>Taken from the first name; picks a matching driver model and passport photo.</summary>
+        public bool female;
         public string country;
         public string passportNumber;
         public int birthYear;

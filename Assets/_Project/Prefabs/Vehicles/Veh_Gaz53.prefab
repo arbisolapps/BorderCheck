@@ -4682,6 +4682,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6763204735236516888}
+  - component: {fileID: 5033230436013774146}
   - component: {fileID: 1737280749281058398}
   - component: {fileID: 1191434936487857702}
   - component: {fileID: 6503264766348996257}
@@ -4725,6 +4726,21 @@ Transform:
   - {fileID: 8787570823579750453}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5033230436013774146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7186076779777260525}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73d3d07febe6dd0438250246e1cecf92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Vehicle.DriverSeat
+  silhouette: {fileID: 3943286440232459638}
+  headLocal: {x: -0.50986826, y: 1.6164957, z: 0.55720985}
+  window: {fileID: 0}
 --- !u!205 &1737280749281058398
 LODGroup:
   m_ObjectHideFlags: 0

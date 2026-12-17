@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d83d776dcb73b740b1bc6d1ca8a46e3, type: 3}
+  m_Name: DriverRoster
+  m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Vehicle.DriverRoster
+  male:
+  - {fileID: 919132149155446097, guid: c7140b6fc3cca5543829c6aabc1326d0, type: 3}
+  - {fileID: 919132149155446097, guid: dc74b998645934f4bbb6854ebb090b57, type: 3}
+  - {fileID: 919132149155446097, guid: 1596cfb558815ee4bb66f6d9a4256cdb, type: 3}
+  - {fileID: 919132149155446097, guid: 58d0d4a56504ea94a8a979695ef32e0f, type: 3}
+  female:
+  - {fileID: 919132149155446097, guid: 19ab8218468fe1c4d9340146955681d6, type: 3}
+  - {fileID: 919132149155446097, guid: 18c858e1b59724a4e8616ddf4fdee632, type: 3}
+  seated: {fileID: 9100000, guid: 321f04653f4238f40bbb9893a47f2a90, type: 2}
+  tints:
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 0.82, g: 0.86, b: 0.9, a: 1}
+  - {r: 0.92, g: 0.86, b: 0.76, a: 1}
+  - {r: 0.78, g: 0.84, b: 0.74, a: 1}

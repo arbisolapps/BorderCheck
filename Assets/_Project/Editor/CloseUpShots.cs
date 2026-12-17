@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using BorderCheck.Contraband;
 using BorderCheck.Vehicle;
@@ -11,7 +12,9 @@ namespace BorderCheck.EditorTools
     /// Renders every inspection close-up the officer can take, for each vehicle model, at the Pixel 7's 2400 x 1080:
     /// the driver window (glass wound down), the bonnet and boot (or cargo bay) with their lids open and a package
     /// inside, the under-car pit view, and the standing view at the entry lever. Faint lines mark where the top bar
-    /// and the bottom action bar sit, so framing can be checked against the interface. Output: Builds/Shots/closeups.
+    /// and the bottom action bar sit, so framing can be checked against the interface. When driver models are in the
+    /// roster, each car gets a real seated driver (cycling through the roster) and each model's passport photo is
+    /// written as photo_{model}.png. Output: Builds/Shots/closeups.
     /// </summary>
     public static class CloseUpShots
     {
@@ -84,14 +87,29 @@ namespace BorderCheck.EditorTools
                 File.WriteAllBytes($"{OutDir}/{file}.png", tex.EncodeToPNG());
             }
 
+            var roster = AssetDatabase.LoadAssetAtPath<DriverRoster>(DriverModels.RosterPath);
+            var models = new List<GameObject>();
+            if (roster != null)
+            {
+                // Alternate men and women so both kinds of model are checked in the window.
+                for (int k = 0; k < Mathf.Max(roster.male.Length, roster.female.Length); k++)
+                {
+                    if (k < roster.male.Length) models.Add(roster.male[k]);
+                    if (k < roster.female.Length) models.Add(roster.female[k]);
+                }
+            }
+
             var temp = new GameObject("CloseUpTemp") { hideFlags = HideFlags.HideAndDontSave };
             try
             {
+                int carIndex = 0;
                 foreach (var name in Prefabs)
                 {
                     var car = Spawn(name, StopPoint, temp.transform);
                     if (car == null) continue;
                     OpenEverything(car, props);
+                    if (models.Count > 0) SeatDriver(car, models[carIndex % models.Count], roster.seated);
+                    carIndex++;
                     foreach (var anchor in new[] { "CamAnchor_Window", "CamAnchor_Hood", "CamAnchor_Trunk", "CamAnchor_Cargo" })
                     {
                         var a = car.transform.Find(anchor);
@@ -122,6 +140,7 @@ namespace BorderCheck.EditorTools
                     Snap("lever", pose);
                 }
                 if (waiting != null) Object.DestroyImmediate(waiting);
+                foreach (var model in models) PassportPhoto(model, roster.seated);
                 Debug.Log($"[BorderCheck] Close-up shots written to {OutDir}");
             }
             finally
@@ -131,6 +150,73 @@ namespace BorderCheck.EditorTools
                 RenderTexture.active = null;
                 rt.Release();
             }
+        }
+
+        /// <summary>Seats <paramref name="model"/> as DriverSeat does up close: silhouette off, head on the mark.</summary>
+        private static void SeatDriver(GameObject car, GameObject model, RuntimeAnimatorController seated)
+        {
+            var seat = car.GetComponent<DriverSeat>();
+            if (seat == null) return;
+            var so = new SerializedObject(seat);
+            var silhouette = so.FindProperty("silhouette").objectReferenceValue as GameObject;
+            var headLocal = so.FindProperty("headLocal").vector3Value;
+            if (silhouette != null) silhouette.SetActive(false);
+            var driver = (GameObject)Object.Instantiate(model, car.transform);
+            driver.name = "Driver";
+            Pose(driver, seated, car.transform.TransformPoint(headLocal), car.transform.rotation);
+        }
+
+        /// <summary>Renders the photo booth's camera with <paramref name="model"/> posed on its head mark.</summary>
+        private static void PassportPhoto(GameObject model, RuntimeAnimatorController seated)
+        {
+            var booth = Object.FindAnyObjectByType<UI.PassportPhotoBooth>();
+            if (booth == null) return;
+            var so = new SerializedObject(booth);
+            var cam = so.FindProperty("photoCamera").objectReferenceValue as Camera;
+            var head = so.FindProperty("headMark").objectReferenceValue as Transform;
+            int layer = so.FindProperty("photoLayer").intValue;
+            if (cam == null || head == null) return;
+
+            var sitter = (GameObject)Object.Instantiate(model);
+            sitter.hideFlags = HideFlags.HideAndDontSave;
+            foreach (var t in sitter.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+            var facing = Quaternion.Euler(0f, Quaternion.LookRotation(cam.transform.position - head.position).eulerAngles.y, 0f);
+            Pose(sitter, seated, head.position, facing);
+
+            var rt = new RenderTexture(256, 320, 16, RenderTextureFormat.ARGB32);
+            var tex = new Texture2D(256, 320, TextureFormat.RGB24, false);
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = null;
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, 256, 320), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes($"{OutDir}/photo_{model.name}.png", tex.EncodeToPNG());
+            rt.Release();
+            Object.DestroyImmediate(sitter);
+        }
+
+        /// <summary>Gives a model the seated pose (sampled in edit mode) and puts its head on <paramref name="head"/>.</summary>
+        private static void Pose(GameObject model, RuntimeAnimatorController seated, Vector3 head, Quaternion facing)
+        {
+            var animator = model.GetComponent<Animator>();
+            if (animator == null) animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = seated;
+            animator.applyRootMotion = false;
+            model.transform.SetPositionAndRotation(head, facing);
+            // Edit mode runs no Animator: sample the seated clip straight onto the skeleton, where it stays.
+            var clips = seated != null ? seated.animationClips : null;
+            var bone = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (clips == null || clips.Length == 0 || bone == null) return;
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var knee = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            float kneeDropBefore = hips != null && knee != null ? hips.position.y - knee.position.y : 0f;
+            clips[0].SampleAnimation(model, clips[0].length * 0.5f);
+            model.transform.SetPositionAndRotation(model.transform.position, facing);
+            model.transform.position += head - bone.position;
+            float kneeDropAfter = hips != null && knee != null ? hips.position.y - knee.position.y : 0f;
+            Debug.Log($"[BorderCheck] Posed {model.name}: hips-to-knee drop {kneeDropBefore:F2} m -> {kneeDropAfter:F2} m (seated is near 0).");
         }
 
         private static GameObject Spawn(string prefab, Vector3 at, Transform parent)

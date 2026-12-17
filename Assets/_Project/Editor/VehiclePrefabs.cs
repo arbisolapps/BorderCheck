@@ -1093,6 +1093,11 @@ namespace BorderCheck.EditorTools
             }
             Part(PrimitiveType.Cylinder, "Cap", driver, new Vector3(0f, 0.58f, 0.02f), new Vector3(0.19f, 0.045f, 0.20f), capMat);
             Part(PrimitiveType.Cube, "CapPeak", driver, new Vector3(0f, 0.565f, 0.13f), new Vector3(0.15f, 0.012f, 0.07f), capMat);
+
+            // The silhouette stands in for queued cars; up close the seat swaps in a realistic driver whose head
+            // lands where the silhouette's head is.
+            var headInCar = root.InverseTransformPoint(driver.TransformPoint(new Vector3(0f, headCentre, 0.02f)));
+            root.gameObject.AddComponent<DriverSeat>().Configure(driver.gameObject, headInCar, root.GetComponent<DriverWindowGlass>());
         }
 
         // ---------------------------------------------------------------- stash spots, bay fittings, plate mounts

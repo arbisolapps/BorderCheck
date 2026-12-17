@@ -93,6 +93,7 @@ namespace BorderCheck.EditorTools
             BuildEnvironment(environment.transform, mats, out var entryBarrier, out var exitBarrier);
             BuildParkedVehicles(environment.transform, vehicles);
             BuildCompound(environment.transform, mats);
+            EnvironmentDetail.Apply(environment.transform, new[] { mats.Concrete, mats.ConcreteDark, mats.Plaster, mats.PaintedMetal, mats.Rust, mats.Corrugated, mats.Wood });
             var qp = BuildPathsAndCamera(paths.transform);
 
             var queue = new GameObject("VehicleQueueController").AddComponent<VehicleQueueController>();
@@ -191,7 +192,7 @@ namespace BorderCheck.EditorTools
                 if (isGenerated)
                 {
                     // Signs are clamped; stripes and the fence mesh tile.
-                    bool tiles = ContainsAny(path, "HazardStripes", "ChainLink", "Bark", "Corrugated", "Rust", "Cracks", "AsphaltDetail");
+                    bool tiles = ContainsAny(path, "HazardStripes", "ChainLink", "Bark", "Corrugated", "Rust", "Cracks", "AsphaltDetail", "EnvTile");
                     var wrap = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                     if (ti.wrapMode != wrap) { ti.wrapMode = wrap; changed = true; }
                     bool cutout = ContainsAny(path, "StopSign", "ChainLink", "Leaves", "Grass", "Notices", "Mural", "Cracks");
@@ -243,7 +244,7 @@ namespace BorderCheck.EditorTools
 
         private static Mats CreateMaterials()
         {
-            return new Mats
+            var mats = new Mats
             {
                 Concrete = Lit("M_Concrete_Weathered", "Concrete049", new Color(0.84f, 0.85f, 0.86f), 0.22f),
                 ConcreteDark = Lit("M_Concrete_Kerb", "Concrete034", new Color(0.68f, 0.7f, 0.72f), 0.28f),
@@ -297,6 +298,21 @@ namespace BorderCheck.EditorTools
                 Mural = Tex("M_BoothMural", "Vibe/T_BoothMural", Color.white, 0.3f, alphaClip: true),
                 SearchLens = Emissive("M_Searchlight_Lens", Color.white, new Color(0.88f, 0.93f, 1f) * 8f),
             };
+            AddEnvironmentDetailLayers(mats);
+            return mats;
+        }
+
+        /// <summary>
+        /// Second (macro) detail layer on the big photo-textured surfaces, at a scale unrelated to the base tiling so the
+        /// repeat of the 1K photo stops showing. Boxes map 0..1 per face (tiling is per face); the ground meshes map in metres.
+        /// </summary>
+        private static void AddEnvironmentDetailLayers(Mats m)
+        {
+            EnvironmentDetail.AddMacroDetail(m.Concrete, new Vector2(1.7f, 1.3f), 1f);
+            EnvironmentDetail.AddMacroDetail(m.ConcreteDark, new Vector2(2.3f, 1.9f), 1f);
+            EnvironmentDetail.AddMacroDetail(m.Plaster, new Vector2(1.5f, 1.2f), 1f);
+            EnvironmentDetail.AddMacroDetail(m.Gravel, new Vector2(0.05f, 0.05f), 1f);
+            EnvironmentDetail.AddMacroDetail(m.Mud, new Vector2(0.045f, 0.045f), 1f);
         }
 
         /// <summary>Lit material using one of the generated textures (signs, stripes, fence mesh).</summary>
@@ -2053,6 +2069,69 @@ namespace BorderCheck.EditorTools
         /// The shift and its screens: the save, the shift director (decree, drivers, decisions), the TextMeshPro UI,
         /// and the hotspot actions that connect the officer to them.
         /// </summary>
+        /// <summary>Where passport photos are taken: far above the post, out of every gameplay view.</summary>
+        private static readonly Vector3 PhotoBoothPosition = new Vector3(0f, 300f, 0f);
+        private const int PhotoLayer = 31;
+
+        /// <summary>
+        /// A plain backdrop, a soft key light and a portrait camera that renders only the photo layer. The booth poses
+        /// each traveller's driver model once and prints it into the passport photo box.
+        /// </summary>
+        private static void BuildPhotoBooth(Transform managers, DriverRoster drivers)
+        {
+            var root = new GameObject("PassportPhotoBooth");
+            root.transform.SetParent(managers);
+            root.transform.position = PhotoBoothPosition;
+
+            var head = new GameObject("HeadMark").transform;
+            head.SetParent(root.transform, false);
+
+            var camGo = new GameObject("PhotoCamera");
+            camGo.transform.SetParent(root.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 0f, 0.9f);
+            camGo.transform.LookAt(head.position + Vector3.down * 0.06f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.enabled = false;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.74f, 0.77f, 0.78f);
+            cam.fieldOfView = 32f;
+            cam.nearClipPlane = 0.2f;
+            cam.farClipPlane = 3f;
+            cam.cullingMask = 1 << PhotoLayer;
+            cam.allowHDR = false;
+            cam.allowMSAA = false;
+
+            var backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            backdrop.name = "Backdrop";
+            Object.DestroyImmediate(backdrop.GetComponent<Collider>());
+            backdrop.layer = PhotoLayer;
+            backdrop.transform.SetParent(root.transform, false);
+            backdrop.transform.localPosition = new Vector3(0f, -0.1f, -0.45f);
+            backdrop.transform.localScale = new Vector3(1.4f, 1.4f, 1f);
+            var backdropRenderer = backdrop.GetComponent<MeshRenderer>();
+            backdropRenderer.sharedMaterial = Flat("M_PhotoBackdrop", new Color(0.72f, 0.75f, 0.76f), 0.05f);
+            backdropRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            var key = new GameObject("KeyLight").AddComponent<Light>();
+            key.transform.SetParent(root.transform, false);
+            key.transform.localPosition = new Vector3(-0.45f, 0.35f, 0.7f);
+            key.type = LightType.Point;
+            key.range = 3f;
+            key.intensity = 2.2f;
+            key.color = new Color(1f, 0.96f, 0.9f);
+            key.shadows = LightShadows.None;
+            key.cullingMask = 1 << PhotoLayer;
+            key.renderMode = LightRenderMode.ForcePixel;
+
+            var booth = root.AddComponent<PassportPhotoBooth>();
+            var so = new SerializedObject(booth);
+            so.FindProperty("roster").objectReferenceValue = drivers;
+            so.FindProperty("photoCamera").objectReferenceValue = cam;
+            so.FindProperty("headMark").objectReferenceValue = head;
+            so.FindProperty("photoLayer").intValue = PhotoLayer;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void BuildShift(Transform managers, VehicleQueueController queue, ShiftAtmosphereController atmosphere,
             OfficerParts officer, TmpSetup.Faces faces, GameObject[] contraband)
         {
@@ -2064,7 +2143,10 @@ namespace BorderCheck.EditorTools
             shiftSo.FindProperty("plateFont").objectReferenceValue = faces.PaperBold;
             shiftSo.FindProperty("plateBacking").objectReferenceValue = Flat("M_PlateCard", new Color(0.86f, 0.85f, 0.8f), 0.3f);
             SetArray(shiftSo.FindProperty("contrabandProps"), contraband);
+            var drivers = DriverModels.BuildRoster();
+            shiftSo.FindProperty("drivers").objectReferenceValue = drivers;
             shiftSo.ApplyModifiedPropertiesWithoutUndo();
+            BuildPhotoBooth(managers, drivers);
 
             var ui = new GameObject("GameUi").AddComponent<GameUi>();
             ui.transform.SetParent(managers);
