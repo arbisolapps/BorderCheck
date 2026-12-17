@@ -26,32 +26,32 @@ namespace BorderCheck.EditorTools
         private const string PrefabPath = Root + "/Prefabs/Vehicles/PlaceholderCar.prefab";
         private const string VolumePath = Root + "/Settings/BorderPost_Volume.asset";
         private const string SkyboxPath = MatRoot + "/Sky_OvercastDusk.mat";
-        // Overcast meadow with a bare birch tree line; darkened and tinted blue it reads as rainy dusk.
-        private const string HdriPath = Root + "/Art/HDRI/hausdorf_meadow_2k.hdr";
+        // Moody overcast road/mountain HDRI (no suburban houses baked into the horizon).
+        private const string HdriPath = Root + "/Art/HDRI/dam_road_2k.hdr";
 
-        // Visual bible palette
-        private static readonly Color Amber = Hex("#FFAE52");
-        private static readonly Color FogColor = Hex("#465264");
-        private static readonly Color MoonDusk = Hex("#8FA3C7");
-        private static readonly Color SovietGreen = Hex("#6E7F6A");
+        // Visual bible palette — high-contrast rainy twilight dusk
+        private static readonly Color Amber = Hex("#FF9E3D");
+        private static readonly Color FogColor = Hex("#1F2D3F");
+        private static readonly Color MoonDusk = Hex("#7E9EC9");
+        private static readonly Color SovietGreen = Hex("#5A6B58");
         private static readonly Color BarrierRed = Hex("#A8261F");
         private static readonly Color BarrierWhite = Hex("#D9D6CF");
 
         private const float LaneX = 2f;
 
         /// <summary>
-        /// Two-barrier layout along the inbound lane (z): the queue waits south of the entry barrier, cars stop for
-        /// inspection beside the island at z 0.3, and the control zone (booth, pit bay, office, impound, detention)
-        /// lies between the entry and exit barriers. The border fence crosses the road just past the exit barrier.
+        /// Tight ~24 m two-barrier layout along the inbound lane (z): cars wait south of the entry barrier, pull directly
+        /// under the overhead Customs canopy beside the island guard booth at z = 0.3, and the pit bay, customs office,
+        /// exit barrier and state border gate stay tightly framed ahead.
         /// </summary>
-        private const float EntryZ = -12f, ExitZ = 30f, FenceZ = 34f;
+        private const float EntryZ = -9.5f, ExitZ = 15.5f, FenceZ = 18.8f;
 
         /// <summary>Queue slots south of the entry barrier, nearest first; 8 m apart so a GAZ-53 fits.</summary>
         private const int QueueSlots = 5;
         private const float QueueSpacing = 8f;
 
-        /// <summary>Opening of the under-car inspection pit in the bay on the right after the barrier (x, z).</summary>
-        private static readonly Vector2 PitMin = new Vector2(6.55f, 11.5f), PitMax = new Vector2(7.45f, 15.5f);
+        /// <summary>Opening of the under-car inspection pit in the bay on the right past the canopy (x, z).</summary>
+        private static readonly Vector2 PitMin = new Vector2(6.55f, 6.2f), PitMax = new Vector2(7.45f, 10.2f);
 
         [MenuItem("BorderCheck/Build BorderPost Scene (Milestone 1)")]
         public static void Build()
@@ -176,56 +176,60 @@ namespace BorderCheck.EditorTools
         private sealed class Mats
         {
             public Material Concrete, ConcreteDark, PaintedMetal, Plaster, Gravel, Mud,
-                BarrierRed, BarrierWhite, LinePaint, BoothGlow, Rubber, CarBody, CarGlass, Headlight,
-                Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, MudCake, Rain,
+                BarrierRed, BarrierWhite, LinePaint, BoothGlow, WindowLitWarm, Rubber, CarBody, CarGlass, Headlight,
+                Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, MudCake, Rain, PineHills,
                 Hazard, BoothPlate, StopSign, ChainLink, WindowGlass, ShaftCool, SearchLens, SignBorder,
                 Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural,
-                SignStateBorder, SignCustoms, SignInspection, BorderPostPaint;
+                SignStateBorder, SignCustoms, SignInspection, BorderPostPaint, FasciaCustoms, ButtonRedGlow;
         }
 
         private static Mats CreateMaterials()
         {
             return new Mats
             {
-                Concrete = Lit("M_Concrete_Weathered", "Concrete049", Color.white, 0.18f),
-                ConcreteDark = Lit("M_Concrete_Kerb", "Concrete034", new Color(0.75f, 0.75f, 0.75f), 0.2f),
-                PaintedMetal = Lit("M_PaintedMetal_SovietGreen", "PaintedMetal006", SovietGreen, 0.3f),
-                Plaster = Lit("M_Plaster_Peeling", "PaintedPlaster017", new Color(0.78f, 0.8f, 0.74f), 0.12f),
-                Gravel = Lit("M_Gravel_Shoulder", "Gravel043", Color.white * 0.6f, 0.25f),
-                Mud = Lit("M_Ground_Mud", "Ground109", Color.white * 0.5f, 0.35f),
-                BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.35f),
-                BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.35f),
+                Concrete = Lit("M_Concrete_Weathered", "Concrete049", new Color(0.84f, 0.85f, 0.86f), 0.22f),
+                ConcreteDark = Lit("M_Concrete_Kerb", "Concrete034", new Color(0.68f, 0.7f, 0.72f), 0.28f),
+                PaintedMetal = Lit("M_PaintedMetal_SovietGreen", "PaintedMetal006", SovietGreen, 0.34f),
+                Plaster = Lit("M_Plaster_Peeling", "PaintedPlaster017", new Color(0.66f, 0.7f, 0.65f), 0.16f),
+                Gravel = Lit("M_Gravel_Shoulder", "Gravel043", Color.white * 0.62f, 0.3f),
+                Mud = Lit("M_Ground_Mud", "Ground109", Color.white * 0.68f, 0.42f),
+                BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.4f),
+                BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.4f),
                 LinePaint = Flat("M_Road_LinePaint", new Color(0.82f, 0.8f, 0.72f), 0.45f),
-                BoothGlow = Emissive("M_Booth_InteriorGlow", new Color(0.25f, 0.18f, 0.1f), Amber * 1.6f),
+                BoothGlow = Emissive("M_Booth_InteriorGlow", new Color(0.32f, 0.22f, 0.12f), Amber * 1.8f),
+                WindowLitWarm = LitWindowMaterial(),
+                ButtonRedGlow = Emissive("M_Desk_BarrierButton", new Color(0.65f, 0.06f, 0.05f), new Color(0.95f, 0.06f, 0.04f) * 1.35f),
                 Rubber = Flat("M_Rubber_Tyre", new Color(0.06f, 0.06f, 0.06f), 0.15f),
-                CarBody = Flat("M_Car_FadedPaint", Hex("#4E6378"), 0.45f),
+                CarBody = Flat("M_Car_FadedPaint", Hex("#3A5A70"), 0.72f),
                 CarGlass = Flat("M_Car_Glass", new Color(0.05f, 0.07f, 0.09f), 0.92f),
-                Headlight = Emissive("M_Car_Headlight", Color.white, new Color(1f, 0.92f, 0.75f) * 3f),
-                Wood = Flat("M_Wood_TarredPole", Hex("#3B2E24"), 0.2f),
+                Headlight = Emissive("M_Car_Headlight", Color.white, new Color(1f, 0.92f, 0.75f) * 4f),
+                Wood = Flat("M_Wood_TarredPole", Hex("#3B2E24"), 0.22f),
                 Wire = Flat("M_Wire", new Color(0.04f, 0.04f, 0.04f), 0.3f),
-                PlasterFresh = Flat("M_Plaster_FreshPaintOver", Hex("#A9B0A3"), 0.1f),
+                PlasterFresh = Flat("M_Plaster_FreshPaintOver", Hex("#8E9689"), 0.12f),
                 FlagTeal = Flat("M_Flag_Teal", Hex("#2E6E6A"), 0.15f),
                 FlagOchre = Flat("M_Flag_Ochre", Hex("#C08A2E"), 0.15f),
-                MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.3f),
-                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.66f, 0.7f, 0.78f, 0.16f), null),
+                MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.35f),
+                PineHills = Flat("M_Hills_PineRidge", Hex("#182328"), 0.08f),
+                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.68f, 0.74f, 0.84f, 0.2f), null),
                 Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
                 BoothPlate = Tex("M_Sign_BoothPlate", "T_BoothPlate", Color.white, 0.6f),
                 StopSign = Tex("M_Sign_Stop", "T_StopSign", Color.white, 0.45f, alphaClip: true),
                 ChainLink = Tex("M_ChainLink", "T_ChainLink", Color.white, 0.45f, alphaClip: true, doubleSided: true),
                 WindowGlass = PolyHavenProps.Glass(),
-                ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.7f, 0.8f, 1f, 0.05f), ShaftGradient()),
+                ShaftCool = Transparent("M_LightShaft_Cool", "Universal Render Pipeline/Unlit", new Color(0.76f, 0.86f, 1f, 0.09f), ShaftGradient()),
                 SignBorder = Tex("M_Sign_BorderControl", "T_Sign_BorderControl", Color.white, 0.5f),
                 SignStateBorder = Tex("M_Sign_StateBorder", "Border/T_Sign_StateBorder", Color.white, 0.5f),
                 SignCustoms = Tex("M_Sign_Customs", "Border/T_Sign_Customs", Color.white, 0.5f),
                 SignInspection = Tex("M_Sign_Inspection", "Border/T_Sign_Inspection", Color.white, 0.5f),
+                FasciaCustoms = Tex("M_Fascia_Customs", "T_Fascia_Customs", Color.white, 0.45f),
                 BorderPostPaint = Tex("M_BorderPost", "Border/T_BorderPost", Color.white, 0.3f),
-                Rust = Tex("M_RustMetal", "Vibe/T_RustMetal", Color.white, 0.25f),
+                Rust = Tex("M_RustMetal", "Vibe/T_RustMetal", Color.white, 0.28f),
                 Corrugated = Tex("M_CorrugatedMetal", "Vibe/T_CorrugatedMetal", Color.white, 0.45f, normal: "Vibe/T_CorrugatedMetal_Normal"),
                 KioskSignA = Tex("M_KioskSign_A", "Vibe/T_KioskSign_A", Color.white, 0.2f),
                 KioskSignB = Tex("M_KioskSign_B", "Vibe/T_KioskSign_B", Color.white, 0.2f),
                 Notices = Tex("M_WindowNotices", "Vibe/T_WindowNotices", Color.white, 0.1f, alphaClip: true),
                 Mural = Tex("M_BoothMural", "Vibe/T_BoothMural", Color.white, 0.3f, alphaClip: true),
-                SearchLens = Emissive("M_Searchlight_Lens", Color.white, new Color(0.85f, 0.9f, 1f) * 6f),
+                SearchLens = Emissive("M_Searchlight_Lens", Color.white, new Color(0.88f, 0.93f, 1f) * 8f),
             };
         }
 
@@ -385,6 +389,48 @@ namespace BorderCheck.EditorTools
             return m;
         }
 
+        private static Material LitWindowMaterial()
+        {
+            string texPath = Root + "/Art/Textures/Generated/T_LitWindow.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null)
+            {
+                const int w = 128, h = 128;
+                tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1), v = y / (float)(h - 1);
+                    bool frame = x < 7 || x >= w - 7 || y < 7 || y >= h - 7 || Mathf.Abs(x - w / 2) < 4 || Mathf.Abs(y - (int)(h * 0.56f)) < 4;
+                    if (frame)
+                    {
+                        tex.SetPixel(x, y, new Color(0.08f, 0.08f, 0.09f, 1f));
+                    }
+                    else
+                    {
+                        // Warm tungsten gradient (brighter top-center, slightly shaded blinds/curtain bottom & sides).
+                        float vignette = 1f - 0.38f * Mathf.Abs(u - 0.5f) * 2f;
+                        float grad = Mathf.Lerp(0.55f, 1.0f, v) * vignette;
+                        tex.SetPixel(x, y, new Color(0.96f * grad, 0.68f * grad, 0.34f * grad, 1f));
+                    }
+                }
+                File.WriteAllBytes(texPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(texPath);
+                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+            var m = GetOrCreateMaterial("M_Window_LitWarm");
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", new Color(0.9f, 0.72f, 0.45f));
+            m.SetTexture("_EmissionMap", tex);
+            m.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.52f) * 1.25f);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            m.SetFloat("_Smoothness", 0.6f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         private static Material Emissive(string name, Color baseColor, Color emission)
         {
             var m = Flat(name, baseColor, 0.3f);
@@ -455,15 +501,17 @@ namespace BorderCheck.EditorTools
             tone.mode.Override(TonemappingMode.ACES);
 
             var bloom = GetOrAdd<Bloom>(profile);
-            bloom.threshold.Override(1.0f);
-            bloom.intensity.Override(0.35f);
+            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.38f);
+            bloom.scatter.Override(0.68f);
 
             var vignette = GetOrAdd<Vignette>(profile);
-            vignette.intensity.Override(0.25f);
+            vignette.intensity.Override(0.24f);
 
             var grade = GetOrAdd<ColorAdjustments>(profile);
-            grade.saturation.Override(-12f);
-            grade.postExposure.Override(0.3f);
+            grade.saturation.Override(-5f);
+            grade.contrast.Override(12f);
+            grade.postExposure.Override(0.28f);
 
             EditorUtility.SetDirty(profile);
             return profile;
@@ -486,10 +534,10 @@ namespace BorderCheck.EditorTools
             moon.transform.SetParent(parent);
             moon.type = LightType.Directional;
             moon.color = MoonDusk;
-            moon.intensity = 0.95f;
-            moon.shadows = LightShadows.Hard;
-            moon.shadowStrength = 0.7f;
-            moon.transform.rotation = Quaternion.Euler(14f, -35f, 0f);
+            moon.intensity = 0.62f;
+            moon.shadows = LightShadows.Soft;
+            moon.shadowStrength = 0.72f;
+            moon.transform.rotation = Quaternion.Euler(26f, -38f, 0f);
 
             var sky = AssetDatabase.LoadAssetAtPath<Material>(SkyboxPath);
             if (sky == null)
@@ -498,8 +546,8 @@ namespace BorderCheck.EditorTools
                 AssetDatabase.CreateAsset(sky, SkyboxPath);
             }
             sky.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture>(HdriPath));
-            sky.SetFloat("_Exposure", 0.55f);
-            sky.SetColor("_Tint", new Color(0.6f, 0.66f, 0.78f));
+            sky.SetFloat("_Exposure", 0.48f);
+            sky.SetColor("_Tint", new Color(0.50f, 0.62f, 0.80f));
             sky.SetFloat("_Mapping", 1f);
             sky.SetFloat("_ImageType", 0f);
             EditorUtility.SetDirty(sky);
@@ -507,12 +555,12 @@ namespace BorderCheck.EditorTools
             RenderSettings.skybox = sky;
             RenderSettings.sun = moon;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.05f;
-            RenderSettings.reflectionIntensity = 0.45f; // wet asphalt otherwise mirrors the bright horizon like snow
+            RenderSettings.ambientIntensity = 0.75f;
+            RenderSettings.reflectionIntensity = 0.72f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColor;
-            RenderSettings.fogDensity = 0.014f; // lighter, denser-looking mist reads as rain haze, not night
+            RenderSettings.fogDensity = 0.013f;
 
             var volumeGo = new GameObject("GlobalVolume");
             volumeGo.transform.SetParent(parent);
@@ -553,9 +601,10 @@ namespace BorderCheck.EditorTools
             Box("Line_Stop", parent, new Vector3(LaneX, 0.012f, 2.7f), new Vector3(3.6f, 0.005f, 0.35f), m.LinePaint);
             Box("SpeedBump", parent, new Vector3(LaneX, 0.025f, -4.5f), new Vector3(3.6f, 0.05f, 0.45f), m.Hazard, tiling: new Vector2(7f, 1f));
 
-            // Raised island between the lanes: the officer stands here at the driver's window.
-            Box("Island_Kerb", parent, new Vector3(-1.8f, 0.1f, 0f), new Vector3(3.2f, 0.2f, 9f), m.ConcreteDark, tiling: new Vector2(1f, 3f));
+            // Raised island between the lanes: carries the Guard Booth right beside the driver's window.
+            Box("Island_Kerb", parent, new Vector3(-1.8f, 0.1f, 0.3f), new Vector3(3.6f, 0.2f, 8.8f), m.ConcreteDark, tiling: new Vector2(1.2f, 3f));
             BuildBooth(parent, m);
+            BuildOverheadCanopy(parent, m);
             entryBarrier = BuildBarrier(parent, m, "EntryBarrier", EntryZ);
             exitBarrier = BuildBarrier(parent, m, "ExitBarrier", ExitZ);
             BuildStreetLamps(parent);
@@ -563,12 +612,162 @@ namespace BorderCheck.EditorTools
             BuildApproach(parent);
             BuildKioskAndImpound(parent, m);
             BuildBorderLine(parent, m);
-            BuildWatchtower(parent, new Vector3(-17f, 0f, 22f), m);
+            BuildWatchtower(parent, new Vector3(-14.5f, 0f, 13.5f), m);
 
             BuildAtmosphere(parent, m);
             BuildLandscape(parent, m);
+            BuildPerimeterHills(parent, m);
             BuildStory(parent, m);
             BuildReflectionProbe(parent);
+        }
+
+        /// <summary>
+        /// Hero weathered steel-and-concrete Overhead Customs Canopy spanning the guard booth island and the inbound
+        /// inspection lane, carrying T_Fascia_Customs and three hanging Poly Haven industrial cage lamps.
+        /// </summary>
+        private static void BuildOverheadCanopy(Transform parent, Mats m)
+        {
+            var canopy = new GameObject("OverheadCanopy_Customs").transform;
+            canopy.SetParent(parent);
+
+            const float x0 = -3.6f, x1 = 4.6f, z0 = -2.6f, z1 = 3.2f, h = 4.15f;
+            float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
+            float w = x1 - x0, d = z1 - z0;
+
+            // Four heavy rusted steel I-beam columns on concrete plinths (clear of both booth and inbound car lane).
+            var cols = new[]
+            {
+                new Vector3(x0 + 0.25f, 0f, z0 + 0.35f),
+                new Vector3(x0 + 0.25f, 0f, z1 - 0.35f),
+                new Vector3(x1 - 0.25f, 0f, z0 + 0.35f),
+                new Vector3(x1 - 0.25f, 0f, z1 - 0.35f),
+            };
+            for (int i = 0; i < cols.Length; i++)
+            {
+                var p = cols[i];
+                Box($"Plinth_{i}", canopy, new Vector3(p.x, 0.28f, p.z), new Vector3(0.56f, 0.56f, 0.56f), m.ConcreteDark);
+                Box($"Col_{i}", canopy, new Vector3(p.x, h * 0.5f, p.z), new Vector3(0.24f, h, 0.24f), m.Rust);
+                Box($"Flange_{i}", canopy, new Vector3(p.x, h - 0.25f, p.z), new Vector3(0.38f, 0.14f, 0.38f), m.Rust);
+            }
+
+            // Perimeter steel fascia beams + sloped corrugated deck overhead.
+            Box("Fascia_S", canopy, new Vector3(cx, h + 0.28f, z0), new Vector3(w + 0.2f, 0.72f, 0.14f), m.Rust);
+            Box("Fascia_N", canopy, new Vector3(cx, h + 0.28f, z1), new Vector3(w + 0.2f, 0.72f, 0.14f), m.Rust);
+            Box("Fascia_W", canopy, new Vector3(x0, h + 0.28f, cz), new Vector3(0.14f, 0.72f, d + 0.2f), m.Rust);
+            Box("Fascia_E", canopy, new Vector3(x1, h + 0.28f, cz), new Vector3(0.14f, 0.72f, d + 0.2f), m.Rust);
+            Box("Roof_Deck", canopy, new Vector3(cx, h + 0.56f, cz), new Vector3(w + 0.3f, 0.12f, d + 0.3f), m.Corrugated, tiling: new Vector2(4f, 3f));
+            Box("Ceiling_Soffit", canopy, new Vector3(cx, h - 0.04f, cz), new Vector3(w - 0.1f, 0.06f, d - 0.1f), m.ConcreteDark, tiling: new Vector2(3f, 2f), castShadows: false);
+
+            // Overhead CUSTOMS fascia signs facing both arriving cars (-Z) and the compound (+Z) + road side (+X).
+            Quad("Sign_Customs_South", canopy, new Vector3(cx, h + 0.28f, z0 - 0.08f), new Vector2(4.6f, 0.62f), 0f, m.FasciaCustoms);
+            Quad("Sign_Customs_North", canopy, new Vector3(cx, h + 0.28f, z1 + 0.08f), new Vector2(4.6f, 0.62f), 180f, m.FasciaCustoms);
+            Quad("Sign_Customs_East", canopy, new Vector3(x1 + 0.08f, h + 0.28f, cz), new Vector2(3.8f, 0.62f), -90f, m.FasciaCustoms);
+
+            // Hanging Poly Haven industrial cage lamps casting warm amber pools directly onto the car and wet asphalt.
+            var lampPositions = new[]
+            {
+                new Vector3(0.5f, h - 0.08f, 0.3f),
+                new Vector3(2.3f, h - 0.08f, -1.1f),
+                new Vector3(2.3f, h - 0.08f, 1.7f),
+            };
+            for (int i = 0; i < lampPositions.Length; i++)
+            {
+                PolyHavenProps.Place("hanging_industrial_lamp", canopy, lampPositions[i], 0f, 0f,
+                    PolyHavenProps.Align.Top, castShadows: false, scale: 1.15f, name: $"CanopyLamp_{i}");
+            }
+
+            // Two focused warm amber spotlights carve dramatic pools over the stopped car & wet lane.
+            var spotSpots = new[] { new Vector3(1.6f, h - 0.6f, 0.3f), new Vector3(2.2f, h - 0.6f, -1.3f) };
+            for (int i = 0; i < spotSpots.Length; i++)
+            {
+                var spot = new GameObject($"CanopySpot_{i}").AddComponent<Light>();
+                spot.transform.SetParent(canopy, false);
+                spot.transform.position = spotSpots[i];
+                spot.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                spot.type = LightType.Spot;
+                spot.color = Amber;
+                spot.intensity = i == 0 ? 34f : 22f;
+                spot.range = 13f;
+                spot.spotAngle = 86f;
+                spot.innerSpotAngle = 42f;
+                spot.shadows = LightShadows.None;
+            }
+        }
+
+        /// <summary>
+        /// Encircling dark pine-ridge hills around the 220 m perimeter so the ground never ends in a flat razor horizon
+        /// cutting across the skybox.
+        /// </summary>
+        private static void BuildPerimeterHills(Transform parent, Mats m)
+        {
+            var root = new GameObject("PerimeterHills").transform;
+            root.SetParent(parent);
+
+            const int segs = 48;
+            const float innerR = 54f, peakR = 86f, outerR = 122f;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+
+            float HillHeight(float angleRad)
+            {
+                // Dip slightly right along the north/south highway axis so the road disappears into mist naturally.
+                float roadCut = Mathf.Abs(Mathf.Sin(angleRad)); // 0 along +Z/-Z, 1 along +X/-X
+                float valley = Mathf.Lerp(0.18f, 1f, Mathf.SmoothStep(0.06f, 0.28f, roadCut));
+                float wave = 11f
+                    + Mathf.Sin(angleRad * 3f + 0.5f) * 4.2f
+                    + Mathf.Cos(angleRad * 7f - 1.1f) * 2.8f
+                    + Mathf.Sin(angleRad * 13f + 2.3f) * 1.4f;
+                return Mathf.Max(2.2f, wave * valley);
+            }
+
+            for (int i = 0; i <= segs; i++)
+            {
+                float a = (i / (float)segs) * Mathf.PI * 2f;
+                float s = Mathf.Sin(a), c = Mathf.Cos(a);
+                float h = HillHeight(a);
+                verts.Add(new Vector3(s * innerR, -0.35f, c * innerR));
+                verts.Add(new Vector3(s * peakR, h, c * peakR));
+                verts.Add(new Vector3(s * outerR, h * 0.45f, c * outerR));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int b0 = i * 3, b1 = (i + 1) * 3;
+                // Inner slope facing inward toward the checkpoint
+                tris.Add(b0); tris.Add(b0 + 1); tris.Add(b1 + 1);
+                tris.Add(b0); tris.Add(b1 + 1); tris.Add(b1);
+                // Outer ridge
+                tris.Add(b0 + 1); tris.Add(b0 + 2); tris.Add(b1 + 2);
+                tris.Add(b0 + 1); tris.Add(b1 + 2); tris.Add(b1 + 1);
+            }
+
+            var mesh = new Mesh { name = "PerimeterHillsMesh" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            string meshDir = Root + "/Art/Meshes/Vibe";
+            Directory.CreateDirectory(meshDir);
+            string meshPath = meshDir + "/PerimeterHills.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                Object.DestroyImmediate(mesh);
+                mesh = existing;
+            }
+            else
+            {
+                AssetDatabase.CreateAsset(mesh, meshPath);
+            }
+
+            var go = new GameObject("HillRing");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m.PineHills;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI);
         }
 
         /// <summary>
@@ -651,21 +850,21 @@ namespace BorderCheck.EditorTools
             PostDressing.GrassPatch(weeds, new Vector3(8f, 0f, -70f), new Vector2(5f, 40f), 100, 112);
         }
 
-        /// <summary>One realtime probe rendered once at startup, so puddles and wet asphalt reflect the lamps.</summary>
+        /// <summary>One realtime probe rendered once at startup, box-projected under the canopy so wet asphalt and cars reflect the warm lamps.</summary>
         private static void BuildReflectionProbe(Transform parent)
         {
             var probe = new GameObject("ReflectionProbe_Post").AddComponent<ReflectionProbe>();
             probe.transform.SetParent(parent);
-            probe.transform.position = new Vector3(1f, 1.6f, 0f);
+            probe.transform.position = new Vector3(0.8f, 1.8f, 0.3f);
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-            probe.resolution = 128;
-            probe.size = new Vector3(44f, 14f, 90f);
-            probe.boxProjection = false;
+            probe.resolution = 256;
+            probe.size = new Vector3(32f, 12f, 52f);
+            probe.boxProjection = true;
             probe.hdr = true;
             probe.shadowDistance = 0f;
-            probe.intensity = 0.5f; // the overcast sky is bright at the horizon; full strength washes the wet ground out
+            probe.intensity = 0.85f;
         }
 
         /// <summary>Staggered concrete barriers on the approach make arriving cars weave and slow down.</summary>
@@ -718,8 +917,8 @@ namespace BorderCheck.EditorTools
             glow.transform.localPosition = new Vector3(0.1f, 2.1f, 0f);
             glow.type = LightType.Point;
             glow.color = Amber;
-            glow.intensity = 1.6f;
-            glow.range = 4f; // the inbound lane is 7 m away, so passing cars never pay for this light
+            glow.intensity = 4.8f;
+            glow.range = 6.5f;
             glow.shadows = LightShadows.None;
             glow.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
             PolyHavenProps.Place("wooden_crate_01", kiosk, kiosk.TransformPoint(new Vector3(-1.75f, 0f, -1.45f)), 12f, name: "Crate_Front");
@@ -728,23 +927,23 @@ namespace BorderCheck.EditorTools
             for (int i = 0; i < 3; i++)
                 PolyHavenProps.Place("old_tyre", root, new Vector3(9.4f + (i == 2 ? 0.05f : 0f), i * 0.16f, -22.3f), 15f * i, 90f, name: $"Tyre_Stack_{i}");
 
-            // Impound: chain-link with barbed wire, gate gap facing the road.
+            // Impound: chain-link with barbed wire, placed south of the search hangar (z -17..-8) with zero overlap.
             var lot = new GameObject("Impound").transform;
             lot.SetParent(root);
-            ChainLinkRun("Fence_RoadS", lot, new Vector3(12f, 0f, -11.5f), new Vector3(12f, 0f, -7f), m);
-            ChainLinkRun("Fence_RoadN", lot, new Vector3(12f, 0f, -4f), new Vector3(12f, 0f, 0.5f), m);
-            ChainLinkRun("Fence_North", lot, new Vector3(12f, 0f, 0.5f), new Vector3(20f, 0f, 0.5f), m);
-            ChainLinkRun("Fence_Back", lot, new Vector3(20f, 0f, 0.5f), new Vector3(20f, 0f, -11.5f), m);
-            ChainLinkRun("Fence_South", lot, new Vector3(20f, 0f, -11.5f), new Vector3(12f, 0f, -11.5f), m);
+            ChainLinkRun("Fence_RoadS", lot, new Vector3(12f, 0f, -17f), new Vector3(12f, 0f, -13.5f), m);
+            ChainLinkRun("Fence_RoadN", lot, new Vector3(12f, 0f, -10.5f), new Vector3(12f, 0f, -8f), m);
+            ChainLinkRun("Fence_North", lot, new Vector3(12f, 0f, -8f), new Vector3(20f, 0f, -8f), m);
+            ChainLinkRun("Fence_Back", lot, new Vector3(20f, 0f, -8f), new Vector3(20f, 0f, -17f), m);
+            ChainLinkRun("Fence_South", lot, new Vector3(20f, 0f, -17f), new Vector3(12f, 0f, -17f), m);
 
-            PolyHavenProps.Place("covered_car", lot, new Vector3(15.2f, 0f, -3.3f), 8f);
-            PolyHavenProps.Place("old_military_crate", lot, new Vector3(13.6f, 0f, -10.3f), 90f);
-            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0f, -10.7f), 4f);
-            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0.35f, -10.7f), -11f, name: "wooden_crate_01_top");
-            PolyHavenProps.Place("Barrel_01", lot, new Vector3(19.1f, 0f, -0.6f), 0f);
-            PolyHavenProps.Place("barrel_03", lot, new Vector3(19.2f, 0f, -1.5f), 40f);
-            PolyHavenProps.Place("barrel_03", lot, new Vector3(18.3f, 0f, -1.9f), 70f, 90f, name: "barrel_03_tipped");
-            PolyHavenProps.Place("hand_truck", lot, new Vector3(13.0f, 0f, -0.5f), 200f);
+            PolyHavenProps.Place("covered_car", lot, new Vector3(15.2f, 0f, -10.5f), 8f);
+            PolyHavenProps.Place("old_military_crate", lot, new Vector3(13.6f, 0f, -15.8f), 90f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0f, -16.2f), 4f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(14.9f, 0.35f, -16.2f), -11f, name: "wooden_crate_01_top");
+            PolyHavenProps.Place("Barrel_01", lot, new Vector3(19.1f, 0f, -9.1f), 0f);
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(19.2f, 0f, -10.0f), 40f);
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(18.3f, 0f, -10.4f), 70f, 90f, name: "barrel_03_tipped");
+            PolyHavenProps.Place("hand_truck", lot, new Vector3(13.0f, 0f, -9.0f), 200f);
         }
 
         /// <summary>Fence posts, alpha-clipped chain-link panels and three barbed strands between two points.</summary>
@@ -772,15 +971,15 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>
-        /// Squat concrete guard booth on the right verge just inside the entry barrier: thick overhanging slab roof, big
-        /// service window facing the road and the queue, a barred side window and the painted-over emblem facing the
-        /// control zone, rusty door at the back. Built in local space (window on +X), then turned to face the road.
+        /// Squat concrete guard booth placed RIGHT ON THE INSPECTION ISLAND beside the driver's window (x = -1.6, z = 0.3),
+        /// facing +X straight at the stopped vehicle's left window so the officer's desk, radio, megaphone and physical
+        /// barrier switch sit immediately in front of every inspection.
         /// </summary>
         private static void BuildBooth(Transform parent, Mats m)
         {
             var booth = new GameObject("CheckpointBooth_Concrete").transform;
             booth.SetParent(parent);
-            booth.SetPositionAndRotation(new Vector3(6.6f, 0f, EntryZ + 2.7f), Quaternion.Euler(0f, 180f, 0f));
+            booth.SetPositionAndRotation(new Vector3(-1.65f, 0f, 0.3f), Quaternion.identity);
 
             Box("Plinth", booth, new Vector3(0f, 0.1f, 0f), new Vector3(3.0f, 0.2f, 4.2f), m.ConcreteDark, tiling: new Vector2(1f, 1.5f));
 
@@ -839,21 +1038,30 @@ namespace BorderCheck.EditorTools
             PolyHavenProps.Place("vintage_radio_transceiver", booth, L(0.66f, desk, -0.62f), -90f, castShadows: false);
             PolyHavenProps.Place("binoculars", booth, L(0.6f, desk, 0.15f), 30f, castShadows: false);
             PolyHavenProps.Place("vintage_telephone_wall_clock", booth, L(-0.45f, floor + 1.25f, d / 2f - t / 2f - 0.1f), 180f, castShadows: false);
-            PolyHavenProps.Place("Megaphone_01", booth, L(fx + t / 2f + 0.13f, floor + 1.025f, -0.95f), 75f, castShadows: false);
+            PolyHavenProps.Place("Megaphone_01", booth, L(fx + t / 2f + 0.13f, floor + 1.025f, -1.08f), 65f, castShadows: false);
             PolyHavenProps.Place("industrial_wall_lamp", booth, L(fx + t / 2f + 0.07f, floor + 2.25f, 1.5f), 90f, castShadows: false);
             PolyHavenProps.Place("metal_jerrycan_green", booth, L(-1.42f, floor, 1.45f), 85f);
             PolyHavenProps.Place("metal_jerrycan_green", booth, L(-1.42f, floor, 1.87f), 95f, name: "metal_jerrycan_green_2");
             PolyHavenProps.Place("metal_toolbox", booth, L(-1.5f, floor, -1.2f), 90f);
             PolyHavenProps.Place("hand_truck", booth, L(0.3f, floor, -2.35f), 180f);
             PolyHavenProps.Place("utility_box_01", booth, L(0.95f, floor, -2.25f), 180f);
+            // Physical barrier control switch right on the service desk beside the radio.
+            Box("BarrierSwitch_Base", booth, new Vector3(0.68f, desk + 0.025f, 0.52f), new Vector3(0.24f, 0.05f, 0.24f), m.Hazard, castShadows: false);
+            Box("BarrierSwitch_Box", booth, new Vector3(0.68f, desk + 0.075f, 0.52f), new Vector3(0.16f, 0.07f, 0.16f), m.ConcreteDark, castShadows: false);
+            Cylinder("BarrierSwitch_Btn", booth, new Vector3(0.68f, desk + 0.13f, 0.52f), new Vector3(0.08f, 0.03f, 0.08f), m.ButtonRedGlow);
+
+            // Roof metal fascia trim so the booth slab has a crisp finished edge up close.
+            Box("Roof_Fascia_E", booth, new Vector3((w + 0.9f) * 0.5f, top + 0.18f, 0f), new Vector3(0.04f, 0.38f, d + 0.94f), m.Rust, castShadows: false);
+            Box("Roof_Fascia_S", booth, new Vector3(0f, top + 0.18f, -(d + 0.9f) * 0.5f), new Vector3(w + 0.94f, 0.38f, 0.04f), m.Rust, castShadows: false);
+
             Box("Interior_GlowPanel", booth, new Vector3(-w / 2f + t / 2f + 0.01f, floor + 1.7f, 0f), new Vector3(0.02f, 0.5f, 1.2f), m.BoothGlow, castShadows: false);
             var lamp = new GameObject("BoothLight_Interior").AddComponent<Light>();
             lamp.transform.SetParent(booth, false);
-            lamp.transform.localPosition = new Vector3(0f, floor + 2.3f, 0f);
+            lamp.transform.localPosition = new Vector3(0.2f, floor + 2.3f, 0f);
             lamp.type = LightType.Point;
             lamp.color = Amber;
-            lamp.intensity = 2.2f;
-            lamp.range = 6f;
+            lamp.intensity = 5.5f;
+            lamp.range = 7.5f;
             lamp.shadows = LightShadows.None;
         }
 
@@ -1084,6 +1292,16 @@ namespace BorderCheck.EditorTools
             Box("Edge_W", bay, new Vector3(pc.x - 1.7f, padTop + 0.004f, pc.y), new Vector3(0.14f, 0.01f, 5.8f), m.Hazard, castShadows: false, tiling: new Vector2(1f, 23f));
             Box("Edge_E", bay, new Vector3(pc.x + 1.7f, padTop + 0.004f, pc.y), new Vector3(0.14f, 0.01f, 5.8f), m.Hazard, castShadows: false, tiling: new Vector2(1f, 23f));
 
+            // Warm recessed lamp lighting the inside of the concrete inspection pit so it reads cleanly at dusk.
+            var pitLight = new GameObject("PitLight_Recessed").AddComponent<Light>();
+            pitLight.transform.SetParent(bay, false);
+            pitLight.transform.position = new Vector3(pc.x, -0.45f, pc.y);
+            pitLight.type = LightType.Point;
+            pitLight.color = Amber;
+            pitLight.intensity = 4.5f;
+            pitLight.range = 6.5f;
+            pitLight.shadows = LightShadows.None;
+
             var sign = new GameObject("Sign_Inspection").transform;
             sign.SetParent(bay);
             sign.position = new Vector3(pc.x + 1.5f, 0f, PitMin.y - 1.3f);
@@ -1242,11 +1460,11 @@ namespace BorderCheck.EditorTools
             spot.transform.SetParent(head, false);
             spot.transform.localPosition = new Vector3(0f, 0f, 0.15f);
             spot.type = LightType.Spot;
-            spot.color = new Color(0.82f, 0.88f, 1f);
-            spot.intensity = 50f; // distance-squared falloff: needs this to read on the field 20 m away
-            spot.range = 26f; // stays short of the booth so it never steals a light slot from the car
-            spot.spotAngle = 22f;
-            spot.innerSpotAngle = 10f;
+            spot.color = new Color(0.82f, 0.9f, 1f);
+            spot.intensity = 75f;
+            spot.range = 32f;
+            spot.spotAngle = 24f;
+            spot.innerSpotAngle = 11f;
             spot.shadows = LightShadows.None;
 
             float len = Vector3.Distance(head.position, aim);
@@ -1309,7 +1527,7 @@ namespace BorderCheck.EditorTools
             var anchorsRoot = new GameObject("CameraAnchors").transform;
             anchorsRoot.SetParent(parent);
             // The officer's standing spot on the island beside the stop, looking down the lane at the queue.
-            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.0f, 1.7f, 3.2f), new Vector3(LaneX + 2f, 1.0f, -16f));
+            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.35f, 1.65f, -0.15f), new Vector3(2.3f, 1.2f, 1.4f));
             var window = Anchor(anchorsRoot, "DriverWindow", new Vector3(-0.3f, 1.45f, 0.2f), new Vector3(LaneX - 0.5f, 1.15f, 0.4f));
             var hood = Anchor(anchorsRoot, "Hood", new Vector3(LaneX, 2.3f, 5f), new Vector3(LaneX, 0.8f, 2.1f));
             var trunk = Anchor(anchorsRoot, "Trunk", new Vector3(LaneX, 2.1f, -4.6f), new Vector3(LaneX, 0.8f, -1.6f));
@@ -1358,7 +1576,7 @@ namespace BorderCheck.EditorTools
                 ("CarFront", WalkPointKind.CarFront, "Front of the car", new Vector3(LaneX, 0f, 4.6f), new Vector3(LaneX, 0.7f, 1.8f)),
                 ("CarRear", WalkPointKind.CarRear, "Back of the car", new Vector3(LaneX, 0f, -4.0f), new Vector3(LaneX, 0.8f, -1.2f)),
                 ("EntryLever", WalkPointKind.EntryLever, "Entry barrier", new Vector3(4.35f, 0f, EntryZ + 1f), new Vector3(LaneX, 1.0f, EntryZ - 4f)),
-                ("Booth", WalkPointKind.Booth, "Guard booth", new Vector3(6.9f, 0.2f, EntryZ + 2.2f), new Vector3(1f, 1.2f, EntryZ - 8f)),
+                ("Booth", WalkPointKind.Booth, "Guard booth", new Vector3(-1.45f, 0.2f, 0.1f), new Vector3(2.2f, 1.2f, 0.8f)),
                 ("Kiosk", WalkPointKind.Kiosk, "Kiosk", new Vector3(7.8f, 0f, -18.9f), new Vector3(10.2f, 1.3f, -20f)),
                 ("Impound", WalkPointKind.Impound, "Impound lot", new Vector3(11f, 0f, -5.5f), new Vector3(16f, 0.8f, -5.5f)),
                 ("Office", WalkPointKind.Office, "Customs office", new Vector3(12.3f, 0f, 8f), new Vector3(14f, 1.6f, 10f)),
@@ -1504,11 +1722,25 @@ namespace BorderCheck.EditorTools
         {
             var root = new GameObject("Compound").transform;
             root.SetParent(parent);
-            var office = BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(18f, 0f, 10f), 90f, "CustomsOffice");
+            var office = BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(16.2f, 0f, 9.5f), 90f, "CustomsOffice");
             var ob = PolyHavenProps.WorldBounds(office.GetComponentsInChildren<Renderer>());
 
             // The border fence runs north of the whole compound, so the office, impound and detention are inside it.
             BorderFence("Fence_East", root, new Vector3(4.8f, 0f, FenceZ), new Vector3(46f, 0f, FenceZ), m);
+
+            // Warm glowing interior window panes on the road-facing Customs Office facade so the building feels occupied.
+            float wx = ob.min.x - 0.05f;
+            Quad("OfficeLitWin_TopL", root, new Vector3(wx, ob.min.y + 4.85f, ob.center.z - 2.1f), new Vector2(1.55f, 1.35f), 90f, m.WindowLitWarm);
+            Quad("OfficeLitWin_TopR", root, new Vector3(wx, ob.min.y + 4.85f, ob.center.z + 2.0f), new Vector2(1.55f, 1.35f), 90f, m.WindowLitWarm);
+            Quad("OfficeLitWin_LowL", root, new Vector3(wx, ob.min.y + 1.95f, ob.center.z - 2.1f), new Vector2(1.55f, 1.45f), 90f, m.WindowLitWarm);
+            var officeGlow = new GameObject("CustomsOffice_PorchLight").AddComponent<Light>();
+            officeGlow.transform.SetParent(root, false);
+            officeGlow.transform.position = new Vector3(wx - 0.6f, ob.min.y + 3.4f, ob.center.z);
+            officeGlow.type = LightType.Point;
+            officeGlow.color = Amber;
+            officeGlow.intensity = 6.5f;
+            officeGlow.range = 10f;
+            officeGlow.shadows = LightShadows.None;
 
             // Enamel customs sign over the ground-floor windows on the road side.
             Box("Sign_Customs_Board", root, new Vector3(ob.min.x - 0.04f, 3.55f, ob.center.z), new Vector3(0.06f, 0.82f, 5.3f), m.PaintedMetal);
@@ -1518,12 +1750,24 @@ namespace BorderCheck.EditorTools
             FlagPole(root, "OfficeFlag_S", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 1.5f), 30f, m);
             FlagPole(root, "OfficeFlag_Bare", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 4f), 0f, m, bare: true);
             FlagPole(root, "OfficeFlag_N", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 6.5f), 35f, m);
-            var detention = BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(19f, 0f, 27f), 90f, "DetentionBlock");
+
+            var detention = BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(17.5f, 0f, 15.6f), 90f, "DetentionBlock");
             var db = PolyHavenProps.WorldBounds(detention.GetComponentsInChildren<Renderer>());
-            if (db.max.z > FenceZ - 0.5f)
-                Debug.LogWarning($"[BorderCheck] Detention block reaches z {db.max.z:0.0}, through the border fence at z {FenceZ}.");
-            BuildingKit.Place("Rural_QuonsetHut_1", root, new Vector3(21f, 0f, -33f), 0f, "SearchHangar");
-            BuildingKit.Place("Rural_TrailerH_2", root, new Vector3(12.6f, 0f, 24f), 0f, "StaffTrailer");
+            Quad("DetentionLitWin", root, new Vector3(db.min.x - 0.05f, db.min.y + 1.6f, db.center.z), new Vector2(1.1f, 0.9f), 90f, m.WindowLitWarm);
+
+            var hangar = BuildingKit.Place("Rural_QuonsetHut_1", root, new Vector3(16.8f, 0f, -2.5f), 90f, "SearchHangar");
+            var hb = PolyHavenProps.WorldBounds(hangar.GetComponentsInChildren<Renderer>());
+            PolyHavenProps.Place("rollershutter_door", root, new Vector3(hb.min.x - 0.05f, 0f, hb.center.z), -90f, name: "HangarShutter");
+            var hangarLamp = new GameObject("HangarApronLight").AddComponent<Light>();
+            hangarLamp.transform.SetParent(root, false);
+            hangarLamp.transform.position = new Vector3(hb.min.x - 1.2f, 3.6f, hb.center.z);
+            hangarLamp.type = LightType.Point;
+            hangarLamp.color = Amber;
+            hangarLamp.intensity = 7f;
+            hangarLamp.range = 11f;
+            hangarLamp.shadows = LightShadows.None;
+
+            BuildingKit.Place("Rural_TrailerH_2", root, new Vector3(11.6f, 0f, 14.5f), 0f, "StaffTrailer");
         }
 
         // ---------------------------------------------------------------- vehicles
@@ -1550,7 +1794,7 @@ namespace BorderCheck.EditorTools
         {
             var root = new GameObject("ParkedVehicles").transform;
             root.SetParent(parent);
-            Park(root, vehicles, "Veh_FairheavenSW84", new Vector3(17.6f, 0f, -7.7f), -80f);
+            Park(root, vehicles, "Veh_FairheavenSW84", new Vector3(17.2f, 0f, -13.5f), -80f);
             Park(root, vehicles, "Veh_LightbodyFlatbed90", new Vector3(7.2f, 0f, -28f), 4f);
         }
 

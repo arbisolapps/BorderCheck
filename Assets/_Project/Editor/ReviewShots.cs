@@ -16,19 +16,20 @@ namespace BorderCheck.EditorTools
 
         private static (string name, Vector3 pos, Vector3 look)[] Shots() => new[]
         {
-            ("01_approach", new Vector3(2f, 1.4f, -32f), new Vector3(-0.5f, 3.2f, 0f)),
-            ("02_establishing", new Vector3(15f, 6.5f, -30f), new Vector3(-1.5f, 2f, 0f)),
-            ("03_booth_window", new Vector3(5.8f, 1.72f, -9.6f), new Vector3(-3f, 1.2f, -20f)),
-            ("04_inbound_lane", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-3f, 2.2f, 2f)),
-            ("05_kiosk_impound", new Vector3(3.2f, 1.8f, -24f), new Vector3(15f, 1f, -9f)),
-            ("06_booth_interior", new Vector3(7.55f, 1.65f, -8.2f), new Vector3(5.4f, 1.05f, -9.7f)),
-            ("07_exit_watchtower", new Vector3(2f, 1.7f, -5f), new Vector3(-12f, 5f, 20f)),
-            // Matches the approved concept render: elevated three-quarter view over the queue toward the booth.
-            ("08_concept_angle", new Vector3(12f, 7.5f, -22f), new Vector3(-1.5f, 1.5f, 1f)),
-            ("09_compound", new Vector3(3.5f, 2.6f, -14f), new Vector3(17f, 3.5f, 6f)),
-            ("10_border_gate", new Vector3(2.6f, 1.7f, 12f), new Vector3(0f, 2.2f, 36f)),
-            ("11_inspection_bay", new Vector3(3.2f, 2.4f, 7.8f), new Vector3(7.2f, -0.6f, 14f)),
-            ("12_officer_island", new Vector3(-1.0f, 1.7f, 3.2f), new Vector3(4f, 1.0f, -16f)),
+            ("01_approach", new Vector3(2f, 1.5f, -24f), new Vector3(0.5f, 2.2f, 0f)),
+            ("02_establishing", new Vector3(13f, 6.2f, -21f), new Vector3(0f, 1.6f, 2f)),
+            // Hero first-person gameplay view: inside the Guard Booth looking over the desk & barrier button at the car under the CUSTOMS canopy.
+            ("03_booth_window", new Vector3(-1.62f, 1.58f, -0.15f), new Vector3(2.8f, 1.22f, 1.45f)),
+            ("04_inbound_lane", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-1.0f, 2.0f, 2f)),
+            ("05_kiosk_impound", new Vector3(3.2f, 1.8f, -22f), new Vector3(14f, 1f, -12f)),
+            ("06_booth_interior", new Vector3(-2.35f, 1.62f, -0.65f), new Vector3(1.8f, 1.05f, 0.45f)),
+            ("07_exit_watchtower", new Vector3(2f, 1.7f, -5f), new Vector3(-10f, 4.5f, 14f)),
+            // Hero 3/4 establishing overview matching the approved concept render (clear of street-lamp poles).
+            ("08_concept_angle", new Vector3(-7.2f, 7.2f, -18.5f), new Vector3(3.8f, 1.2f, 2.2f)),
+            ("09_compound", new Vector3(2.8f, 2.4f, -7.5f), new Vector3(15f, 2.8f, 6f)),
+            ("10_border_gate", new Vector3(2.4f, 1.7f, 4.5f), new Vector3(1.5f, 2.0f, 19f)),
+            ("11_inspection_bay", new Vector3(3.2f, 2.3f, 2.8f), new Vector3(7.0f, 0.0f, 8.2f)),
+            ("12_officer_island", new Vector3(-0.35f, 1.65f, 3.6f), new Vector3(2.2f, 1.1f, -3f)),
         };
 
         /// <summary>Logs the world bounds of every placed Poly Haven model, to catch props that landed in the wrong spot.</summary>
@@ -56,9 +57,23 @@ namespace BorderCheck.EditorTools
             cam.CopyFrom(main);
             go.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
-            var carAsset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Vehicles/Veh_Ukrainer79.prefab");
-            var car = carAsset != null ? (GameObject)Object.Instantiate(carAsset, new Vector3(2f, 0f, 0.3f), Quaternion.identity) : null;
-            if (car != null) car.hideFlags = HideFlags.HideAndDontSave;
+            var spawned = new System.Collections.Generic.List<GameObject>();
+            void SpawnCar(string prefab, Vector3 p)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Vehicles/{prefab}.prefab");
+                if (asset == null) return;
+                var inst = (GameObject)Object.Instantiate(asset, p, Quaternion.identity);
+                inst.hideFlags = HideFlags.HideAndDontSave;
+                spawned.Add(inst);
+            }
+            SpawnCar("Veh_Ukrainer79", new Vector3(2f, 0f, 0.3f));
+            SpawnCar("Veh_Gaz53", new Vector3(2f, 0f, -13.0f));
+            SpawnCar("Veh_FairheavenLT80", new Vector3(2f, 0f, -21.0f));
+
+            // Hide walk-point ground rings during visual review shots so we inspect pure scenery.
+            var hiddenMarkers = new System.Collections.Generic.List<GameObject>();
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude))
+                if (r.name == "Marker") { r.gameObject.SetActive(false); hiddenMarkers.Add(r.gameObject); }
 
             var rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
@@ -82,7 +97,8 @@ namespace BorderCheck.EditorTools
                 Object.DestroyImmediate(rt);
                 Object.DestroyImmediate(tex);
                 Object.DestroyImmediate(go);
-                if (car != null) Object.DestroyImmediate(car);
+                foreach (var c in spawned) if (c != null) Object.DestroyImmediate(c);
+                foreach (var m in hiddenMarkers) if (m != null) m.SetActive(true);
             }
             Debug.Log($"[BorderCheck] Review shots written to {OutDir}");
         }

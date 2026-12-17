@@ -17,14 +17,14 @@ namespace BorderCheck.Core
         // Keep every tier below 1: switching URP to full render scale at runtime left the Pixel 7 drawing into a
         // portrait-width strip after the launch rotation (post-processing on). Values below 1 keep the scaled path.
         [Header("Render scale per tier (keep below 1)")]
-        [SerializeField] private float lowRenderScale = 0.7f;
-        [SerializeField] private float mediumRenderScale = 0.75f;
-        [SerializeField] private float highRenderScale = 0.85f;
+        [SerializeField] private float lowRenderScale = 0.72f;
+        [SerializeField] private float mediumRenderScale = 0.82f;
+        [SerializeField] private float highRenderScale = 0.92f;
 
         [Header("Shadow distance per tier (0 = main light shadows off)")]
         [SerializeField] private float lowShadowDistance = 0f;
-        [SerializeField] private float mediumShadowDistance = 25f;
-        [SerializeField] private float highShadowDistance = 40f;
+        [SerializeField] private float mediumShadowDistance = 24f;
+        [SerializeField] private float highShadowDistance = 36f;
 
         [Header("Frame rate per tier")]
         [SerializeField] private int lowFrameRate = 30;

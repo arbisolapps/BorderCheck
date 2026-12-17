@@ -34,6 +34,7 @@ namespace BorderCheck.EditorTools
             public string Fbx;
             public bool Gaz;
             public bool CargoBox;
+            public string DefaultPaintHex;
         }
 
         private struct Resolved
@@ -44,13 +45,13 @@ namespace BorderCheck.EditorTools
 
         private static readonly Spec[] Specs =
         {
-            new Spec { Name = "Veh_Ukrainer79", Fbx = "ukrainer-79/zaz_968.fbx" },
-            new Spec { Name = "Veh_FairheavenLT80", Fbx = "fairheaven-lt-80/Fairheaven_LT80.fbx" },
-            new Spec { Name = "Veh_Shvan92", Fbx = "shvan-92/CHVAN_panel_MODEL.fbx", CargoBox = true },
-            new Spec { Name = "Veh_Riverside88", Fbx = "riverside-88/Riverside88.fbx" },
-            new Spec { Name = "Veh_Gaz53", Fbx = "gaz-53/GAZ53.fbx", Gaz = true, CargoBox = true },
-            new Spec { Name = "Veh_FairheavenSW84", Fbx = "fairheaven-sw-84/PioneerSW80.fbx" },
-            new Spec { Name = "Veh_LightbodyFlatbed90", Fbx = "lightbody-90-md-flatbed/Utility90_Flatbed.fbx", CargoBox = true },
+            new Spec { Name = "Veh_Ukrainer79", Fbx = "ukrainer-79/zaz_968.fbx", DefaultPaintHex = "#4F748D" },
+            new Spec { Name = "Veh_FairheavenLT80", Fbx = "fairheaven-lt-80/Fairheaven_LT80.fbx", DefaultPaintHex = "#7A433E" },
+            new Spec { Name = "Veh_Shvan92", Fbx = "shvan-92/CHVAN_panel_MODEL.fbx", CargoBox = true, DefaultPaintHex = "#8A8B82" },
+            new Spec { Name = "Veh_Riverside88", Fbx = "riverside-88/Riverside88.fbx", DefaultPaintHex = "#5A6A5C" },
+            new Spec { Name = "Veh_Gaz53", Fbx = "gaz-53/GAZ53.fbx", Gaz = true, CargoBox = true, DefaultPaintHex = "#56684C" },
+            new Spec { Name = "Veh_FairheavenSW84", Fbx = "fairheaven-sw-84/PioneerSW80.fbx", DefaultPaintHex = "#9B835E" },
+            new Spec { Name = "Veh_LightbodyFlatbed90", Fbx = "lightbody-90-md-flatbed/Utility90_Flatbed.fbx", CargoBox = true, DefaultPaintHex = "#5D6A75" },
         };
 
         private static readonly Dictionary<string, List<string>> TextureIndex = new Dictionary<string, List<string>>();
@@ -211,6 +212,10 @@ namespace BorderCheck.EditorTools
                 mud.SetParent(root.transform, false);
 
                 BuildHeadlights(root.transform, body);
+                BuildTaillights(root.transform, body);
+                BuildContactShadow(root.transform, body);
+                BuildExhaustVapor(root.transform, body);
+                BuildDriverSilhouette(spec, root.transform, body, steering);
                 ApplyTierOptional(clone.transform);
                 ApplyShadows(renderers, kinds);
 
@@ -366,9 +371,13 @@ namespace BorderCheck.EditorTools
             var difTex = difPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(difPath) : null;
             var nrmTex = nrmPath != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath) : null;
 
-            // Same texture file means same material asset, so cars that share textures share materials.
+            // Paint materials get a per-vehicle key so each car carries its own weathered default Soviet tint.
             string key;
-            if (difPath != null)
+            if (kind == Kind.Paint)
+            {
+                key = "Paint_" + spec.Name;
+            }
+            else if (difPath != null)
             {
                 bool shared = difPath.StartsWith(SharedTextures, StringComparison.OrdinalIgnoreCase);
                 key = System.IO.Path.GetFileNameWithoutExtension(difPath) + (shared ? string.Empty : "_" + spec.Name);
@@ -377,30 +386,36 @@ namespace BorderCheck.EditorTools
             {
                 key = (string.IsNullOrEmpty(name) ? "Default" : name) + "_" + spec.Name;
             }
-            if (kind == Kind.Paint && tag == null && difPath == null) key = "Paint_" + spec.Name;
 
             var mat = GetOrCreate($"M_Veh_{kind}_{Sanitize(key)}");
-            ConfigureOpaque(mat, kind, difTex, nrmTex);
+            ConfigureOpaque(mat, spec, kind, difTex, nrmTex);
             return new Resolved { Material = mat, Kind = kind };
         }
 
-        private static void ConfigureOpaque(Material m, Kind kind, Texture2D dif, Texture2D nrm)
+        private static void ConfigureOpaque(Material m, Spec spec, Kind kind, Texture2D dif, Texture2D nrm)
         {
             float smoothness;
             float metallic;
             Color tint = Color.white;
             switch (kind)
             {
-                case Kind.Paint: smoothness = 0.5f; metallic = 0.15f; break;
-                case Kind.Tyre: smoothness = 0.18f; metallic = 0f; break;
-                case Kind.Lights: smoothness = 0.75f; metallic = 0f; break;
-                case Kind.Badges: smoothness = 0.55f; metallic = 0.4f; break;
-                case Kind.Plate: smoothness = 0.3f; metallic = 0f; break;
-                case Kind.Bottom: smoothness = 0.1f; metallic = 0f; break;
-                case Kind.Interior: smoothness = 0.25f; metallic = 0f; break;
-                default: smoothness = 0.3f; metallic = 0f; break;
+                case Kind.Paint:
+                    smoothness = 0.72f;
+                    metallic = 0.25f;
+                    if (!string.IsNullOrEmpty(spec.DefaultPaintHex) && ColorUtility.TryParseHtmlString(spec.DefaultPaintHex, out var pcol))
+                        tint = pcol;
+                    else
+                        tint = new Color(0.45f, 0.52f, 0.58f);
+                    break;
+                case Kind.Tyre: smoothness = 0.22f; metallic = 0f; tint = new Color(0.32f, 0.32f, 0.32f); break;
+                case Kind.Lights: smoothness = 0.85f; metallic = 0f; break;
+                case Kind.Badges: smoothness = 0.65f; metallic = 0.5f; break;
+                case Kind.Plate: smoothness = 0.35f; metallic = 0f; break;
+                case Kind.Bottom: smoothness = 0.1f; metallic = 0f; tint = new Color(0.2f, 0.2f, 0.2f); break;
+                case Kind.Interior: smoothness = 0.22f; metallic = 0f; tint = new Color(0.42f, 0.4f, 0.38f); break;
+                default: smoothness = 0.35f; metallic = 0f; break;
             }
-            if (dif == null) tint = kind == Kind.Paint ? new Color(0.5f, 0.5f, 0.5f) : new Color(0.22f, 0.21f, 0.2f);
+            if (dif == null && kind != Kind.Paint) tint = new Color(0.22f, 0.21f, 0.2f);
 
             m.SetTexture("_BaseMap", dif);
             m.SetColor("_BaseColor", tint);
@@ -770,20 +785,350 @@ namespace BorderCheck.EditorTools
 
         private static void BuildHeadlights(Transform root, Bounds body)
         {
-            float y = Mathf.Min(0.8f, body.size.y * 0.5f);
+            float y = Mathf.Clamp(body.size.y * 0.46f, 0.58f, 0.85f);
+            var lensMat = EmissiveMaterial("M_Veh_HeadlightGlow", new Color(1f, 0.94f, 0.8f), new Color(1f, 0.9f, 0.72f) * 4.5f);
+            var coneMat = HeadlightConeMaterial();
             for (int side = -1; side <= 1; side += 2)
             {
+                float lx = side * body.size.x * 0.33f;
                 var beam = new GameObject($"HeadlightBeam_{side}").AddComponent<Light>();
                 beam.transform.SetParent(root, false);
-                beam.transform.position = new Vector3(side * body.size.x * 0.32f, y, body.max.z + 0.1f);
-                beam.transform.rotation = Quaternion.Euler(8f, 0f, 0f);
+                beam.transform.position = new Vector3(lx, y, body.max.z + 0.08f);
+                beam.transform.rotation = Quaternion.Euler(10f, 0f, 0f);
                 beam.type = LightType.Spot;
-                beam.color = new Color(1f, 0.93f, 0.8f);
-                beam.intensity = 5f;
-                beam.range = 22f;
-                beam.spotAngle = 55f;
+                beam.color = new Color(1f, 0.91f, 0.74f);
+                beam.intensity = 28f;
+                beam.range = 24f;
+                beam.spotAngle = 58f;
+                beam.innerSpotAngle = 24f;
                 beam.shadows = LightShadows.None;
+
+                // Glowing headlight lens disc so headlights pop in URP Bloom even head-on.
+                var lens = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                lens.name = $"HeadlightLens_{side}";
+                lens.transform.SetParent(root, false);
+                lens.transform.position = new Vector3(lx, y, body.max.z + 0.015f);
+                lens.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                lens.transform.localScale = new Vector3(0.22f, 0.14f, 1f);
+                Object.DestroyImmediate(lens.GetComponent<Collider>());
+                var lr = lens.GetComponent<MeshRenderer>();
+                lr.sharedMaterial = lensMat;
+                lr.shadowCastingMode = ShadowCastingMode.Off;
+
+                // Subtle volumetric mist cone ahead of each headlight.
+                var cone = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                cone.name = $"HeadlightCone_{side}";
+                cone.transform.SetParent(root, false);
+                cone.transform.position = new Vector3(lx, y - 0.18f, body.max.z + 2.1f);
+                cone.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                cone.transform.localScale = new Vector3(1.5f, 4.0f, 1f);
+                Object.DestroyImmediate(cone.GetComponent<Collider>());
+                var cr = cone.GetComponent<MeshRenderer>();
+                cr.sharedMaterial = coneMat;
+                cr.shadowCastingMode = ShadowCastingMode.Off;
+                cr.receiveShadows = false;
+                cone.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
             }
+        }
+
+        private static void BuildTaillights(Transform root, Bounds body)
+        {
+            float y = Mathf.Clamp(body.size.y * 0.43f, 0.56f, 0.84f);
+            // Deep saturated crimson so ACES tonemapping keeps it rich ruby red instead of desaturating to pink/white.
+            var tailMat = EmissiveMaterial("M_Veh_TaillightGlow", new Color(0.55f, 0.02f, 0.02f), new Color(1.0f, 0.03f, 0.02f) * 2.1f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var lens = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                lens.name = $"TaillightLens_{side}";
+                lens.transform.SetParent(root, false);
+                lens.transform.position = new Vector3(side * body.size.x * 0.29f, y, body.min.z - 0.008f);
+                lens.transform.rotation = Quaternion.identity;
+                lens.transform.localScale = new Vector3(0.20f, 0.09f, 1f);
+                Object.DestroyImmediate(lens.GetComponent<Collider>());
+                var r = lens.GetComponent<MeshRenderer>();
+                r.sharedMaterial = tailMat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        private static void BuildContactShadow(Transform root, Bounds body)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "ContactShadow";
+            quad.transform.SetParent(root, false);
+            quad.transform.position = new Vector3(body.center.x, 0.018f, body.center.z);
+            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = new Vector3(body.size.x * 1.18f, body.size.z * 1.12f, 1f);
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            var r = quad.GetComponent<MeshRenderer>();
+            r.sharedMaterial = ContactShadowMaterial();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        private static void BuildExhaustVapor(Transform root, Bounds body)
+        {
+            var go = new GameObject("ExhaustVapor");
+            go.transform.SetParent(root, false);
+            go.transform.position = new Vector3(-body.size.x * 0.3f, 0.24f, body.min.z - 0.08f);
+            go.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.26f);
+            main.maxParticles = 32;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new Color(0.75f, 0.8f, 0.86f, 0.18f);
+
+            var emission = ps.emission;
+            emission.rateOverTime = 9f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 18f;
+            shape.radius = 0.04f;
+            go.transform.localRotation = Quaternion.Euler(-12f, 180f, 0f);
+
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.8f));
+
+            var colorOverLife = ps.colorOverLifetime;
+            colorOverLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(0.8f, 0.84f, 0.9f), 0f), new GradientColorKey(new Color(0.7f, 0.76f, 0.84f), 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.24f, 0.2f), new GradientAlphaKey(0f, 1f) }
+            );
+            colorOverLife.color = grad;
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.y = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = ExhaustMaterial();
+            pr.shadowCastingMode = ShadowCastingMode.Off;
+            pr.receiveShadows = false;
+        }
+
+        private static void BuildDriverSilhouette(Spec spec, Transform root, Bounds body, Vector3? steering)
+        {
+            float driverX = steering.HasValue ? steering.Value.x : -body.size.x * 0.23f;
+            float driverZ;
+            if (spec.Gaz)
+                driverZ = body.center.z + body.size.z * 0.16f; // forward cab, never in the rear cargo bed
+            else if (steering.HasValue)
+                driverZ = steering.Value.z - 0.32f;
+            else
+                driverZ = body.center.z + body.size.z * 0.02f;
+
+            // Clamp head height safely inside the roof clearance of every vehicle (especially low sedans like ZAZ-968).
+            float maxHeadTop = body.max.y - 0.15f;
+            float seatY = Mathf.Min(body.min.y + body.size.y * 0.34f, maxHeadTop - 0.64f);
+
+            var driver = new GameObject("DriverSilhouette").transform;
+            driver.SetParent(root, false);
+            driver.position = new Vector3(driverX, seatY, driverZ);
+
+            var coatMat = SimpleMat("M_Driver_Coat", new Color(0.22f, 0.24f, 0.2f), 0.15f);
+            var skinMat = SimpleMat("M_Driver_Skin", new Color(0.66f, 0.53f, 0.44f), 0.25f);
+            var capMat = SimpleMat("M_Driver_Cap", new Color(0.14f, 0.13f, 0.12f), 0.12f);
+
+            Part(PrimitiveType.Capsule, "Torso", driver, new Vector3(0f, 0.20f, 0f), new Vector3(0.34f, 0.24f, 0.22f), coatMat);
+            Part(PrimitiveType.Sphere, "Head", driver, new Vector3(0f, 0.49f, 0.02f), new Vector3(0.18f, 0.20f, 0.19f), skinMat);
+            Part(PrimitiveType.Cylinder, "Cap", driver, new Vector3(0f, 0.58f, 0.02f), new Vector3(0.19f, 0.045f, 0.20f), capMat);
+        }
+
+        private static void Part(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static Material SimpleMat(string name, Color color, float smoothness)
+        {
+            var m = GetOrCreate(name);
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", 0f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static Material EmissiveMaterial(string name, Color baseColor, Color emission)
+        {
+            var m = GetOrCreate(name);
+            m.SetColor("_BaseColor", baseColor);
+            m.SetFloat("_Smoothness", 0.85f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetColor("_EmissionColor", emission);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission | MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static Material ContactShadowMaterial()
+        {
+            string texPath = "Assets/_Project/Art/Textures/Generated/T_ContactShadow.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null)
+            {
+                const int sz = 128;
+                tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                for (int y = 0; y < sz; y++)
+                for (int x = 0; x < sz; x++)
+                {
+                    float u = (x / (float)(sz - 1)) * 2f - 1f;
+                    float v = (y / (float)(sz - 1)) * 2f - 1f;
+                    float d = Mathf.Sqrt(u * u * 1.15f + v * v * 0.95f);
+                    float a = Mathf.Clamp01(1f - Mathf.SmoothStep(0.32f, 0.98f, d)) * 0.82f;
+                    tex.SetPixel(x, y, new Color(0f, 0f, 0f, a));
+                }
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(texPath));
+                System.IO.File.WriteAllBytes(texPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(texPath);
+                if (AssetImporter.GetAtPath(texPath) is TextureImporter ti)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.SaveAndReimport();
+                }
+                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+
+            string path = $"{MatRoot}/M_Veh_ContactShadow.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent - 10;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static Material HeadlightConeMaterial()
+        {
+            string texPath = "Assets/_Project/Art/Textures/Generated/T_HeadlightCone.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null)
+            {
+                const int sz = 128;
+                tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                for (int y = 0; y < sz; y++)
+                for (int x = 0; x < sz; x++)
+                {
+                    float v = y / (float)(sz - 1); // 0 = near lens, 1 = far
+                    float u = Mathf.Abs((x / (float)(sz - 1)) * 2f - 1f);
+                    float halfW = Mathf.Lerp(0.18f, 0.95f, v);
+                    float edge = 1f - Mathf.SmoothStep(halfW * 0.4f, halfW, u);
+                    float fade = Mathf.SmoothStep(0f, 0.1f, v) * Mathf.Pow(1f - v, 1.8f);
+                    tex.SetPixel(x, y, new Color(1f, 0.92f, 0.76f, edge * fade * 0.22f));
+                }
+                System.IO.File.WriteAllBytes(texPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(texPath);
+                if (AssetImporter.GetAtPath(texPath) is TextureImporter ti)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.SaveAndReimport();
+                }
+                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+
+            string path = $"{MatRoot}/M_Veh_HeadlightCone.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 2f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.One);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent + 5;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static Material ExhaustMaterial()
+        {
+            string texPath = "Assets/_Project/Art/Textures/Generated/T_SoftPuff.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            if (tex == null)
+            {
+                const int sz = 64;
+                tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                for (int y = 0; y < sz; y++)
+                for (int x = 0; x < sz; x++)
+                {
+                    float u = (x / (float)(sz - 1)) * 2f - 1f;
+                    float v = (y / (float)(sz - 1)) * 2f - 1f;
+                    float a = Mathf.Clamp01(1f - Mathf.SmoothStep(0.15f, 1f, Mathf.Sqrt(u * u + v * v)));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+                System.IO.File.WriteAllBytes(texPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(texPath);
+                if (AssetImporter.GetAtPath(texPath) is TextureImporter ti)
+                {
+                    ti.alphaIsTransparency = true;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.SaveAndReimport();
+                }
+                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+            }
+
+            string path = $"{MatRoot}/M_Veh_ExhaustPuff.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>
