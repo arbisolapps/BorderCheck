@@ -4849,9 +4849,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Vehicle.VehiclePathMover
   maxSpeed: 7.5
-  acceleration: 4.5
-  brakingDistance: 4
-  turnSpeed: 5
+  pullAway: 2.6
+  braking: 3.2
+  cornerGrip: 2.2
+  creepSpeed: 0.45
+  pitchPerAccel: 0.45
+  rollPerLateral: 0.5
+  maxPitch: 1
+  maxRoll: 1.2
+  bodyStiffness: 60
+  bodyDamping: 9
   wheelMeshes:
   - {fileID: 309955564668197887}
   - {fileID: 1072234337449826006}

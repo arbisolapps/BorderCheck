@@ -31,6 +31,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6644879397804576744}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &213144876743811882
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7299156907989863123}
+  m_Layer: 0
+  m_Name: PlateMount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7299156907989863123
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 213144876743811882}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.04361886, y: 0.00000023735961, z: -0.000000010363218, w: 0.9990483}
+  m_LocalPosition: {x: -0.24674767, y: 0.5374515, z: -2.7197382}
+  m_LocalScale: {x: 0.30000007, y: 0.14999774, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6644879397804576744}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &225030873162928866
 GameObject:
   m_ObjectHideFlags: 0
@@ -3439,37 +3470,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &2000180226461031496
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8360132454474210513}
-  m_Layer: 0
-  m_Name: PlateMount
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8360132454474210513
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2000180226461031496}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.04361886, y: 0.00000023735961, z: -0.000000010363218, w: 0.9990483}
-  m_LocalPosition: {x: -0.24674767, y: 0.5374515, z: -2.7197382}
-  m_LocalScale: {x: 0.30000007, y: 0.14999774, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 6644879397804576744}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2092003472428980845
 GameObject:
   m_ObjectHideFlags: 0
@@ -6114,7 +6114,7 @@ Transform:
   - {fileID: 6839562220247463340}
   - {fileID: 4706143920137333798}
   - {fileID: 6670577298850078820}
-  - {fileID: 8360132454474210513}
+  - {fileID: 7299156907989863123}
   - {fileID: 6319458992049824274}
   - {fileID: 2734049999690545891}
   - {fileID: 4071266412187181034}
@@ -6326,9 +6326,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Vehicle.VehiclePathMover
   maxSpeed: 7.5
-  acceleration: 4.5
-  brakingDistance: 4
-  turnSpeed: 5
+  pullAway: 2.6
+  braking: 3.2
+  cornerGrip: 2.2
+  creepSpeed: 0.45
+  pitchPerAccel: 0.45
+  rollPerLateral: 0.5
+  maxPitch: 1
+  maxRoll: 1.2
+  bodyStiffness: 60
+  bodyDamping: 9
   wheelMeshes:
   - {fileID: 7189922959950920624}
   - {fileID: 1391815914656363580}

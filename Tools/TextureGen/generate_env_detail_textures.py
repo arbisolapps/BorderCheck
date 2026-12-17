@@ -8,6 +8,7 @@ Writes into <out_dir> (normally Assets/_Project/Art/Textures/Generated/Env):
   T_Env_RainStreaks.png       256x512  dark and rust-tinged streaks hanging from the top row
   T_EnvTile_EdgeWear.png      512x64   tileable along U: chipped, dusty lighter edge for concrete kerbs and plinths
   T_Env_Litter.png            512x512  scattered dry leaves, twigs and pebbles on transparency
+  T_EnvTile_PaintWear.png     512x512  tileable weathering (grime, drips, bleach, rust bloom) for painted surfaces, linear, x2
 
 Run: python -I -X utf8 generate_env_detail_textures.py <out_dir>
 """
@@ -150,6 +151,44 @@ def edge_wear(out):
     save_rgba(rgb, a, os.path.join(out, "T_EnvTile_EdgeWear.png"))
 
 
+def paint_wear(out):
+    """Tileable weathering for painted and flat-coloured surfaces (barrier arms, poles, signs, drums, fascia).
+
+    Imported as linear (sRGB off), as URP expects of a detail albedo map, and multiplied x2, so 0.5 is neutral:
+    darker = grime, drips and rust bloom; lighter = sun-bleached, chalky paint. Rust spots are warm so they read
+    as rust through red, white and green paint alike.
+    """
+    rng = np.random.default_rng(1707)
+    n = 512
+    big = pnoise(rng, n, n, 3, 3, 4)
+    mid = pnoise(rng, n, n, 9, 9, 3)
+    fine = pnoise(rng, n, n, 110, 110, 2)
+    v = 0.5 + (big - 0.5) * 0.30 + (mid - 0.5) * 0.18 + (fine - 0.5) * 0.08
+    # Chalky sun-bleached patches (lighter).
+    bleach = smooth(pnoise(rng, n, n, 4, 4, 3), 0.55, 0.75)
+    v = v + bleach * 0.08
+    # Vertical drip streaks: columns of dirt running down the full tile.
+    col = pnoise(rng, n, 1, 40, 1, 2)[0][None, :]
+    run = pnoise(rng, n, n, 40, 3, 2)
+    drips = smooth(col, 0.55, 0.75) * smooth(run, 0.35, 0.7)
+    v = v - drips * 0.16
+    # Scuffs and scratches: short light horizontal flecks.
+    scuff = smooth(pnoise(rng, n, n, 70, 220, 1), 0.78, 0.82)
+    v = v + scuff * 0.08
+    # Rust bloom: blotches with a warm halo and a dark core.
+    rust_n = pnoise(rng, n, n, 14, 14, 3)
+    rust = smooth(rust_n, 0.68, 0.80)
+    core = smooth(rust_n, 0.78, 0.86)
+    v = v - core * 0.16
+    r = v + rust * 0.03
+    g = v - rust * 0.06
+    b = v - rust * 0.12
+    rgb = np.dstack([r, g, b])
+    rgb = 0.5 + (rgb - rgb.mean()) * 1.0
+    Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(out, "T_EnvTile_PaintWear.png"), optimize=True)
+    print("wrote T_EnvTile_PaintWear.png mean", round(float(rgb.mean()), 3), "range", round(float(rgb.min()), 2), round(float(rgb.max()), 2))
+
+
 def litter(out):
     rng = np.random.default_rng(1706)
     S, SS = 512, 2
@@ -197,3 +236,4 @@ if __name__ == "__main__":
     rain_streaks(out_dir)
     edge_wear(out_dir)
     litter(out_dir)
+    paint_wear(out_dir)

@@ -79,7 +79,14 @@ namespace BorderCheck.EditorTools
             var go = new GameObject("ReviewShotCamera") { hideFlags = HideFlags.HideAndDontSave };
             var cam = go.AddComponent<Camera>();
             cam.CopyFrom(main);
-            go.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            var camData = go.AddComponent<UniversalAdditionalCameraData>();
+            camData.renderPostProcessing = true;
+
+            // Render through the phone's pipeline (the "Mobile" quality level: Forward, 4 lights per object, render
+            // scale 0.92), not the editor's PC Forward+ asset. Restored in finally.
+            int previousQuality = QualitySettings.GetQualityLevel();
+            int mobileQuality = System.Array.IndexOf(QualitySettings.names, "Mobile");
+            if (mobileQuality >= 0) QualitySettings.SetQualityLevel(mobileQuality, true);
 
             var spawned = new System.Collections.Generic.List<GameObject>();
             // Edit mode never runs Awake, so each car gets a fixed look here: shots stay comparable between runs
@@ -123,6 +130,10 @@ namespace BorderCheck.EditorTools
 
             try
             {
+                // The numbered shots use the game's default mood, not whatever lighting the build or a previous
+                // capture left in the scene.
+                var defaultAtmo = Object.FindAnyObjectByType<ShiftAtmosphereController>();
+                if (defaultAtmo != null) defaultAtmo.ApplyMood(ShiftMood.GoldenHour, updateWeather: false);
                 foreach (var (name, pos, look) in Shots())
                 {
                     go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
@@ -151,6 +162,9 @@ namespace BorderCheck.EditorTools
                     foreach (var (mood, file) in moods)
                     {
                         atmo.ApplyMood(mood, updateWeather: false);
+                        var ambientUp = new Color[2];
+                        RenderSettings.ambientProbe.Evaluate(new[] { Vector3.up, Vector3.down }, ambientUp);
+                        Debug.Log($"[BorderCheck] Review mood {mood}: ambient {RenderSettings.ambientMode}, probe up {ambientUp[0]}, down {ambientUp[1]}");
                         go.transform.SetPositionAndRotation(overviewPos, Quaternion.LookRotation(overviewLook - overviewPos));
                         cam.Render();
                         RenderTexture.active = rt;
@@ -158,6 +172,19 @@ namespace BorderCheck.EditorTools
                         tex.Apply();
                         File.WriteAllBytes($"{OutDir}/{file}.png", tex.EncodeToPNG());
 
+                        // Eye-level checks in every mood: the officer's view from the booth window, the lane under the
+                        // canopy, and the queue outside the lamp pools (grade, exposure and readability of the cars).
+                        Snap($"{file}_officer", boothPos, boothLook);
+                        Snap($"{file}_lane", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-1.0f, 2.0f, 2f));
+                        Snap($"{file}_queue", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f));
+                        if (mood == ShiftMood.Dusk || mood == ShiftMood.NightStorm)
+                        {
+                            // Low tier phones render without post-processing: the lighting alone must keep cars readable.
+                            camData.renderPostProcessing = false;
+                            Snap($"{file}_lane_nopost", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-1.0f, 2.0f, 2f));
+                            Snap($"{file}_queue_nopost", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f));
+                            camData.renderPostProcessing = true;
+                        }
                         if (mood == ShiftMood.GoldenHour)
                         {
                             // Vehicle wear in the default hero light: the queue from the outbound lane (paint and
@@ -202,6 +229,7 @@ namespace BorderCheck.EditorTools
             }
             finally
             {
+                if (QualitySettings.GetQualityLevel() != previousQuality) QualitySettings.SetQualityLevel(previousQuality, true);
                 RenderTexture.active = null;
                 cam.targetTexture = null;
                 Object.DestroyImmediate(rt);

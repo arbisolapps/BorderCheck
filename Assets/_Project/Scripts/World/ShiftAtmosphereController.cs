@@ -71,16 +71,18 @@ namespace BorderCheck.World
             {
                 case ShiftMood.Morning:
                     ApplyLighting(
-                        sunColor: Hex("#FFF2DC"),
-                        sunIntensity: 1.45f,
+                        // A stronger sun against less sky fill: the bright morning sky probe flattened every shadow into
+                        // haze (the "plastic" look). Less fog so the far tree line keeps its contrast.
+                        sunColor: Hex("#FFF0DA"),
+                        sunIntensity: 2.1f,
                         sunEuler: new Vector3(34f, -48f, 0f),
-                        shadowStrength: 0.65f,
+                        shadowStrength: 0.82f,
                         skyExposure: 1.05f,
                         skyTint: new Color(0.76f, 0.84f, 0.94f),
-                        ambientIntensity: 0.95f,
-                        reflectionIntensity: 0.65f,
-                        fogColor: Hex("#8FA3B8"),
-                        fogDensity: 0.0072f,
+                        ambientIntensity: 0.62f,
+                        reflectionIntensity: 0.6f,
+                        fogColor: Hex("#93A5B6"),
+                        fogDensity: 0.0056f,
                         lampScale: 0.0f,
                         nightVisualsOn: false,
                         windowEmissionScale: 0.08f
@@ -90,16 +92,16 @@ namespace BorderCheck.World
 
                 case ShiftMood.GoldenHour:
                     ApplyLighting(
-                        sunColor: Hex("#FFB366"),
-                        sunIntensity: 1.55f,
+                        sunColor: Hex("#FFB774"),
+                        sunIntensity: 1.6f,
                         sunEuler: new Vector3(13f, -62f, 0f),
-                        shadowStrength: 0.74f,
+                        shadowStrength: 0.8f,
                         skyExposure: 0.86f,
                         skyTint: new Color(0.92f, 0.70f, 0.56f),
-                        ambientIntensity: 0.80f,
+                        ambientIntensity: 0.72f,
                         reflectionIntensity: 0.78f,
-                        fogColor: Hex("#6A5B5E"),
-                        fogDensity: 0.0090f,
+                        fogColor: Hex("#6C6266"),
+                        fogDensity: 0.0082f,
                         lampScale: 0.62f,
                         nightVisualsOn: false,
                         windowEmissionScale: 0.72f
@@ -112,10 +114,11 @@ namespace BorderCheck.World
                         sunColor: Hex("#7E9EC9"),
                         sunIntensity: 0.62f,
                         sunEuler: new Vector3(26f, -38f, 0f),
-                        shadowStrength: 0.72f,
+                        shadowStrength: 0.7f,
                         skyExposure: 0.50f,
                         skyTint: new Color(0.50f, 0.62f, 0.80f),
-                        ambientIntensity: 0.76f,
+                        // More sky fill than before so queued cars outside the lamp pools keep their shape.
+                        ambientIntensity: 0.95f,
                         reflectionIntensity: 0.75f,
                         fogColor: Hex("#223246"),
                         fogDensity: 0.0125f,
@@ -158,24 +161,69 @@ namespace BorderCheck.World
             MoodChanged?.Invoke(mood);
         }
 
+        /// <summary>One mood's grade, applied on top of the ACES tonemapper. Lift/gain are URP trackball values:
+        /// (1, 1, 1) is neutral, the colour offset is taken relative to its luminance and w is the overall offset.
+        /// The LUT is LDR (after tonemapping), so lift w is added to the display-linear image: 0.004 already lifts
+        /// black to about 13/255 in sRGB. Keep it tiny.</summary>
+        private readonly struct Grade
+        {
+            public readonly float Saturation, Contrast, Exposure, Temperature, Tint;
+            public readonly Color Filter;
+            public readonly Vector4 Lift, Gain;
+
+            public Grade(float saturation, float contrast, float exposure, float temperature, float tint, Color filter, Vector4 lift, Vector4 gain)
+            {
+                Saturation = saturation; Contrast = contrast; Exposure = exposure; Temperature = temperature; Tint = tint;
+                Filter = filter; Lift = lift; Gain = gain;
+            }
+        }
+
+        // Restrained, filmic grades: saturation at or below neutral (ACES already adds punch), a small black lift so
+        // shadows never crush, cool shadows against warm practicals, and white balance doing the mood work instead of
+        // saturation. All of it bakes into the colour-grading LUT, so it costs nothing per pixel on the phone.
+        private static Grade GradeFor(ShiftMood mood) => mood switch
+        {
+            ShiftMood.Morning => new Grade(-10f, 14f, 0f, -3f, 0f, new Color(1f, 0.975f, 0.94f),
+                new Vector4(1f, 1f, 1f, 0.0015f), new Vector4(1f, 1f, 1f, 0f)),
+            ShiftMood.GoldenHour => new Grade(-4f, 12f, 0.12f, -8f, 2f, Color.white,
+                new Vector4(0.99f, 1f, 1.012f, 0.002f), new Vector4(1.015f, 1f, 0.985f, 0f)),
+            ShiftMood.Dusk => new Grade(-8f, 10f, 0.28f, -2f, 0f, Color.white,
+                new Vector4(0.99f, 1f, 1.012f, 0.003f), new Vector4(1.01f, 1f, 0.99f, 0f)),
+            _ => new Grade(-16f, 8f, 0.3f, -6f, 0f, Color.white,
+                new Vector4(0.985f, 1f, 1.02f, 0.004f), new Vector4(1f, 1f, 1f, 0f)),
+        };
+
         /// <summary>
-        /// Per-mood colour grade on the scene's global volume (saturation, contrast, exposure and a colour filter).
-        /// Golden Hour, Dusk and Night keep the approved base grade; Morning is pulled back so the flat daylight does not
-        /// push the spruces and the tarmac into saturated plastic, and warmed slightly so the greens turn dry and olive.
-        /// Uses the volume's own profile instance, so no asset on disk is modified.
+        /// Per-mood colour grade on the scene's global volume: exposure, contrast, saturation, white balance, colour filter
+        /// and lift/gain. Components missing from the profile are skipped. Uses the volume's own profile instance, so no
+        /// asset on disk is modified. Low tier phones render without post-processing, so each mood's lighting must
+        /// already read on its own; the grade only refines it.
         /// </summary>
         private void ApplyGrade(ShiftMood mood)
         {
             if (_gradeVolume == null) _gradeVolume = FindFirstObjectByType<Volume>();
             if (_gradeVolume == null) return;
             var profile = _gradeVolume.profile;
-            if (profile == null || !profile.TryGet(out ColorAdjustments grade)) return;
+            if (profile == null) return;
 
-            bool morning = mood == ShiftMood.Morning;
-            grade.saturation.Override(morning ? -14f : 8f);
-            grade.contrast.Override(morning ? 14f : 12f);
-            grade.postExposure.Override(morning ? 0.04f : 0.22f);
-            grade.colorFilter.Override(morning ? new Color(1f, 0.955f, 0.89f) : Color.white);
+            var g = GradeFor(mood);
+            if (profile.TryGet(out ColorAdjustments adjust))
+            {
+                adjust.saturation.Override(g.Saturation);
+                adjust.contrast.Override(g.Contrast);
+                adjust.postExposure.Override(g.Exposure);
+                adjust.colorFilter.Override(g.Filter);
+            }
+            if (profile.TryGet(out WhiteBalance wb))
+            {
+                wb.temperature.Override(g.Temperature);
+                wb.tint.Override(g.Tint);
+            }
+            if (profile.TryGet(out LiftGammaGain lgg))
+            {
+                lgg.lift.Override(g.Lift);
+                lgg.gain.Override(g.Gain);
+            }
         }
 
         private void ApplyLighting(

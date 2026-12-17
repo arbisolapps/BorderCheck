@@ -38,9 +38,20 @@ namespace BorderCheck.EditorTools
         /// is per face on primitive boxes and per metre on the ground meshes; pick a value that differs from the base tiling.
         /// </summary>
         public static void AddMacroDetail(Material m, Vector2 tiling, float strength, float normalStrength = 0f)
+            => AddDetail(m, MacroDetail(), tiling, strength, normalStrength);
+
+        /// <summary>Tileable paint weathering (grime, drips, sun bleach, rust bloom), linear, for a x2 detail layer.</summary>
+        public static Texture2D PaintWear() => LoadTexture("T_EnvTile_PaintWear.png", repeat: true);
+
+        /// <summary>
+        /// Weathers a flat-coloured or sign material with the paint-wear detail layer so barrier arms, poles, drums and
+        /// signs stop reading as fresh paint. <paramref name="tiling"/> is per UV unit (per face on boxes and quads).
+        /// </summary>
+        public static void AddPaintWear(Material m, Vector2 tiling) => AddDetail(m, PaintWear(), tiling, 1f, 0f);
+
+        private static void AddDetail(Material m, Texture2D tex, Vector2 tiling, float strength, float normalStrength)
         {
-            var tex = MacroDetail();
-            if (tex == null) return;
+            if (m == null || tex == null) return;
             m.SetTexture("_DetailAlbedoMap", tex);
             m.SetTextureScale("_DetailAlbedoMap", tiling);
             m.SetFloat("_DetailAlbedoMapScale", strength);
@@ -71,7 +82,9 @@ namespace BorderCheck.EditorTools
             var grime = new DecalSet("Grime", Decal("M_Env_Grime", tex.Grime, Color.white), group, touched);
             var streaks = new DecalSet("Streaks", Decal("M_Env_RainStreaks", tex.Streaks, Color.white), group, touched);
             var wear = new DecalSet("EdgeWear", Decal("M_Env_EdgeWear", tex.EdgeWear, Color.white), group, touched);
-            var blend = new DecalSet("Blend", Decal("M_Env_EdgeBlend", tex.EdgeBlend, Color.white), group, touched);
+            // Seam bands run the length of the road; 24 m cells keep their chunk count down (they are ground-level mud,
+            // so a lamp dropped by the per-object light limit is barely visible on them).
+            var blend = new DecalSet("Blend", Decal("M_Env_EdgeBlend", tex.EdgeBlend, Color.white), group, touched, 24f);
             var litterGroup = new GameObject("EnvDetail_Litter").transform;
             litterGroup.SetParent(group, false);
             litterGroup.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
@@ -363,10 +376,11 @@ namespace BorderCheck.EditorTools
             private readonly Transform _parent;
             private readonly HashSet<string> _touched;
             private readonly Dictionary<Vector2Int, Chunk> _chunks = new Dictionary<Vector2Int, Chunk>();
+            private readonly float _cell;
 
-            public DecalSet(string kind, Material mat, Transform parent, HashSet<string> touched)
+            public DecalSet(string kind, Material mat, Transform parent, HashSet<string> touched, float cellSize = CellSize)
             {
-                _kind = kind; _mat = mat; _parent = parent; _touched = touched;
+                _kind = kind; _mat = mat; _parent = parent; _touched = touched; _cell = cellSize;
             }
 
             /// <summary>Vertical decal facing <paramref name="normal"/>; texture row 0 is the top. <paramref name="flip"/> mirrors it.</summary>
@@ -400,7 +414,7 @@ namespace BorderCheck.EditorTools
 
             private void AddQuad(Vector3 c, Vector3 right, Vector3 up, Vector3 n, float w, float h, float u0, float u1)
             {
-                var key = new Vector2Int(Mathf.FloorToInt(c.x / CellSize), Mathf.FloorToInt(c.z / CellSize));
+                var key = new Vector2Int(Mathf.FloorToInt(c.x / _cell), Mathf.FloorToInt(c.z / _cell));
                 if (!_chunks.TryGetValue(key, out var ch)) _chunks[key] = ch = new Chunk();
                 var r = right * (w * 0.5f);
                 var u = up * (h * 0.5f);
@@ -491,8 +505,10 @@ namespace BorderCheck.EditorTools
                 bool changed = false;
                 var wrap = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                 if (ti.wrapMode != wrap) { ti.wrapMode = wrap; changed = true; }
-                if (!ti.sRGBTexture) { ti.sRGBTexture = true; changed = true; }
-                bool hasAlpha = !file.Contains("DetailMacro");
+                // Detail albedo maps (x2 layers) must be linear for URP; the decal sheets are ordinary sRGB colour.
+                bool detailLayer = file.Contains("DetailMacro") || file.Contains("PaintWear");
+                if (ti.sRGBTexture == detailLayer) { ti.sRGBTexture = !detailLayer; changed = true; }
+                bool hasAlpha = !detailLayer;
                 if (ti.alphaIsTransparency != hasAlpha) { ti.alphaIsTransparency = hasAlpha; changed = true; }
                 if (changed)
                 {

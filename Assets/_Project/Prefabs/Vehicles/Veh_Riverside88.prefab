@@ -302,37 +302,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &519466076826867822
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1679868385528893196}
-  m_Layer: 0
-  m_Name: PlateMount
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1679868385528893196
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 519466076826867822}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0.043619327, y: -0.000000005243482, z: -2.2893508e-10, w: 0.99904823}
-  m_LocalPosition: {x: 0.0015016361, y: 0.4156656, z: -2.4236243}
-  m_LocalScale: {x: 0.30000007, y: 0.14999774, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7435632797593391784}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &823823795733612454
 GameObject:
   m_ObjectHideFlags: 0
@@ -4970,7 +4939,7 @@ Transform:
   - {fileID: 3892569774067318647}
   - {fileID: 1858454860994051611}
   - {fileID: 7773813064398736386}
-  - {fileID: 1679868385528893196}
+  - {fileID: 8470352949090562948}
   - {fileID: 2581791809156248270}
   - {fileID: 5313109206435871831}
   - {fileID: 437128274140625992}
@@ -5210,9 +5179,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Vehicle.VehiclePathMover
   maxSpeed: 7.5
-  acceleration: 4.5
-  brakingDistance: 4
-  turnSpeed: 5
+  pullAway: 2.6
+  braking: 3.2
+  cornerGrip: 2.2
+  creepSpeed: 0.45
+  pitchPerAccel: 0.45
+  rollPerLateral: 0.5
+  maxPitch: 1
+  maxRoll: 1.2
+  bodyStiffness: 60
+  bodyDamping: 9
   wheelMeshes:
   - {fileID: 4665461934182928613}
   - {fileID: 7731643041762207781}
@@ -7169,6 +7145,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6618986709166143956
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8470352949090562948}
+  m_Layer: 0
+  m_Name: PlateMount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8470352949090562948
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6618986709166143956}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.043619327, y: -0.000000005243482, z: -2.2893508e-10, w: 0.99904823}
+  m_LocalPosition: {x: 0.0015016361, y: 0.4156656, z: -2.4236243}
+  m_LocalScale: {x: 0.30000007, y: 0.14999774, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7435632797593391784}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6670434983722838377
 GameObject:
   m_ObjectHideFlags: 0

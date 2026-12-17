@@ -39,8 +39,9 @@ namespace BorderCheck.EditorTools
         private static readonly Color FogColor = Hex("#1F2D3F");
         private static readonly Color MoonDusk = Hex("#7E9EC9");
         private static readonly Color SovietGreen = Hex("#5A6B58");
-        private static readonly Color BarrierRed = Hex("#A8261F");
-        private static readonly Color BarrierWhite = Hex("#D9D6CF");
+        // Faded, dusty paint: the post has not been repainted since the late 1980s.
+        private static readonly Color BarrierRed = Hex("#9C3328");
+        private static readonly Color BarrierWhite = Hex("#C4BDAE");
 
         private const float LaneX = 2f;
 
@@ -181,7 +182,10 @@ namespace BorderCheck.EditorTools
 
                 bool isNormal = path.EndsWith("_NormalGL.jpg") || path.EndsWith("_Normal.png");
                 bool isGenerated = path.Contains("/Generated/");
-                bool isColor = path.EndsWith("_Color.jpg") || isGenerated;
+                // URP multiplies a detail albedo map x2 in linear space and expects it imported linear (sRGB off);
+                // as sRGB, mid grey 0.5 samples as 0.21 and the x2 layer darkens the surface by more than half.
+                bool isLinearDetail = ContainsAny(path, "AsphaltDetail", "EnvTile_DetailMacro", "EnvTile_PaintWear");
+                bool isColor = (path.EndsWith("_Color.jpg") || isGenerated) && !isLinearDetail;
                 bool changed = false;
 
                 // Road layout textures span a whole 11.5 m x 20 m tile, so they keep 2048 along the road.
@@ -246,15 +250,16 @@ namespace BorderCheck.EditorTools
         {
             var mats = new Mats
             {
-                Concrete = Lit("M_Concrete_Weathered", "Concrete049", new Color(0.84f, 0.85f, 0.86f), 0.22f),
+                Concrete = Lit("M_Concrete_Weathered", "Concrete049", new Color(1f, 0.99f, 0.96f), 0.22f),
                 ConcreteDark = Lit("M_Concrete_Kerb", "Concrete034", new Color(0.68f, 0.7f, 0.72f), 0.28f),
                 PaintedMetal = Lit("M_PaintedMetal_SovietGreen", "PaintedMetal006", SovietGreen, 0.34f),
                 Plaster = Lit("M_Plaster_Peeling", "PaintedPlaster017", new Color(0.66f, 0.7f, 0.65f), 0.16f),
-                Gravel = Lit("M_Gravel_Shoulder", "Gravel043", Color.white * 0.62f, 0.3f),
+                // Gravel043 is orange-sandy; the per-channel tint pulls it back to the grey road-shoulder chippings.
+                Gravel = Lit("M_Gravel_Shoulder", "Gravel043", new Color(0.6f, 0.7f, 0.82f), 0.3f),
                 Mud = Lit("M_Ground_Mud", "Ground109", Color.white * 0.68f, 0.42f),
-                BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.4f),
-                BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.4f),
-                LinePaint = Flat("M_Road_LinePaint", new Color(0.82f, 0.8f, 0.72f), 0.45f),
+                BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.28f),
+                BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.28f),
+                LinePaint = Flat("M_Road_LinePaint", new Color(0.7f, 0.68f, 0.6f), 0.3f),
                 BoothGlow = Emissive("M_Booth_InteriorGlow", new Color(0.32f, 0.22f, 0.12f), Amber * 1.15f),
                 WindowLitWarm = LitWindowMaterial(),
                 ButtonRedGlow = Emissive("M_Desk_BarrierButton", new Color(0.65f, 0.06f, 0.05f), new Color(0.95f, 0.06f, 0.04f) * 1.35f),
@@ -273,7 +278,7 @@ namespace BorderCheck.EditorTools
                 SignalGreenOn = Emissive("M_Signal_GreenOn", Hex("#1E9E4A"), new Color(0.12f, 1.0f, 0.35f) * 2.4f),
                 SignalOff = Flat("M_Signal_Off", Hex("#171A1C"), 0.5f),
                 BeaconAmber = Emissive("M_Beacon_Amber", Hex("#D97A18"), new Color(1f, 0.58f, 0.08f) * 3.0f),
-                ConeOrange = Flat("M_SafetyCone_Orange", Hex("#D9531E"), 0.42f),
+                ConeOrange = Flat("M_SafetyCone_Orange", Hex("#C25A2B"), 0.32f),
                 DrumBlue = Flat("M_Drum_Blue", Hex("#2C5775"), 0.35f),
                 DrumRed = Flat("M_Drum_Red", Hex("#8C322A"), 0.35f),
                 DrumYellow = Flat("M_Drum_Yellow", Hex("#B88928"), 0.35f),
@@ -308,11 +313,28 @@ namespace BorderCheck.EditorTools
         /// </summary>
         private static void AddEnvironmentDetailLayers(Mats m)
         {
-            EnvironmentDetail.AddMacroDetail(m.Concrete, new Vector2(1.7f, 1.3f), 1f);
+            // The worn-floor photo on Concrete is flat; drips, sun bleach and rebar-rust bloom give poles, slabs and the
+            // counterweights their weathered cast-concrete look.
+            EnvironmentDetail.AddPaintWear(m.Concrete, new Vector2(1.7f, 1.3f));
             EnvironmentDetail.AddMacroDetail(m.ConcreteDark, new Vector2(2.3f, 1.9f), 1f);
             EnvironmentDetail.AddMacroDetail(m.Plaster, new Vector2(1.5f, 1.2f), 1f);
             EnvironmentDetail.AddMacroDetail(m.Gravel, new Vector2(0.05f, 0.05f), 1f);
             EnvironmentDetail.AddMacroDetail(m.Mud, new Vector2(0.045f, 0.045f), 1f);
+
+            // Paint weathering on everything that was a clean flat colour or a crisp generated sign.
+            EnvironmentDetail.AddPaintWear(m.BarrierRed, new Vector2(1.3f, 0.6f));
+            EnvironmentDetail.AddPaintWear(m.BarrierWhite, new Vector2(1.3f, 0.6f));
+            EnvironmentDetail.AddPaintWear(m.LinePaint, new Vector2(2f, 2f));
+            EnvironmentDetail.AddPaintWear(m.Wood, new Vector2(1f, 3f));
+            EnvironmentDetail.AddPaintWear(m.PlasterFresh, new Vector2(1.5f, 1.5f));
+            EnvironmentDetail.AddPaintWear(m.Hazard, new Vector2(2f, 1f));
+            EnvironmentDetail.AddPaintWear(m.Corrugated, new Vector2(1.5f, 1f));
+            EnvironmentDetail.AddPaintWear(m.ConeOrange, new Vector2(1f, 1f));
+            foreach (var drum in new[] { m.DrumBlue, m.DrumRed, m.DrumYellow })
+                EnvironmentDetail.AddPaintWear(drum, new Vector2(1f, 1.5f));
+            foreach (var sign in new[] { m.SignBorder, m.SignStateBorder, m.SignCustoms, m.SignInspection, m.FasciaCustoms,
+                         m.BorderPostPaint, m.BoothPlate, m.StopSign, m.KioskSignA, m.KioskSignB })
+                EnvironmentDetail.AddPaintWear(sign, new Vector2(1f, 1f));
         }
 
         /// <summary>Lit material using one of the generated textures (signs, stripes, fence mesh).</summary>
@@ -582,18 +604,33 @@ namespace BorderCheck.EditorTools
             var tone = GetOrAdd<Tonemapping>(profile);
             tone.mode.Override(TonemappingMode.ACES);
 
+            // Bloom only on real highlights (lamps, lit windows), quarter-resolution and five passes: cheap on the phone.
             var bloom = GetOrAdd<Bloom>(profile);
-            bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.38f);
-            bloom.scatter.Override(0.68f);
+            bloom.threshold.Override(1.0f);
+            bloom.intensity.Override(0.3f);
+            bloom.scatter.Override(0.6f);
+            bloom.highQualityFiltering.Override(false);
+            bloom.downscale.Override(BloomDownscaleMode.Quarter);
+            bloom.maxIterations.Override(5);
 
             var vignette = GetOrAdd<Vignette>(profile);
-            vignette.intensity.Override(0.24f);
+            vignette.intensity.Override(0.18f);
+            vignette.smoothness.Override(0.4f);
 
+            // Base grade (Golden Hour, the default mood). ShiftAtmosphereController overrides these per mood at runtime;
+            // white balance and lift/gain bake into the same colour-grading LUT, so they add no per-pixel cost.
             var grade = GetOrAdd<ColorAdjustments>(profile);
-            grade.saturation.Override(8f);
+            grade.saturation.Override(-4f);
             grade.contrast.Override(12f);
-            grade.postExposure.Override(0.22f);
+            grade.postExposure.Override(0.12f);
+
+            var wb = GetOrAdd<WhiteBalance>(profile);
+            wb.temperature.Override(-8f);
+            wb.tint.Override(2f);
+
+            var lgg = GetOrAdd<LiftGammaGain>(profile);
+            lgg.lift.Override(new Vector4(0.99f, 1f, 1.012f, 0.002f));
+            lgg.gain.Override(new Vector4(1.015f, 1f, 0.985f, 0f));
 
             EditorUtility.SetDirty(profile);
             return profile;
@@ -774,6 +811,9 @@ namespace BorderCheck.EditorTools
                 spot.spotAngle = 86f;
                 spot.innerSpotAngle = 42f;
                 spot.shadows = LightShadows.None;
+                // Priority on the phone (4 additional lights per object): the large road tiles under the canopy are
+                // reached by many lights, and these two make the lamp pool that keeps the stopped car readable.
+                spot.renderMode = LightRenderMode.ForcePixel;
             }
 
             // Live Red/Green lane traffic signals facing arriving cars (South) and the exit lane (North).
@@ -1307,9 +1347,13 @@ namespace BorderCheck.EditorTools
             lamp.transform.localPosition = new Vector3(0.2f, floor + 2.3f, 0f);
             lamp.type = LightType.Point;
             lamp.color = Amber;
-            lamp.intensity = 5.5f;
-            lamp.range = 7.5f;
+            // The phone renderer keeps 4 additional lights per object; without priority the street lamp, canopy spots
+            // and headlights crowd this one out and the booth interior (the officer's view) loses its warm light.
+            // The short range keeps the prioritised lamp off the stopped car, whose slots belong to the canopy spots.
+            lamp.intensity = 6.6f;
+            lamp.range = 2.4f;
             lamp.shadows = LightShadows.None;
+            lamp.renderMode = LightRenderMode.ForcePixel;
         }
 
         private static BarrierArm BuildBarrier(Transform parent, Mats m, string name, float z)

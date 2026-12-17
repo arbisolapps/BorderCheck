@@ -665,7 +665,9 @@ namespace BorderCheck.EditorTools
         {
             var color = AssetDatabase.LoadAssetAtPath<Texture2D>(ConcretePath + "Color.jpg");
             var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(ConcretePath + "NormalGL.jpg");
-            SetLit(m, color, new Color(0.85f, 0.85f, 0.85f), 0.15f, 0f, normal);
+            SetLit(m, color, new Color(1f, 0.99f, 0.96f), 0.15f, 0f, normal);
+            // Rain drips and rebar-rust bloom down the cast-concrete pole (the worn-floor photo alone reads as fresh).
+            EnvironmentDetail.AddPaintWear(m, new Vector2(2f, 3f));
         });
 
         private static Material LampMetalMat() => Mat("M_Vibe_LampMetal", m =>
