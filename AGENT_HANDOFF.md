@@ -16,12 +16,12 @@ Everything from the desktop PC is pushed to `main` (plus one parked branch, belo
 4. Pick the work up from "Now" below.
 
 ### Now
-**Realistic drivers (Mixamo) are integrated; the two seat-clipping faults are fixed (all 6 drivers clear of the door in all 7 cars).** Next step: the environment texture pass (item 2).
+**Realistic drivers (Mixamo) are integrated; the two seat-clipping faults are fixed in the editor (all 6 drivers clear of the door in all 7 cars). Not yet seen on the phone.** The laptop's APK would not install over the desktop's (different debug signing key, `INSTALL_FAILED_UPDATE_INCOMPATIBLE`); the one autoplay run on 2026-12-17 evening therefore tested the old 17:46 desktop build, and its silhouettes and grey passport photo say nothing about the drivers. Next step: uninstall the app on the Pixel (wipes its save; user's OK needed), install the laptop APK, rerun the autoplay and look at the window, papers and pit shots.
 
 ### Work in flight (in priority order)
 | # | Item | State | Next action |
 |---|---|---|---|
-| 1 | **Realistic drivers** | Clipping fixed 2026-12-17 (laptop). Cause: the Ukrainer's wheel is named `Steernig_Wheel`, so the builder never found it and guessed the seat; the GAZ cab is one mesh with no wheel part. The builder now matches `steer`, and `Editor/DriverFit.cs` poses all six roster drivers in each seat and moves it inboard until none pokes out through the door (GAZ moved 19 cm; the other six cars 0 cm). Capture Close-up Shots logs a `Driver fit` line per car and driver (door clearance, hands-to-wheel). APK 103.3 MB (+6.6 MB). | Phone check: see "Pixel 7 test plan". |
+| 1 | **Realistic drivers** | Clipping fixed 2026-12-17 (laptop). Cause: the Ukrainer's wheel is named `Steernig_Wheel`, so the builder never found it and guessed the seat; the GAZ cab is one mesh with no wheel part. The builder now matches `steer`, and `Editor/DriverFit.cs` poses all six roster drivers in each seat and moves it inboard until none pokes out through the door (GAZ moved 19 cm; the other six cars 0 cm). Capture Close-up Shots logs a `Driver fit` line per car and driver (door clearance, hands-to-wheel). APK 103.3 MB (+6.6 MB). Not yet on the phone (see "Now"). | Phone check: see "Pixel 7 test plan". |
 | 2 | **Environment texture pass** (started by Antigravity, continued by a Claude session) | Scripts fixed and run. New Poly Haven CC0 textures are staged in `Tools/TextureGen/staged/`, **not yet installed** in `Assets`. New grime/decal code (`Editor/EnvironmentDetail.cs`) and the morning grade compile but have **never run in Unity**. Source of truth: `docs/HANDOFF_ENVIRONMENT_TEXTURES.md`. | Follow that file's "Next, in order": before shots, install textures, `Tools/Dev/cycle.ps1`, look and retune. If the scene build throws in `EnvironmentDetail`, comment out its one `EnvironmentDetail.Apply(...)` line in `BorderPostSceneBuilder.Build()` to unblock the drivers work. |
 | 3 | **Milestone C**: 6-pillar upgrades (§3C) | Approved, not started. Research done: `SaveData` already has `queueCapacityLevel`, `storageLevel`, `prisonLevel`, `payoutLevel`, `money`. | Plan first. Open question for the user: is today's approved look Tier 0, or must Tier 0 look worse than today? |
 | 4 | **APK size pass** | Measured **59.2 MB** (from 96.7) on the desktop, then **parked by the user until the end**. Kept on branch `wip/size-pass-deferred` (a stash commit). | Only when the user asks: `git stash apply origin/wip/size-pass-deferred`. Before rebuilding, delete `Assets/_Project/Art/Fonts/TMP_*.asset` (+ `.meta`), then build the scene twice (the first build runs stale code). |
@@ -31,8 +31,9 @@ The Pixel 7 is the only test phone. Nothing from today's driver or environment w
 
 **Setup**
 1. Turn on Wireless debugging on the Pixel (Developer options). Then `adb pair <ip>:<pair-port>` with the code shown and `adb connect <ip>:<port>`. adb lives in the Unity editor's `Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools`, and `Tools/Dev/common.ps1` finds it.
-2. Run `adb devices` and use the Pixel's serial with `-Serial`, or set `$env:BC_SERIAL`. If other phones are connected, never pick the RMX3939 or the Samsung.
-3. Build the APK with **BorderCheck → Build Android APK** (Unity in Edit Mode, or via `Tools/Dev/editor_cmd.ps1`). Output: `Builds/Android/BorderCheck-dev.apk`. Note its size: the baseline is **96.7 MB**, and the drivers should add about 5–9 MB (an estimate).
+2. Each PC signs debug builds with its own key. An APK from the other PC will not install over the one on the phone (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`); `adb uninstall com.arbisolapps.bordercheck` first, which wipes the save. `pixel_autoplay.ps1` now stops if the install fails.
+3. Run `adb devices` and use the Pixel's serial with `-Serial`, or set `$env:BC_SERIAL`. If other phones are connected, never pick the RMX3939 or the Samsung.
+4. Build the APK with **BorderCheck → Build Android APK** (Unity in Edit Mode, or via `Tools/Dev/editor_cmd.ps1`). Output: `Builds/Android/BorderCheck-dev.apk`. Note its size: the baseline is **96.7 MB**, and the drivers should add about 5–9 MB (an estimate).
 
 **Automated run** (two full shifts with screenshots at every inspection step):
 ```powershell

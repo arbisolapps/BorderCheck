@@ -11,7 +11,12 @@ $out = Join-Path $BcDeviceOut "autoplay"
 New-Item -ItemType Directory -Force $out | Out-Null
 Get-ChildItem $out -Filter *.png | Remove-Item
 $a = @(); if ($Serial) { $a = @("-s", $Serial) }
-if (-not $NoInstall) { & $adb @a install -r (Join-Path $BcRoot "Builds\Android\BorderCheck-dev.apk") }
+if (-not $NoInstall) {
+    # Stop here if the install fails, or the run would test whatever build is already on the phone. A build signed
+    # on another PC (a different debug key) gives INSTALL_FAILED_UPDATE_INCOMPATIBLE: uninstall first (wipes the save).
+    $install = (& $adb @a install -r (Join-Path $BcRoot "Builds\Android\BorderCheck-dev.apk") 2>&1 | Out-String)
+    if ($install -notmatch "Success") { Write-Error "Install failed, nothing was run: $($install.Trim())"; exit 1 }
+}
 & $adb @a shell am force-stop $pkg
 for ($i = 0; $i -lt 10 -and (& $adb @a shell pidof $pkg); $i++) { & $adb @a shell am force-stop $pkg; Start-Sleep 1 }
 & $adb @a shell "rm -f /sdcard/Android/data/$pkg/files/auto_*.png"
