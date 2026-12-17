@@ -82,7 +82,7 @@ Follow these exact steps on the laptop before opening the project:
    - Next for M1: swap the placeholder car for the shortlisted models (needs the user's Sketchfab downloads).
 5. **Controls decision (2026-12-17):** tap-to-walk between walk points + fixed close-up inspection cameras; never a virtual joystick. Spec in `docs/GAME_DESIGN_AND_MODEL.md` §1 and `docs/TECHNICAL_ARCHITECTURE.md` (`Player/`). Evidence in `docs/MARKET_RESEARCH.md`. Adds roughly a week to Milestone 2 (estimate).
 6. **Build Milestone 2 (Days 4–7):**
-   - Tap-to-walk: `WalkPoint`, `WalkGraph`, `TapToWalkController`, `LookDragInput`, `CameraModeDirector`, `OfficerActions`, `UI/ActionBarView` — done 2026-12-17 and played through on the Pixel (walk, look, both barriers, pit, turn back, close-ups with lids).
+   - Tap-to-walk: `WalkPoint`, `WalkGraph`, `TapToWalkController`, `LookDragInput`, `CameraModeDirector`, `OfficerActions`, `UI/ActionBarView` — done 2026-12-17 and played through on the Pixel (walk, re-tap, look, both barriers, pit, turn back, bonnet and boot lids, cargo close-up).
    - Tactile Passport + Cargo Manifest UI (`DocumentsView`), live 3D mugshot (`RenderTexture`), stamp slam + checklist (`ReportPanel`), 6 rules, `Let In` / `Turn Back` / `Arrest` wired to `InspectionController`.
 
 ---

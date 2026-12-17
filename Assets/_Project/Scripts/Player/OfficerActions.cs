@@ -10,8 +10,8 @@ namespace BorderCheck.Player
     /// <summary>
     /// Works out what the officer can do where they stand and feeds it to the <see cref="ActionBarView"/>:
     /// lift the entry barrier at its lever; look in, wave to the pit or turn back at the driver's window;
-    /// check the bonnet, boot or cargo at the car; let a car through at the exit lever. In a close-up the officer can
-    /// open and close that lid, and Back shuts it again. Rebuilds the bar only when what it would show changes.
+    /// check the bonnet, boot or cargo at the car; let a car through at the exit lever. In a bonnet or boot close-up
+    /// the officer can open and close the lid, and Back shuts it again. Rebuilds the bar only when what it would show changes.
     /// </summary>
     public class OfficerActions : MonoBehaviour
     {
@@ -159,20 +159,19 @@ namespace BorderCheck.Player
             return null;
         }
 
+        /// <summary>
+        /// Only the bonnet and boot are hinged lids. The cargo box is an invisible search target with nothing to
+        /// swing open, so the cargo close-up offers Back alone until cargo searching arrives.
+        /// </summary>
         private static string StashIdFor(InspectionCameraPreset preset) => preset switch
         {
             InspectionCameraPreset.Hood => "Hood",
             InspectionCameraPreset.Trunk => "Trunk",
-            InspectionCameraPreset.CargoBay => "CargoBox",
             _ => null
         };
 
-        private static string LidName(InspectionCameraPreset preset) => preset switch
-        {
-            InspectionCameraPreset.Hood => "bonnet",
-            InspectionCameraPreset.Trunk => "boot",
-            _ => "cargo"
-        };
+        private static string LidName(InspectionCameraPreset preset) =>
+            preset == InspectionCameraPreset.Hood ? "bonnet" : "boot";
 
         private bool HasCargoBox(VehiclePathMover car)
         {

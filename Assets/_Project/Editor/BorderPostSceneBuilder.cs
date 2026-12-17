@@ -1363,7 +1363,7 @@ namespace BorderCheck.EditorTools
                 ("Impound", WalkPointKind.Impound, "Impound lot", new Vector3(11f, 0f, -5.5f), new Vector3(16f, 0.8f, -5.5f)),
                 ("Office", WalkPointKind.Office, "Customs office", new Vector3(12.3f, 0f, 8f), new Vector3(14f, 1.6f, 10f)),
                 ("PitSide", WalkPointKind.PitSide, "Pit bay", new Vector3(pit.x + 1.5f, 0.06f, pit.y), new Vector3(pit.x, 0.3f, pit.y)),
-                ("ExitLever", WalkPointKind.ExitLever, "Exit barrier", new Vector3(5.4f, 0f, ExitZ - 0.8f), new Vector3(LaneX, 1.1f, ExitZ - 9f)),
+                ("ExitLever", WalkPointKind.ExitLever, "Exit barrier", new Vector3(5.3f, 0f, ExitZ - 2.6f), new Vector3(LaneX, 1.1f, ExitZ - 10f)),
                 ("Corner_BoothYard", WalkPointKind.Waypoint, null, new Vector3(5f, 0f, -6.4f), Vector3.zero),
                 ("Corner_BoothBackN", WalkPointKind.Waypoint, null, new Vector3(8.7f, 0f, -6.6f), Vector3.zero),
                 ("Corner_BoothDoor", WalkPointKind.Waypoint, null, new Vector3(8.7f, 0f, EntryZ + 1.9f), Vector3.zero),

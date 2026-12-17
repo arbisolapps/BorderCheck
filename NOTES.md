@@ -1,7 +1,7 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Milestone 2, first slice (user chose "walk + barriers + close-ups", 2026-12-17): tap-to-walk between 10 walk points, free look drag, context buttons (lift entry barrier, look in, wave to pit, turn back, check bonnet/boot/cargo with open and close, let through at the exit). Played through on the Pixel with adb taps. Next: an FPS figure on a cool phone (it hit thermal status 4 during testing), then the papers UI slice.
+Milestone 2, first slice (user chose "walk + barriers + close-ups", 2026-12-17): tap-to-walk between 10 walk points, free look drag, context buttons (lift entry barrier, look in, wave to pit, turn back, check bonnet or boot with lid open and close, check cargo as a close-up only, let through at the exit). Played through on the Pixel with adb taps: walk, re-tap mid-walk, look drag, both barriers, pit in and out, turn back, every close-up, `-showcase` and `-view` launches. Next: an FPS figure on a cool phone (it hit thermal status 4 during testing), then the papers UI slice.
 Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low` (launches with `-showcase`), then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots; `tt.ps1 -Do "launch; tap x y; swipe x1 y1 x2 y2; wait ms; shot name; log"` drives a tap test.
 
 ## Done (2026-12-17)
@@ -46,7 +46,8 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - The showcase tour waves every third car into the pit bay.
 - Walk points: driver's window (start), front and back of the car, entry and exit levers, guard booth, kiosk, impound, customs office, pit bay. Amber ground rings mark them; the one you stand on is hidden. A tap on open ground walks to the nearest point within 8 m.
 - Walking pace 2.2 m/s with a light head-bob; drag looks around freely (150 degrees per screen width, pitch held to 35 degrees); the view settles to each point's default direction on arrival.
-- Action bar: bottom centre, up to three buttons 340x132 at 1080p (about 50 dp), the first amber and primary; place name and a hint line above. Close-ups offer Open/Close for the lid and Back, which shuts it.
+- Action bar: bottom centre, up to three buttons 340x132 at 1080p (about 50 dp), the first amber and primary; place name and a hint line above. Bonnet and boot close-ups offer Open/Close for the lid and Back, which shuts it. The cargo close-up has Back only: the cargo box is an invisible search target with nothing to open (cargo search is Milestone 3).
+- Exit-lever point stands just south of the exit lamp and faces back down the lane, so the officer watches the stop and the pit bay.
 - "Check cargo" only for vehicles with a load bed (van, GAZ-53, flatbed); saloons and estates get "Check boot".
 - Credits screen look: bottom-right "Credits" button inside the safe area; full-screen near-black panel (90%); cream body text #E8DFC8, sage headings #9EB08A, amber buttons #FFAE52; built-in sans font; body 30 px at 1080p. Placeholder until the menu UI is designed.
 - Credits final home: main menu (Settings > About > Credits). The game has no ending, so there is no end roll (user, 2026-12-17). The corner button is removed once the menu exists.

@@ -27,7 +27,7 @@ Assets/
         TapToWalkController.cs   # [DONE - M2] Tap picks a marker (or ground, snapped within 8 m); walks the path at 2.2 m/s with ease in/out and a light head-bob; a new tap re-plans mid-walk; glides back after a close-up
         LookDragInput.cs         # [DONE - M2] One-finger drag = look (yaw free, pitch +/-35, horizon kept level); EnhancedTouch so one-frame taps register; presses on UI ignored
         CameraModeDirector.cs    # [DONE - M2] Walk / Inspect / Showcase: enables TapToWalkController or InspectionCameraRig; markers only in Walk
-        OfficerActions.cs        # [DONE - M2] Context actions per walk point and queue state (lift entry, look in, wave to pit, turn back, check bonnet/boot/cargo with lid open/close, let through) fed to ActionBarView
+        OfficerActions.cs        # [DONE - M2] Context actions per walk point and queue state (lift entry, look in, wave to pit, turn back, check bonnet/boot with lid open/close, cargo close-up, let through) fed to ActionBarView
       Contraband/
         ContrabandStash.cs       # [DONE] Clickable openable Hood/Trunk/Cargo + UV mark
         ContrabandSearcher.cs    # [TODO - M3] Raycast tap handler + UV flashlight + Tool usage
