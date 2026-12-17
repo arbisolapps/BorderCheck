@@ -1,13 +1,13 @@
-using System;
 using System.Collections.Generic;
 using BorderCheck.Core;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace BorderCheck.UI
 {
     /// <summary>
-    /// Bottom-centre bar of context buttons for where the officer stands: a title (the place), an optional hint
+    /// Bottom-centre bar of context buttons for what the officer is next to: a title (the place), an optional hint
     /// line and up to three buttons. The first button is the primary action (amber fill); the rest are quiet.
     /// Pure view: callers pass labels and callbacks and it never reads game state.
     /// </summary>
@@ -26,19 +26,26 @@ namespace BorderCheck.UI
         }
 
         private const int MaxButtons = 3;
-        private const float ButtonWidth = 340f;
+        private const float ButtonWidth = 330f;
 
         private CanvasGroup _group;
-        private Text _title;
-        private Text _hint;
+        private TextMeshProUGUI _title;
+        private TextMeshProUGUI _hint;
+        private RectTransform _pill;
         private readonly Button[] _buttons = new Button[MaxButtons];
-        private readonly Text[] _labels = new Text[MaxButtons];
+        private readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[MaxButtons];
         private readonly Image[] _fills = new Image[MaxButtons];
         private readonly System.Action[] _callbacks = new System.Action[MaxButtons];
         private bool _visible;
+        private bool _built;
 
-        private void Awake()
+        private void Start() => Build();
+
+        /// <summary>Built on first use rather than in Awake, so the fonts set by <see cref="GameUi"/> are in place.</summary>
+        private void Build()
         {
+            if (_built) return;
+            _built = true;
             var safe = UiTheme.CreateCanvas("ActionBarCanvas", transform, sortingOrder: 50);
             var root = UiTheme.NewRect("ActionBar", safe);
             root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0f);
@@ -60,37 +67,29 @@ namespace BorderCheck.UI
             for (int i = 0; i < MaxButtons; i++)
             {
                 int index = i;
-                var b = UiTheme.NewRect($"Action_{i}", row);
-                b.sizeDelta = new Vector2(ButtonWidth, UiTheme.ButtonHeight);
-                _fills[i] = b.gameObject.AddComponent<Image>();
-                _buttons[i] = b.gameObject.AddComponent<Button>();
-                var colors = _buttons[i].colors;
-                colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
-                colors.fadeDuration = MotionTokens.Fast;
-                _buttons[i].colors = colors;
-                _buttons[i].onClick.AddListener(() => _callbacks[index]?.Invoke());
-                _labels[i] = UiTheme.AddText(b, "", UiTheme.ButtonTextSize, UiTheme.Amber, TextAnchor.MiddleCenter);
-                UiTheme.Stretch(_labels[i].rectTransform);
+                var (button, label, fill) = UiTheme.AddButton(row, "", primary: false, () => _callbacks[index]?.Invoke(), ButtonWidth, name: $"Action_{i}");
+                _buttons[i] = button;
+                _labels[i] = label;
+                _fills[i] = fill;
             }
 
-            _hint = UiTheme.AddText(root, "", UiTheme.BodySize, UiTheme.CreamMuted, TextAnchor.LowerCenter);
+            // Dark rounded backing behind the title and hint, sized to the text, so they read over any scene.
+            _pill = UiTheme.NewRect("Backing", root);
+            _pill.anchorMin = _pill.anchorMax = _pill.pivot = new Vector2(0.5f, 0f);
+            UiTheme.AddPill(_pill, UiTheme.Ink);
+
+            _hint = UiTheme.AddTmp(root, "", UiTheme.HudSmall, UiTheme.CreamMuted, TextAlignmentOptions.Bottom, UiTheme.HudFont, "Hint");
             PlaceLine(_hint.rectTransform, UiTheme.ButtonHeight + UiTheme.Gap, 40f);
-            _title = UiTheme.AddText(root, "", UiTheme.TitleSize, UiTheme.Cream, TextAnchor.LowerCenter);
-            _title.fontStyle = FontStyle.Bold;
-            PlaceLine(_title.rectTransform, UiTheme.ButtonHeight + UiTheme.Gap + 44f, 48f);
-            AddDropShadow(_title);
-            AddDropShadow(_hint);
+            _title = UiTheme.AddTmp(root, "", UiTheme.HudSize, UiTheme.Cream, TextAlignmentOptions.Bottom, UiTheme.HudFontBold, "Title");
+            PlaceLine(_title.rectTransform, UiTheme.ButtonHeight + UiTheme.Gap + 42f, 50f);
+            // Text floats over the 3D view, so it gets a firm underlay to stay readable on pale cars and bright sky.
+            foreach (var t in new[] { _title, _hint })
+            {
+                t.fontSharedMaterial = UiTheme.ShadowedMaterial(t.font);
+            }
 
             _group.alpha = 0f;
             _group.blocksRaycasts = false;
-        }
-
-        /// <summary>Text floats over the 3D view, so it gets a firm drop shadow to stay readable on pale cars.</summary>
-        private static void AddDropShadow(Text text)
-        {
-            var shadow = text.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
-            shadow.effectDistance = new Vector2(2f, -2f);
         }
 
         private static void PlaceLine(RectTransform rect, float bottom, float height)
@@ -104,6 +103,7 @@ namespace BorderCheck.UI
 
         private void Update()
         {
+            if (!_built) return;
             // Appear eases out over Normal; leaving is shorter.
             float target = _visible ? 1f : 0f;
             float duration = _visible ? MotionTokens.Normal : MotionTokens.NormalExit;
@@ -113,10 +113,12 @@ namespace BorderCheck.UI
         /// <summary>Shows the bar with a title, an optional hint and the given actions (first one primary).</summary>
         public void Show(string title, string hint, IReadOnlyList<Action> actions)
         {
+            Build();
             _visible = true;
             _group.blocksRaycasts = true;
             _title.text = title ?? "";
             _hint.text = hint ?? "";
+            FitPill();
             for (int i = 0; i < MaxButtons; i++)
             {
                 bool used = actions != null && i < actions.Count;
@@ -130,8 +132,23 @@ namespace BorderCheck.UI
             }
         }
 
+        private void FitPill()
+        {
+            bool hasHint = !string.IsNullOrEmpty(_hint.text);
+            bool hasTitle = !string.IsNullOrEmpty(_title.text);
+            _pill.gameObject.SetActive(hasHint || hasTitle);
+            if (!hasHint && !hasTitle) return;
+            float width = Mathf.Max(hasTitle ? _title.GetPreferredValues(_title.text).x : 0f, hasHint ? _hint.GetPreferredValues(_hint.text).x : 0f);
+            float bottom = UiTheme.ButtonHeight + UiTheme.Gap - 8f;
+            float top = UiTheme.ButtonHeight + UiTheme.Gap + (hasTitle ? 42f + 50f : 40f) + 6f;
+            if (!hasHint && hasTitle) bottom += 42f - 10f;
+            _pill.sizeDelta = new Vector2(width + 72f, top - bottom);
+            _pill.anchoredPosition = new Vector2(0f, bottom);
+        }
+
         public void Hide()
         {
+            Build();
             _visible = false;
             _group.blocksRaycasts = false;
         }

@@ -34,12 +34,19 @@ namespace BorderCheck.Core
         public List<string> completedQuestIds = new List<string>();
     }
 
+    /// <summary>Loads first, so every other component can read the save in its own Awake or Start.</summary>
+    [DefaultExecutionOrder(-100)]
     public class SaveManager : MonoBehaviour
     {
         public static SaveManager Instance { get; private set; }
         public SaveData Data { get; private set; }
 
-        private string SavePath => Path.Combine(Application.persistentDataPath, "bordercheck_save.json");
+        /// <summary>When set (automated tests), saves go to this file instead of the player's real save.</summary>
+        public static string PathOverride;
+
+        private string SavePath => !string.IsNullOrEmpty(PathOverride)
+            ? PathOverride
+            : Path.Combine(Application.persistentDataPath, "bordercheck_save.json");
 
         private void Awake()
         {

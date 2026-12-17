@@ -50,7 +50,23 @@ namespace BorderCheck.UI
         public void SetOpen(bool open)
         {
             _panel.SetActive(open);
-            _openButton.SetActive(!open);
+            _openButton.SetActive(!open && _cornerButton);
+        }
+
+        private bool _cornerButton = true;
+
+        /// <summary>
+        /// Whether the corner Credits button shows. A running shift turns it off and opens the credits from its
+        /// pause menu instead, so the button never sits over the game.
+        /// </summary>
+        public bool CornerButton
+        {
+            get => _cornerButton;
+            set
+            {
+                _cornerButton = value;
+                if (_openButton != null) _openButton.SetActive(value && !_panel.activeSelf);
+            }
         }
 
         private static void EnsureEventSystem()

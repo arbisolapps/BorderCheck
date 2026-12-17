@@ -1,29 +1,46 @@
 using System.Collections.Generic;
 using System.Text;
 using BorderCheck.Contraband;
+using BorderCheck.Core;
+using BorderCheck.Shift;
 using BorderCheck.UI;
 using BorderCheck.Vehicle;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace BorderCheck.Player
 {
     /// <summary>
-    /// Works out what the officer can do where they stand and feeds it to the <see cref="ActionBarView"/>:
-    /// lift the entry barrier at its lever; look in, wave to the pit or turn back at the driver's window;
-    /// check the bonnet, boot or cargo at the car; let a car through at the exit lever. In a bonnet or boot close-up
-    /// the officer can open and close the lid, and Back shuts it again. Rebuilds the bar only when what it would show changes.
+    /// Snap-to-Inspect hotspots. On foot, the nearest hotspot within reach (entry barrier lever, booth desk, the
+    /// stopped car's window, bonnet and boot, the pit bay) offers its actions on the <see cref="ActionBarView"/>;
+    /// a close-up hands the camera to a steady anchor with Back to step away. In the bonnet or boot close-up the lid
+    /// opens and closes from the bar or by tapping it; a package has to be spotted and tapped in the 3D view to be
+    /// seized, and nothing on the bar says whether one is there. Rebuilds the bar only when what it shows changes.
     /// </summary>
     public class OfficerActions : MonoBehaviour
     {
         [SerializeField] private VehicleQueueController queue;
-        [SerializeField] private TapToWalkController walker;
+        [SerializeField] private ShiftController shift;
         [SerializeField] private CameraModeDirector director;
+        [SerializeField] private OfficerMotor officer;
         [SerializeField] private ActionBarView view;
+        [SerializeField] private GameUi ui;
+        [SerializeField] private InspectionTorch torch;
 
-        /// <summary>Vans and lorries carry a load bed named CargoBox; saloons and estates only have a boot.</summary>
+        [Header("Fixed hotspots (ground points)")]
+        [SerializeField] private Transform entryLever;
+        [SerializeField] private Transform deskSpot;
+        [SerializeField] private Transform pitSpot;
+        [Tooltip("A hotspot offers its actions when the officer stands within this many metres of it.")]
+        [SerializeField] private float reach = 2.3f;
+
+        private enum Spot { None, EntryLever, Desk, Window, Bonnet, Boot, Cargo, Pit }
+
         private const string CargoBoxName = "CargoBox";
 
-        private VehiclePathMover _cargoCheckedFor;
+        private VehiclePathMover _anchorsFor;
+        private Transform _window, _hood, _trunk, _cargo;
         private bool _hasCargoBox;
         private VehiclePathMover _stashesFor;
         private ContrabandStash[] _stashes;
@@ -33,35 +50,45 @@ namespace BorderCheck.Player
         private string _shown;
         private float _nextRefresh;
         private CameraMode _lastMode;
-        private bool _lastWalking;
+
+        // A tap in the 3D view: pressed and released close together, quickly, and not on the interface.
+        private const float TapSlop = 30f, TapTime = 0.35f, TapPadding = 36f;
+        private bool _pressed, _pressOnUi;
+        private Vector2 _pressAt;
+        private float _pressTime;
+        private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
 
         private void Update()
         {
-            // Refresh ten times a second, or at once when the mode or walking state flips.
-            bool flipped = director.Mode != _lastMode || walker.IsWalking != _lastWalking;
+            ReadTap();
+            // Refresh ten times a second, or at once when the camera mode flips.
+            bool flipped = director.Mode != _lastMode;
             if (!flipped && Time.unscaledTime < _nextRefresh) return;
             _nextRefresh = Time.unscaledTime + 0.1f;
             _lastMode = director.Mode;
-            _lastWalking = walker.IsWalking;
 
             _actions.Clear();
             string title = null, hint = null;
 
-            switch (director.Mode)
+            if (director.Mode == CameraMode.Showcase || (ui != null && ui.PanelOpen) || (shift != null && shift.State != ShiftState.Open))
             {
-                case CameraMode.Showcase:
-                    if (_shown != "showcase") view.Hide();
-                    _shown = "showcase";
-                    return;
-                case CameraMode.Inspect:
-                    DescribeCloseUp(director.InspectPreset, out title);
-                    break;
-                default:
-                    if (walker.IsWalking)
-                        title = walker.Destination != null ? walker.Destination.Label : null;
-                    else if (walker.Current != null)
-                        Describe(walker.Current, out title, out hint);
-                    break;
+                if (_shown != "") view.Hide();
+                _shown = "";
+                return;
+            }
+
+            if (director.Mode == CameraMode.Inspect) DescribeCloseUp(director.InspectPreset, out title, out hint);
+            else
+            {
+                var spot = NearestSpot();
+                if (spot != Spot.None) DescribeSpot(spot, out title, out hint);
+            }
+
+            if (title == null && _actions.Count == 0)
+            {
+                if (_shown != "") view.Hide();
+                _shown = "";
+                return;
             }
 
             _signature.Clear().Append(title).Append('|').Append(hint);
@@ -72,83 +99,294 @@ namespace BorderCheck.Player
             view.Show(title, hint, _actions);
         }
 
-        private void Describe(WalkPoint point, out string title, out string hint)
+        // ------------------------------------------------------------------ on foot
+
+        private Spot NearestSpot()
         {
-            title = point.Label;
-            hint = null;
-            var car = queue.CurrentVehicle;
-            bool carAtStop = queue.VehicleAtBooth;
-
-            switch (point.Kind)
+            var here = officer.transform.position;
+            Spot best = Spot.None;
+            float bestSqr = reach * reach;
+            void Consider(Spot s, Transform t)
             {
-                case WalkPointKind.EntryLever:
-                    if (queue.VehicleAtEntry && car == null)
+                if (t == null) return;
+                var d = t.position - here;
+                d.y = 0f;
+                if (d.sqrMagnitude < bestSqr)
+                {
+                    bestSqr = d.sqrMagnitude;
+                    best = s;
+                }
+            }
+
+            Consider(Spot.EntryLever, entryLever);
+            Consider(Spot.Desk, deskSpot);
+            if (queue.VehicleAtPit) Consider(Spot.Pit, pitSpot);
+            if (queue.VehicleAtBooth && RefreshAnchors(queue.CurrentVehicle))
+            {
+                Consider(Spot.Window, _window);
+                Consider(Spot.Bonnet, _hood);
+                if (_hasCargoBox) Consider(Spot.Cargo, _cargo != null ? _cargo : _trunk);
+                else Consider(Spot.Boot, _trunk);
+            }
+            return best;
+        }
+
+        private void DescribeSpot(Spot spot, out string title, out string hint)
+        {
+            hint = null;
+            switch (spot)
+            {
+                case Spot.EntryLever:
+                    title = "Entry barrier";
+                    if (queue.VehicleAtEntry && queue.CurrentVehicle == null)
                         _actions.Add(new ActionBarView.Action("Lift barrier", queue.LiftEntryBarrier));
-                    else if (car != null) hint = carAtStop ? "A car is already at the stop" : "Car pulling in";
-                    else hint = queue.QueueCount == 0 ? "No cars waiting" : "Next car pulling up";
+                    else if (queue.CurrentVehicle != null) hint = queue.VehicleAtBooth ? "Decide on the car at the stop first" : "Car pulling in";
+                    else hint = queue.QueueCount == 0 ? "No more cars this shift" : "Next car pulling up";
                     break;
 
-                case WalkPointKind.DriverWindow:
-                    if (carAtStop)
-                    {
-                        _actions.Add(new ActionBarView.Action("Look in", () => director.EnterInspect(InspectionCameraPreset.DriverWindow)));
-                        if (queue.PitVehicle == null) _actions.Add(new ActionBarView.Action("Wave to pit", queue.SendToPit));
-                        _actions.Add(new ActionBarView.Action("Turn back", queue.TurnBack));
-                    }
-                    else hint = car != null ? "Car pulling in" : "No car at the stop";
+                case Spot.Desk:
+                    title = "Booth desk";
+                    _actions.Add(new ActionBarView.Action("Sit at desk", () => director.EnterInspect(InspectionCameraPreset.Desk)));
+                    _actions.Add(new ActionBarView.Action("Decree", () => ui.OpenPapers(DocumentsView.Page.Decree)));
                     break;
 
-                case WalkPointKind.CarFront:
-                    if (carAtStop) _actions.Add(new ActionBarView.Action("Check bonnet", () => director.EnterInspect(InspectionCameraPreset.Hood)));
-                    else hint = "No car at the stop";
+                case Spot.Window:
+                    title = "Driver's window";
+                    _actions.Add(new ActionBarView.Action("Take papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Stop)));
+                    _actions.Add(new ActionBarView.Action("Look in", () => director.EnterInspect(InspectionCameraPreset.DriverWindow)));
                     break;
 
-                case WalkPointKind.CarRear:
-                    if (carAtStop)
-                    {
-                        _actions.Add(HasCargoBox(car)
-                            ? new ActionBarView.Action("Check cargo", () => director.EnterInspect(InspectionCameraPreset.CargoBay))
-                            : new ActionBarView.Action("Check boot", () => director.EnterInspect(InspectionCameraPreset.Trunk)));
-                    }
-                    else hint = "No car at the stop";
+                case Spot.Bonnet:
+                    title = "Bonnet";
+                    _actions.Add(new ActionBarView.Action("Check bonnet", () => director.EnterInspect(InspectionCameraPreset.Hood)));
                     break;
 
-                case WalkPointKind.ExitLever:
-                    if (carAtStop) _actions.Add(new ActionBarView.Action("Let car through", queue.LetIn));
-                    if (queue.VehicleAtPit) _actions.Add(new ActionBarView.Action("Let pit car through", queue.LetInFromPit));
-                    if (_actions.Count == 0) hint = "No car cleared to go";
+                case Spot.Boot:
+                    title = "Boot";
+                    hint = "Check the plate against the registration";
+                    _actions.Add(new ActionBarView.Action("Check boot", () => director.EnterInspect(InspectionCameraPreset.Trunk)));
                     break;
 
-                case WalkPointKind.PitSide:
-                    hint = queue.VehicleAtPit ? "Car over the pit" : queue.PitVehicle != null ? "Car pulling in" : "Pit bay empty";
+                case Spot.Cargo:
+                    title = "Cargo";
+                    hint = "Check the plate against the registration";
+                    _actions.Add(new ActionBarView.Action("Check cargo", () => director.EnterInspect(InspectionCameraPreset.CargoBay)));
+                    break;
+
+                case Spot.Pit:
+                    title = "Pit bay";
+                    _actions.Add(new ActionBarView.Action("Papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Pit)));
+                    _actions.Add(new ActionBarView.Action("Down the pit", () => director.EnterInspect(InspectionCameraPreset.Pit)));
+                    break;
+
+                default:
+                    title = null;
                     break;
             }
         }
 
-        private void DescribeCloseUp(InspectionCameraPreset preset, out string title)
+        // ------------------------------------------------------------------ close-ups
+
+        private void DescribeCloseUp(InspectionCameraPreset preset, out string title, out string hint)
         {
-            title = InspectTitle(preset);
-            var lid = FindStash(queue.CurrentVehicle, StashIdFor(preset));
-            if (lid != null)
+            hint = null;
+            title = preset switch
             {
-                string part = LidName(preset);
-                _actions.Add(new ActionBarView.Action(lid.IsOpen ? $"Close {part}" : $"Open {part}", () =>
+                InspectionCameraPreset.Desk => "Booth desk",
+                InspectionCameraPreset.DriverWindow => "Driver's window",
+                InspectionCameraPreset.Hood => "Bonnet",
+                InspectionCameraPreset.Trunk => "Boot",
+                InspectionCameraPreset.CargoBay => "Cargo",
+                InspectionCameraPreset.Pit => "Under the car",
+                _ => null
+            };
+
+            switch (preset)
+            {
+                case InspectionCameraPreset.Desk:
+                    _actions.Add(new ActionBarView.Action("Papers", () => ui.OpenPapers(DocumentsView.Page.Passport)));
+                    _actions.Add(new ActionBarView.Action("Decree", () => ui.OpenPapers(DocumentsView.Page.Decree)));
+                    break;
+                case InspectionCameraPreset.DriverWindow:
+                    _actions.Add(new ActionBarView.Action("Take papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Stop)));
+                    break;
+                case InspectionCameraPreset.Hood:
+                case InspectionCameraPreset.Trunk:
+                    DescribeLid(preset == InspectionCameraPreset.Hood ? "Hood" : "Trunk",
+                        preset == InspectionCameraPreset.Hood ? "bonnet" : "boot", ref hint);
+                    break;
+                case InspectionCameraPreset.CargoBay:
+                    DescribeLid(BayStashId(InspectionCameraPreset.CargoBay), "cargo", ref hint);
+                    break;
+                case InspectionCameraPreset.Pit:
+                    _actions.Add(new ActionBarView.Action("Papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Pit)));
+                    break;
+            }
+
+            if (torch != null && torch.Available)
+                _actions.Add(new ActionBarView.Action(torch.On ? "Torch off" : "Torch on", () =>
                 {
-                    lid.ToggleOpen();
+                    torch.Toggle();
                     _nextRefresh = 0f;
                 }));
-            }
-            _actions.Add(new ActionBarView.Action("Back", () =>
+            _actions.Add(new ActionBarView.Action("Back", StepAway));
+        }
+
+        private void DescribeLid(string stashId, string part, ref string hint)
+        {
+            var lid = FindStash(queue.CurrentVehicle, stashId);
+            // An open load bed has nothing to lift; what is on it is in plain view.
+            if (lid == null || lid.Lidless) return;
+            // Whether anything is hidden is for the player to find: the bar only opens and closes the lid.
+            if (!lid.IsOpen) hint = $"Tap the {part} to open it";
+            _actions.Add(new ActionBarView.Action(lid.IsOpen ? $"Close {part}" : $"Open {part}", () =>
             {
-                // The officer shuts what they opened before stepping back.
-                if (lid != null && lid.IsOpen) lid.ToggleOpen();
-                director.ExitInspect();
+                lid.ToggleOpen();
+                _nextRefresh = 0f;
             }));
+        }
+
+        // ------------------------------------------------------------------ 3D taps
+
+        private void ReadTap()
+        {
+            var pointer = Pointer.current;
+            if (pointer == null || director.Mode != CameraMode.Inspect) return;
+            var at = pointer.position.ReadValue();
+            if (pointer.press.wasPressedThisFrame)
+            {
+                _pressed = true;
+                _pressAt = at;
+                _pressTime = Time.unscaledTime;
+                _pressOnUi = OverUi(at);
+            }
+            else if (pointer.press.wasReleasedThisFrame && _pressed)
+            {
+                _pressed = false;
+                if (!_pressOnUi && (at - _pressAt).sqrMagnitude < TapSlop * TapSlop && Time.unscaledTime - _pressTime < TapTime)
+                    TapAt(at);
+            }
+        }
+
+        private static bool OverUi(Vector2 at)
+        {
+            var events = EventSystem.current;
+            if (events == null) return false;
+            UiHits.Clear();
+            events.RaycastAll(new PointerEventData(events) { position = at }, UiHits);
+            return UiHits.Count > 0;
+        }
+
+        /// <summary>
+        /// A tap at <paramref name="screen"/> in a bonnet, boot or cargo close-up: a package in an open bay is seized,
+        /// otherwise a tap on the lid opens or closes it. Returns whether the tap did something.
+        /// </summary>
+        public bool TapAt(Vector2 screen)
+        {
+            if (director.Mode != CameraMode.Inspect || (ui != null && ui.PanelOpen)) return false;
+            string stashId = BayStashId(director.InspectPreset);
+            var car = queue.CurrentVehicle;
+            var lid = stashId != null ? FindStash(car, stashId) : null;
+            var cam = Camera.main;
+            if (lid == null || cam == null) return false;
+
+            if ((lid.IsOpen || lid.Lidless) && shift != null && shift.Decree.searchesAllowed && shift.PackagesIn(stashId) > 0)
+            {
+                foreach (Transform child in car.transform)
+                {
+                    if (!child.name.StartsWith("Contraband_") || !child.name.EndsWith("_" + stashId)) continue;
+                    if (!OnScreen(child.GetComponentsInChildren<Renderer>(), cam, screen)) continue;
+                    shift.SeizeIn(stashId);
+                    Haptics.Tick();
+                    _nextRefresh = 0f;
+                    return true;
+                }
+            }
+            if (!lid.Lidless && OnScreen(lid.GetComponentsInChildren<Renderer>(), cam, screen))
+            {
+                lid.ToggleOpen();
+                Haptics.Tick();
+                _nextRefresh = 0f;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Where <paramref name="target"/> (a package or lid) shows on screen, for automated taps; null if hidden.</summary>
+        public Vector2? ScreenPointOf(Transform target)
+        {
+            var cam = Camera.main;
+            if (target == null || cam == null) return null;
+            var renderers = target.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return null;
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            var p = cam.WorldToScreenPoint(b.center);
+            return p.z > 0f ? new Vector2(p.x, p.y) : (Vector2?)null;
+        }
+
+        /// <summary>Whether <paramref name="screen"/> falls within the on-screen box of these renderers, padded for fingers.</summary>
+        private static bool OnScreen(Renderer[] renderers, Camera cam, Vector2 screen)
+        {
+            if (renderers.Length == 0) return false;
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = cam.WorldToScreenPoint(corner);
+                if (p.z <= 0f) return false;
+                xMin = Mathf.Min(xMin, p.x); xMax = Mathf.Max(xMax, p.x);
+                yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
+            }
+            return screen.x >= xMin - TapPadding && screen.x <= xMax + TapPadding && screen.y >= yMin - TapPadding && screen.y <= yMax + TapPadding;
+        }
+
+        private void StepAway()
+        {
+            // The officer shuts what they opened before stepping back.
+            if (queue.CurrentVehicle != null)
+                foreach (var s in queue.CurrentVehicle.GetComponentsInChildren<ContrabandStash>())
+                    if (s.IsOpen) s.ToggleOpen();
+            director.ExitInspect();
+        }
+
+        // ------------------------------------------------------------------ car anchors
+
+        /// <summary>Caches the stopped car's close-up anchors; the hotspots stand on the ground under them.</summary>
+        private bool RefreshAnchors(VehiclePathMover car)
+        {
+            if (car == null) return false;
+            if (car == _anchorsFor) return true;
+            _anchorsFor = car;
+            _window = car.transform.Find("CamAnchor_Window");
+            _hood = car.transform.Find("CamAnchor_Hood");
+            _trunk = car.transform.Find("CamAnchor_Trunk");
+            _cargo = car.transform.Find("CamAnchor_Cargo");
+            _hasCargoBox = car.transform.Find(CargoBoxName) != null && FindStash(car, "Trunk") == null;
+            return true;
+        }
+
+        /// <summary>
+        /// The stash a close-up looks into. The cargo view uses the tailgate where the vehicle has one, else the open
+        /// load bed (the GAZ has no boot).
+        /// </summary>
+        private string BayStashId(InspectionCameraPreset preset)
+        {
+            switch (preset)
+            {
+                case InspectionCameraPreset.Hood: return "Hood";
+                case InspectionCameraPreset.Trunk: return "Trunk";
+                case InspectionCameraPreset.CargoBay:
+                    return FindStash(queue.CurrentVehicle, "Trunk") != null ? "Trunk" : CargoBoxName;
+                default: return null;
+            }
         }
 
         private ContrabandStash FindStash(VehiclePathMover car, string stashId)
         {
-            if (car == null || stashId == null) return null;
+            if (car == null) return null;
             if (car != _stashesFor)
             {
                 _stashesFor = car;
@@ -158,43 +396,5 @@ namespace BorderCheck.Player
                 if (stash != null && stash.stashId == stashId) return stash;
             return null;
         }
-
-        /// <summary>
-        /// Only the bonnet and boot are hinged lids. The cargo box is an invisible search target with nothing to
-        /// swing open, so the cargo close-up offers Back alone until cargo searching arrives.
-        /// </summary>
-        private static string StashIdFor(InspectionCameraPreset preset) => preset switch
-        {
-            InspectionCameraPreset.Hood => "Hood",
-            InspectionCameraPreset.Trunk => "Trunk",
-            _ => null
-        };
-
-        private static string LidName(InspectionCameraPreset preset) =>
-            preset == InspectionCameraPreset.Hood ? "bonnet" : "boot";
-
-        private bool HasCargoBox(VehiclePathMover car)
-        {
-            if (car == _cargoCheckedFor) return _hasCargoBox;
-            _cargoCheckedFor = car;
-            _hasCargoBox = false;
-            if (car != null)
-                foreach (var t in car.GetComponentsInChildren<Transform>(true))
-                    if (t.name == CargoBoxName)
-                    {
-                        _hasCargoBox = true;
-                        break;
-                    }
-            return _hasCargoBox;
-        }
-
-        private static string InspectTitle(InspectionCameraPreset preset) => preset switch
-        {
-            InspectionCameraPreset.DriverWindow => "Driver's window",
-            InspectionCameraPreset.Hood => "Bonnet",
-            InspectionCameraPreset.Trunk => "Boot",
-            InspectionCameraPreset.CargoBay => "Cargo",
-            _ => null
-        };
     }
 }

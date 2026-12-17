@@ -1,10 +1,11 @@
+using BorderCheck.Core;
 using UnityEngine;
 
 namespace BorderCheck.Showcase
 {
     /// <summary>
-    /// Small frame-rate readout for device testing. Logs the average every few seconds
-    /// so it can be read over adb logcat as well as on screen.
+    /// Frame-rate check for device testing: logs the average every few seconds for adb logcat, and shows a small
+    /// on-screen readout only with the <c>-fps</c> launch argument.
     /// </summary>
     public class FpsOverlay : MonoBehaviour
     {
@@ -17,6 +18,9 @@ namespace BorderCheck.Showcase
         private float _logAccum;
         private int _logFrames;
         private GUIStyle _style;
+        private bool _onScreen;
+
+        private void Awake() => _onScreen = LaunchArgs.Has("-fps");
 
         private void Update()
         {
@@ -38,6 +42,7 @@ namespace BorderCheck.Showcase
 
         private void OnGUI()
         {
+            if (!_onScreen) return;
             _style ??= new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(18, Screen.height / 40) };
             GUI.Label(new Rect(16, 12, 300, 60), $"{_shown:F0} FPS", _style);
         }

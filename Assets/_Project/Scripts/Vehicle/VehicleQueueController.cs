@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using BorderCheck.Core;
 using BorderCheck.World;
 using UnityEngine;
 
@@ -13,13 +12,15 @@ namespace BorderCheck.Vehicle
     /// stop while the rest move up. From the stop the officer lifts the exit barrier (<see cref="LetIn"/>), waves the
     /// car aside into the pit bay (<see cref="SendToPit"/>) so the next car can come in, or refuses it
     /// (<see cref="TurnBack"/>), which sends it round the island and back down the outbound lane.
-    /// A car in the pit bay leaves through the exit barrier with <see cref="LetInFromPit"/>.
+    /// A car in the pit bay leaves through the exit barrier with <see cref="LetInFromPit"/>, is refused with
+    /// <see cref="TurnBackFromPit"/>, or is arrested. Arrested cars are driven to the search hangar.
+    /// There are no spawn timers: a shift's cars fill the queue at once, and a freed slot is refilled straight away
+    /// while the shift still has cars to come (<see cref="BeginShift"/>). Without a shift the queue never runs dry.
     /// </summary>
     public class VehicleQueueController : MonoBehaviour
     {
         [Header("Vehicles")]
         [SerializeField] private VehiclePathMover[] vehiclePrefabs;
-        [SerializeField] private GameConfig config;
 
         [Header("Queue")]
         [Tooltip("Far down the road; new cars appear here and drive to the back of the queue.")]
@@ -27,7 +28,6 @@ namespace BorderCheck.Vehicle
         [Tooltip("Queue positions in front of the entry barrier, nearest first. Slot 0 is the hold point at the barrier.")]
         [SerializeField] private Transform[] queueSlots;
         [SerializeField] private bool prefillQueue = true;
-        [SerializeField] private float fallbackSpawnInterval = 15f;
         [Tooltip("Delay between each waiting car starting to move up, so the queue creeps forward rather than moving as a block.")]
         [SerializeField] private float advanceStagger = 0.6f;
 
@@ -44,6 +44,12 @@ namespace BorderCheck.Vehicle
         [SerializeField] private Transform[] departPath;
         [Tooltip("Inspection stop, round the island and away down the outbound lane.")]
         [SerializeField] private Transform[] turnBackPath;
+        [Tooltip("Pit bay, across the lane north of the stop, round the island and away down the outbound lane.")]
+        [SerializeField] private Transform[] pitTurnBackPath;
+        [Tooltip("Inspection stop to the search hangar apron, where arrested cars are impounded.")]
+        [SerializeField] private Transform[] arrestPath;
+        [Tooltip("Pit bay to the search hangar apron.")]
+        [SerializeField] private Transform[] pitArrestPath;
 
         [Header("Checkpoint")]
         [SerializeField] private BarrierArm entryBarrier;
@@ -76,25 +82,49 @@ namespace BorderCheck.Vehicle
         public event Action<VehiclePathMover> OnVehicleAtPit;
         public event Action<VehiclePathMover> OnVehicleDeparted;
 
+        /// <summary>Raised for every car as it is created, before it moves.</summary>
+        public event Action<VehiclePathMover> OnVehicleSpawned;
+
+        /// <summary>Set before Start by a shift that will call <see cref="BeginShift"/> itself.</summary>
+        public bool ManagedByShift { get; set; }
+
+        /// <summary>Cars of this shift not yet created.</summary>
+        public int CarsToCome => _budget;
+
         private readonly List<VehiclePathMover> _queue = new List<VehiclePathMover>();
         private readonly HashSet<VehiclePathMover> _settled = new HashSet<VehiclePathMover>();
         private int _spawnCount;
         private bool _entryBusy;
         private bool _exitBusy;
+        private int _budget;
 
         private void Start()
+        {
+            if (!ManagedByShift) BeginShift(int.MaxValue, firstPrefab: 0);
+            if (autoDemoLoop) StartCoroutine(DemoLoop());
+        }
+
+        /// <summary>
+        /// Starts a shift of <paramref name="cars"/> cars: the queue fills at once (no timers) and each car that
+        /// leaves the queue is replaced while cars remain. <paramref name="firstPrefab"/> picks which model leads.
+        /// </summary>
+        public void BeginShift(int cars, int firstPrefab)
         {
             if (queueSlots == null || queueSlots.Length == 0 || vehiclePrefabs == null || vehiclePrefabs.Length == 0)
             {
                 Debug.LogWarning("[BorderCheck] Vehicle queue has no slots or vehicle prefabs; no cars will arrive.");
                 return;
             }
-            if (prefillQueue)
-                for (int i = 0; i < queueSlots.Length; i++)
-                    SpawnInto(i, queueSlots[i].position);
-            StartCoroutine(FillQueue());
-            if (autoDemoLoop) StartCoroutine(DemoLoop());
+            _budget = cars;
+            _spawnCount = Mathf.Max(0, firstPrefab);
+            for (int i = 0; i < queueSlots.Length && _budget > 0; i++)
+            {
+                if (prefillQueue) SpawnInto(i, queueSlots[i].position);
+                else DriveToSlot(SpawnInto(i, SpawnPosition), i);
+            }
         }
+
+        private Vector3 SpawnPosition => spawnPoint != null ? spawnPoint.position : queueSlots[queueSlots.Length - 1].position;
 
         /// <summary>Officer lifts the entry barrier: the head car drives in to the inspection stop.</summary>
         public void LiftEntryBarrier()
@@ -107,6 +137,12 @@ namespace BorderCheck.Vehicle
             Debug.Log($"[BorderCheck] Entry barrier lifted for {car.name}");
             StartCoroutine(LiftEntryRoutine(car));
             StartCoroutine(AdvanceQueue());
+            if (_budget > 0)
+            {
+                // The freed back slot is refilled from down the road straight away.
+                var next = SpawnInto(_queue.Count, SpawnPosition);
+                DriveToSlot(next, _queue.Count - 1);
+            }
         }
 
         /// <summary>Officer lifts the exit barrier: the inspected car drives on into the country.</summary>
@@ -152,6 +188,39 @@ namespace BorderCheck.Vehicle
             CurrentVehicle = null;
             Debug.Log($"[BorderCheck] Turned back: {car.name}");
             car.FollowPath(turnBackPath, () => Depart(car));
+        }
+
+        /// <summary>Refuses the car in the pit bay: it crosses north of the stop and leaves down the outbound lane.</summary>
+        public void TurnBackFromPit()
+        {
+            if (!VehicleAtPit) return;
+            var car = PitVehicle;
+            VehicleAtPit = false;
+            PitVehicle = null;
+            Debug.Log($"[BorderCheck] Turned back from the pit: {car.name}");
+            car.FollowPath(pitTurnBackPath, () => Depart(car));
+        }
+
+        /// <summary>Arrests the driver at the stop: the car is driven off to the search hangar and impounded.</summary>
+        public void Arrest()
+        {
+            if (!VehicleAtBooth) return;
+            var car = CurrentVehicle;
+            VehicleAtBooth = false;
+            CurrentVehicle = null;
+            Debug.Log($"[BorderCheck] Arrested at the stop: {car.name}");
+            car.FollowPath(arrestPath, () => Depart(car));
+        }
+
+        /// <summary>Arrests the driver of the car in the pit bay.</summary>
+        public void ArrestFromPit()
+        {
+            if (!VehicleAtPit) return;
+            var car = PitVehicle;
+            VehicleAtPit = false;
+            PitVehicle = null;
+            Debug.Log($"[BorderCheck] Arrested in the pit: {car.name}");
+            car.FollowPath(pitArrestPath, () => Depart(car));
         }
 
         private IEnumerator LiftEntryRoutine(VehiclePathMover car)
@@ -211,20 +280,6 @@ namespace BorderCheck.Vehicle
             }
         }
 
-        private IEnumerator FillQueue()
-        {
-            while (true)
-            {
-                yield return new WaitForSeconds(NextSpawnDelay());
-                if (_queue.Count < queueSlots.Length)
-                {
-                    var start = spawnPoint != null ? spawnPoint.position : queueSlots[queueSlots.Length - 1].position;
-                    var car = SpawnInto(_queue.Count, start);
-                    DriveToSlot(car, _queue.Count - 1);
-                }
-            }
-        }
-
         /// <summary>Instantiates the next prefab at a position facing up the lane and appends it to the queue.</summary>
         private VehiclePathMover SpawnInto(int slot, Vector3 position)
         {
@@ -235,6 +290,8 @@ namespace BorderCheck.Vehicle
             var rot = lookDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(lookDir) : Quaternion.identity;
             var car = Instantiate(prefab, position, rot, transform);
             _queue.Add(car);
+            if (_budget != int.MaxValue) _budget--;
+            OnVehicleSpawned?.Invoke(car);
             if ((position - queueSlots[slot].position).sqrMagnitude < 0.01f) MarkSettled(car);
             return car;
         }
@@ -249,12 +306,6 @@ namespace BorderCheck.Vehicle
         {
             _settled.Add(car);
             if (_queue.Count > 0 && _queue[0] == car) OnVehicleAtEntry?.Invoke(car);
-        }
-
-        private float NextSpawnDelay()
-        {
-            if (config == null) return fallbackSpawnInterval;
-            return UnityEngine.Random.Range(config.minSpawnIntervalSec, config.maxSpawnIntervalSec);
         }
 
         private IEnumerator DemoLoop()

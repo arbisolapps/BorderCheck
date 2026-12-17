@@ -1,69 +1,31 @@
-using System;
 using BorderCheck.Core;
-using BorderCheck.Vehicle;
 using UnityEngine;
 
 namespace BorderCheck.Inspection
 {
-    public class InspectionController : MonoBehaviour
+    /// <summary>
+    /// Scores a decision and books it into the save. A right call pays the base reward; each seized package pays a
+    /// bounty; letting a smuggler in with packages still aboard costs the missed bounty; a wrong call costs a fine.
+    /// </summary>
+    public static class InspectionController
     {
-        [Header("References")]
-        [SerializeField] private GameConfig config;
-        [SerializeField] private NPCDataGenerator npcGenerator;
-        [SerializeField] private InspectionCameraRig cameraRig;
-
-        public NPCData ActiveNpc { get; private set; }
-        public event Action<NPCData> OnInspectionStarted;
-        public event Action<InspectionResult> OnInspectionCompleted;
-
-        public void BeginNextInspection()
+        public static InspectionResult Score(Traveller t, InspectionDecision decision, GameConfig config)
         {
-            int day = SaveManager.Instance != null ? SaveManager.Instance.Data.day : 1;
-            ActiveNpc = npcGenerator.Generate(day);
+            var expected = t.Expected;
+            bool correct = decision == expected;
+            int seized = t.SeizedCount;
+            int total = t.contraband.Count;
+            int missed = decision == InspectionDecision.Approve ? total - seized : 0;
 
-            if (cameraRig != null)
-            {
-                cameraRig.SetPreset(InspectionCameraPreset.DriverWindow);
-            }
-
-            OnInspectionStarted?.Invoke(ActiveNpc);
-        }
-
-        public InspectionResult SubmitDecision(InspectionDecision decision)
-        {
-            if (ActiveNpc == null) return null;
-
-            InspectionDecision expected = ActiveNpc.GetExpectedDecision();
-            bool decisionCorrect = decision == expected;
-
-            int found = 0;
-            foreach (var c in ActiveNpc.contraband)
-            {
-                if (c.confiscated) found++;
-            }
-            int missed = Mathf.Max(0, ActiveNpc.contraband.Count - found);
-
-            int moneyDelta = decisionCorrect
+            int money = correct
                 ? (config ? config.baseCorrectDecisionReward : 120)
                 : -(config ? config.wrongDecisionPenalty : 100);
+            money += seized * (config ? config.rewardPerFoundContraband : 85);
+            money -= missed * (config ? config.penaltyPerMissedContraband : 60);
 
-            moneyDelta += found * (config ? config.rewardPerFoundContraband : 85);
-            moneyDelta -= missed * (config ? config.penaltyPerMissedContraband : 60);
-
-            InspectionRewardTier tier;
-            if (!decisionCorrect)
-            {
-                tier = InspectionRewardTier.Bad;
-            }
-            else if (missed == 0)
-            {
-                tier = InspectionRewardTier.Perfect;
-            }
-            else
-            {
-                tier = InspectionRewardTier.Good;
-            }
-
+            var tier = !correct ? InspectionRewardTier.Bad
+                : seized < total ? InspectionRewardTier.Good
+                : InspectionRewardTier.Perfect;
             int xp = tier switch
             {
                 InspectionRewardTier.Perfect => config ? config.perfectXp : 50,
@@ -71,42 +33,32 @@ namespace BorderCheck.Inspection
                 _ => config ? config.badXp : 10
             };
 
-            var result = new InspectionResult
+            return new InspectionResult
             {
+                travellerName = t.passportName,
                 playerDecision = decision,
                 expectedDecision = expected,
-                foundContrabandCount = found,
-                totalContrabandCount = ActiveNpc.contraband.Count,
-                moneyDelta = moneyDelta,
+                violations = t.violations,
+                seizedContraband = seized,
+                totalContraband = total,
+                moneyDelta = money,
                 xpEarned = xp,
                 tier = tier
             };
-
-            ApplyResultToSave(result, decision);
-
-            if (cameraRig != null)
-            {
-                cameraRig.SetPreset(InspectionCameraPreset.PostOverview);
-            }
-
-            OnInspectionCompleted?.Invoke(result);
-            ActiveNpc = null;
-            return result;
         }
 
-        private static void ApplyResultToSave(InspectionResult result, InspectionDecision decision)
+        /// <summary>Adds the result to the running save (money never drops below zero) and writes it.</summary>
+        public static void Book(InspectionResult result)
         {
-            if (SaveManager.Instance == null || SaveManager.Instance.Data == null) return;
-
-            var save = SaveManager.Instance.Data;
+            var save = SaveManager.Instance != null ? SaveManager.Instance.Data : null;
+            if (save == null) return;
             save.money = Mathf.Max(0, save.money + result.moneyDelta);
             save.experience += result.xpEarned;
             save.totalInspections++;
             save.dailyCheckedCount++;
             if (result.tier == InspectionRewardTier.Perfect) save.perfectInspections++;
-            if (result.foundContrabandCount > 0) save.storedContrabandCount += result.foundContrabandCount;
-            if (decision == InspectionDecision.Arrest) save.storedPrisonersCount++;
-
+            save.storedContrabandCount += result.seizedContraband;
+            if (result.playerDecision == InspectionDecision.Arrest) save.storedPrisonersCount++;
             SaveManager.Instance.Save();
         }
     }

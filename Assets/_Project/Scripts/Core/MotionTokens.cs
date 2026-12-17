@@ -21,14 +21,28 @@ namespace BorderCheck.Core
         public const float NormalExit = 0.14f;
         public const float SlowExit = 0.2f;
 
-        /// <summary>Officer walking pace in metres per second.</summary>
-        public const float WalkSpeed = 2.2f;
+        /// <summary>Officer walking pace in metres per second (full joystick deflection).</summary>
+        public const float WalkSpeed = 2.4f;
 
-        /// <summary>How quickly the walk starts and stops, in metres per second squared.</summary>
-        public const float WalkAcceleration = 6f;
+        /// <summary>Seconds the walk takes to build to full pace, and (shorter) to settle to a stop.</summary>
+        public const float WalkEaseIn = 0.28f;
+        public const float WalkEaseOut = 0.2f;
 
-        /// <summary>Faster, bob-free glide back to the walk point after a close-up inspection.</summary>
-        public const float GlideSpeed = 4f;
+        /// <summary>Stamp slam: the stamp drops onto the paper, then the panel holds a beat so the mark is seen.</summary>
+        public const float StampDrop = 0.12f;
+        public const float StampHold = 0.35f;
+
+        /// <summary>Camera moving into or out of a close-up: cubic ease in-out, start to finish.</summary>
+        public const float CameraBlend = 0.38f;
+
+        /// <summary>Driver's window winding down when the car stops at the booth.</summary>
+        public const float WindowRoll = 0.8f;
+
+        /// <summary>Paper stamp punch: overshoot then settle, and the ink tilt it lands at (degrees).</summary>
+        public const float StampTilt = -6f;
+
+        /// <summary>Cubic ease in-out, for moves between two fixed poses.</summary>
+        public static float EaseInOutCubic(float t) => t < 0.5f ? 4f * t * t * t : 1f - Mathf.Pow(-2f * t + 2f, 3f) / 2f;
 
         /// <summary>Head-bob: one step per this many metres, with this vertical and sideways amplitude.</summary>
         public const float StepLength = 0.75f;

@@ -1,6 +1,7 @@
 using System.IO;
 using BorderCheck.Core;
 using BorderCheck.Player;
+using BorderCheck.Shift;
 using BorderCheck.UI;
 using BorderCheck.Vehicle;
 using BorderCheck.World;
@@ -70,9 +71,13 @@ namespace BorderCheck.EditorTools
             var mats = CreateMaterials();
             var placeholderCar = BuildPlaceholderCar(mats);
             var vehicles = VehiclePrefabs.BuildAll();
+            var contraband = ContrabandProps.BuildAll();
             var volumeProfile = CreateVolumeProfile();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Loaded after the scene switch: opening a new scene unloads unused assets, and font assets loaded
+            // before it come back as dead references that serialise as empty.
+            var faces = TmpSetup.BuildFaces();
 
             var managers = new GameObject("--- MANAGERS ---");
             var lighting = new GameObject("--- LIGHTING & ATMOSPHERE ---");
@@ -81,6 +86,8 @@ namespace BorderCheck.EditorTools
 
             new GameObject("AppBootstrap", typeof(AppBootstrap)).transform.SetParent(managers.transform);
             new GameObject("DeviceQuality", typeof(DeviceQuality)).transform.SetParent(managers.transform);
+            // At the scene root: the save survives scene reloads (DontDestroyOnLoad only works on root objects).
+            new GameObject("SaveManager", typeof(SaveManager));
 
             BuildLighting(lighting.transform, volumeProfile);
             BuildEnvironment(environment.transform, mats, out var entryBarrier, out var exitBarrier);
@@ -100,13 +107,16 @@ namespace BorderCheck.EditorTools
             SetArray(so.FindProperty("pitExitPath"), qp.PitExit);
             SetArray(so.FindProperty("departPath"), qp.Depart);
             SetArray(so.FindProperty("turnBackPath"), qp.TurnBack);
+            SetArray(so.FindProperty("pitTurnBackPath"), qp.PitTurnBack);
+            SetArray(so.FindProperty("arrestPath"), qp.Arrest);
+            SetArray(so.FindProperty("pitArrestPath"), qp.PitArrest);
             so.FindProperty("entryBarrier").objectReferenceValue = entryBarrier;
             so.FindProperty("exitBarrier").objectReferenceValue = exitBarrier;
             so.FindProperty("autoDemoLoop").boolValue = false;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var cam = Object.FindAnyObjectByType<InspectionCameraRig>();
-            BuildOfficer(paths.transform, managers.transform, cam, queue);
+            var officer = BuildOfficer(paths.transform, managers.transform, cam);
             var rain = BuildRain(cam.transform, mats);
             var weather = new GameObject("Weather").AddComponent<WeatherController>();
             weather.transform.SetParent(managers.transform);
@@ -115,6 +125,7 @@ namespace BorderCheck.EditorTools
             weatherSo.ApplyModifiedPropertiesWithoutUndo();
 
             BuildShiftAtmosphere(managers.transform, lighting.transform, environment.transform, weather, mats);
+            BuildShift(managers.transform, queue, Object.FindAnyObjectByType<ShiftAtmosphereController>(), officer, faces, contraband);
             var showcase = new GameObject("Milestone1Showcase", typeof(Showcase.FpsOverlay)).AddComponent<Showcase.Milestone1Showcase>();
             showcase.transform.SetParent(managers.transform);
             var showSo = new SerializedObject(showcase);
@@ -127,6 +138,23 @@ namespace BorderCheck.EditorTools
             var creditsSo = new SerializedObject(creditsScreen);
             creditsSo.FindProperty("credits").objectReferenceValue = CreditsImporter.Build();
             creditsSo.ApplyModifiedPropertiesWithoutUndo();
+            var gameUi = Object.FindAnyObjectByType<UI.GameUi>();
+            if (gameUi != null)
+            {
+                var gameUiSo = new SerializedObject(gameUi);
+                gameUiSo.FindProperty("credits").objectReferenceValue = creditsScreen;
+                gameUiSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // The shift's fonts must survive into the saved scene: every shot of the last device run fell back to
+            // the default face because these references serialised empty.
+            if (gameUi != null)
+            {
+                var check = new SerializedObject(gameUi);
+                foreach (var face in new[] { "hudFont", "hudFontBold", "paperFont", "paperFontBold" })
+                    if (check.FindProperty(face).objectReferenceValue == null)
+                        throw new System.InvalidOperationException($"[BorderCheck] GameUi.{face} is empty after wiring; the scene would ship with the fallback font.");
+            }
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -1503,9 +1531,42 @@ namespace BorderCheck.EditorTools
             pitLight.transform.position = new Vector3(pc.x, -0.45f, pc.y);
             pitLight.type = LightType.Point;
             pitLight.color = Amber;
-            pitLight.intensity = 4.5f;
+            pitLight.intensity = 1.6f;
             pitLight.range = 6.5f;
             pitLight.shadows = LightShadows.None;
+            // Phones light each object with at most 4 extra lights; "important" puts the pit lamps ahead of the
+            // car's own headlights, or the underside renders black on device.
+            pitLight.renderMode = LightRenderMode.ForcePixel;
+
+            // Work lights for the underside: a lamp on the pit floor at the entry end aimed up along the car, and a
+            // warm strip low on the west wall. Dim at level 0; hangar upgrades brighten them (PitWorkLight).
+            var work = new GameObject("PitWorkLight").transform;
+            work.SetParent(bay, false);
+            var upLamp = new GameObject("UnderLamp").AddComponent<Light>();
+            upLamp.transform.SetParent(work, false);
+            upLamp.transform.position = new Vector3(pc.x, -depth + 0.25f, PitMin.y + 0.5f);
+            upLamp.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 1f, 0.3f), Vector3.forward);
+            upLamp.type = LightType.Spot;
+            upLamp.spotAngle = 120f;
+            upLamp.innerSpotAngle = 70f;
+            upLamp.color = new Color(1f, 0.82f, 0.6f);
+            upLamp.intensity = 4f;
+            upLamp.range = 4.5f;
+            upLamp.shadows = LightShadows.None;
+            upLamp.renderMode = LightRenderMode.ForcePixel;
+            Box("WorkStrip", work, new Vector3(PitMin.x + 0.015f, -depth + 0.55f, pc.y), new Vector3(0.03f, 0.05f, ps.y - 0.6f), m.BoothGlow, castShadows: false);
+            var strip = new GameObject("StripLight").AddComponent<Light>();
+            strip.transform.SetParent(work, false);
+            strip.transform.position = new Vector3(PitMin.x + 0.12f, -depth + 0.6f, pc.y);
+            strip.type = LightType.Point;
+            strip.color = Amber;
+            strip.intensity = 0.35f;
+            strip.range = 3f;
+            strip.shadows = LightShadows.None;
+            var workLight = work.gameObject.AddComponent<PitWorkLight>();
+            var workSo = new SerializedObject(workLight);
+            SetArray(workSo.FindProperty("lamps"), new Object[] { upLamp, strip, pitLight });
+            workSo.ApplyModifiedPropertiesWithoutUndo();
 
             var sign = new GameObject("Sign_Inspection").transform;
             sign.SetParent(bay);
@@ -1749,7 +1810,7 @@ namespace BorderCheck.EditorTools
         private sealed class QueuePaths
         {
             public Transform Spawn;
-            public Transform[] Slots, Enter, LetIn, Pit, PitExit, Depart, TurnBack;
+            public Transform[] Slots, Enter, LetIn, Pit, PitExit, Depart, TurnBack, PitTurnBack, Arrest, PitArrest;
         }
 
         private static QueuePaths BuildPathsAndCamera(Transform parent)
@@ -1790,6 +1851,38 @@ namespace BorderCheck.EditorTools
                 ("P5_Despawn", new Vector3(-5.7f, 0f, -95f)),
             });
 
+            // Refused from the pit: pull forward, swing across the inbound lane north of the stop (short of the exit
+            // barrier) and leave by the same U-turn round the island.
+            qp.PitTurnBack = Path(parent, "Waypoints_PitTurnBack", new[]
+            {
+                ("P0_PullForward", new Vector3(pit.x + 0.2f, 0f, pit.y + 4.0f)),
+                ("P1_Swing", new Vector3(4.2f, 0f, pit.y + 5.2f)),
+                ("P2_Cross", new Vector3(1.2f, 0f, pit.y + 3.4f)),
+                ("P3_UTurn", new Vector3(-2.2f, 0f, 9.0f)),
+                ("P4_Outbound", new Vector3(-5.0f, 0f, 6f)),
+                ("P5_Outbound", new Vector3(-5.7f, 0f, 0f)),
+                ("P6_Despawn", new Vector3(-5.7f, 0f, -95f)),
+            });
+            // Arrested cars are driven across the yard to the search hangar's shutter and impounded there.
+            var shutter = GameObject.Find("HangarShutter");
+            Vector3 apron = shutter != null ? new Vector3(shutter.transform.position.x - 2.4f, 0f, shutter.transform.position.z) : new Vector3(11.5f, 0f, -2.5f);
+            qp.Arrest = Path(parent, "Waypoints_Arrest", new[]
+            {
+                ("P0_PullForward", new Vector3(LaneX + 0.5f, 0f, 4.4f)),
+                ("P1_TurnRight", new Vector3(5.2f, 0f, 4.0f)),
+                ("P2_Yard", new Vector3(8.4f, 0f, 0.6f)),
+                ("P3_Apron", new Vector3(apron.x - 1.4f, 0f, apron.z + 0.5f)),
+                ("P4_Shutter", apron),
+            });
+            qp.PitArrest = Path(parent, "Waypoints_PitArrest", new[]
+            {
+                ("P0_PullForward", new Vector3(pit.x + 0.3f, 0f, pit.y + 3.6f)),
+                ("P1_TurnRight", new Vector3(9.8f, 0f, pit.y + 2.4f)),
+                ("P2_Verge", new Vector3(10.4f, 0f, 3.5f)),
+                ("P3_Apron", new Vector3(apron.x - 0.6f, 0f, apron.z + 1.0f)),
+                ("P4_Shutter", apron),
+            });
+
             var anchorsRoot = new GameObject("CameraAnchors").transform;
             anchorsRoot.SetParent(parent);
             // The officer's standing spot on the island beside the stop, looking down the lane at the queue.
@@ -1798,6 +1891,8 @@ namespace BorderCheck.EditorTools
             var hood = Anchor(anchorsRoot, "Hood", new Vector3(LaneX, 2.3f, 5f), new Vector3(LaneX, 0.8f, 2.1f));
             var trunk = Anchor(anchorsRoot, "Trunk", new Vector3(LaneX, 2.1f, -4.6f), new Vector3(LaneX, 0.8f, -1.6f));
             var cargo = Anchor(anchorsRoot, "CargoBay", new Vector3(LaneX + 3f, 2.6f, -2.4f), new Vector3(LaneX, 1.0f, 0.3f));
+            // Down in the pit at its entry end, low, looking up about 32 degrees along the car's underside.
+            var pitView = Anchor(anchorsRoot, "PitUnderside", new Vector3(pit.x, -0.9f, PitMin.y + 0.15f), new Vector3(pit.x, 0.35f, pit.y - 0.2f));
 
             var camGo = new GameObject("MainCamera");
             camGo.tag = "MainCamera";
@@ -1818,139 +1913,204 @@ namespace BorderCheck.EditorTools
             so.FindProperty("hoodAnchor").objectReferenceValue = hood;
             so.FindProperty("trunkAnchor").objectReferenceValue = trunk;
             so.FindProperty("cargoBayAnchor").objectReferenceValue = cargo;
+            so.FindProperty("pitAnchor").objectReferenceValue = pitView;
             so.ApplyModifiedPropertiesWithoutUndo();
             return qp;
         }
 
-        // ---------------------------------------------------------------- officer (tap-to-walk)
+        // ---------------------------------------------------------------- officer (joystick + hotspots)
 
-        /// <summary>
-        /// Walk points of the post and the officer's controls: the walk graph with ground markers, tap-to-walk and
-        /// look-drag on the camera, the camera mode director, and the context action bar. Every leg between linked
-        /// points is a straight line kept clear of props (hidden waypoints route round the booth and barrier housing).
-        /// </summary>
-        private static void BuildOfficer(Transform parent, Transform managers, InspectionCameraRig rig, VehicleQueueController queue)
+        private sealed class OfficerParts
         {
-            var root = new GameObject("WalkGraph").transform;
-            root.SetParent(parent);
-            var markerMat = Transparent("M_WalkMarker", "Universal Render Pipeline/Unlit", new Color(1f, 0.682f, 0.322f, 0.75f), WalkRingTexture());
-            Vector2 pit = (PitMin + PitMax) * 0.5f;
-
-            var specs = new (string name, WalkPointKind kind, string label, Vector3 pos, Vector3 look)[]
-            {
-                ("DriverWindow", WalkPointKind.DriverWindow, "Driver's window", new Vector3(-0.6f, 0.2f, 0.6f), new Vector3(1.6f, 1.1f, 0.1f)),
-                ("CarFront", WalkPointKind.CarFront, "Front of the car", new Vector3(LaneX, 0f, 4.6f), new Vector3(LaneX, 0.7f, 1.8f)),
-                ("CarRear", WalkPointKind.CarRear, "Back of the car", new Vector3(LaneX, 0f, -4.0f), new Vector3(LaneX, 0.8f, -1.2f)),
-                ("EntryLever", WalkPointKind.EntryLever, "Entry barrier", new Vector3(4.35f, 0f, EntryZ + 1f), new Vector3(LaneX, 1.0f, EntryZ - 4f)),
-                ("Booth", WalkPointKind.Booth, "Guard booth", new Vector3(-1.45f, 0.2f, 0.1f), new Vector3(2.2f, 1.2f, 0.8f)),
-                ("Kiosk", WalkPointKind.Kiosk, "Kiosk", new Vector3(7.8f, 0f, -18.9f), new Vector3(10.2f, 1.3f, -20f)),
-                ("Impound", WalkPointKind.Impound, "Impound lot", new Vector3(11f, 0f, -5.5f), new Vector3(16f, 0.8f, -5.5f)),
-                ("Office", WalkPointKind.Office, "Customs office", new Vector3(12.3f, 0f, 8f), new Vector3(14f, 1.6f, 10f)),
-                ("PitSide", WalkPointKind.PitSide, "Pit bay", new Vector3(pit.x + 1.5f, 0.06f, pit.y), new Vector3(pit.x, 0.3f, pit.y)),
-                ("ExitLever", WalkPointKind.ExitLever, "Exit barrier", new Vector3(5.3f, 0f, ExitZ - 2.6f), new Vector3(LaneX, 1.1f, ExitZ - 10f)),
-                ("Corner_BoothYard", WalkPointKind.Waypoint, null, new Vector3(5f, 0f, -6.4f), Vector3.zero),
-                ("Corner_BoothBackN", WalkPointKind.Waypoint, null, new Vector3(8.7f, 0f, -6.6f), Vector3.zero),
-                ("Corner_BoothDoor", WalkPointKind.Waypoint, null, new Vector3(8.7f, 0f, EntryZ + 1.9f), Vector3.zero),
-                ("Corner_VergeSouth", WalkPointKind.Waypoint, null, new Vector3(6.3f, 0f, EntryZ - 0.9f), Vector3.zero),
-            };
-            var links = new (string, string)[]
-            {
-                ("DriverWindow", "CarFront"), ("DriverWindow", "CarRear"),
-                ("CarRear", "EntryLever"), ("CarRear", "Corner_BoothYard"),
-                ("Corner_BoothYard", "EntryLever"), ("Corner_BoothYard", "Corner_BoothBackN"), ("Corner_BoothYard", "Impound"),
-                ("Corner_BoothBackN", "Corner_BoothDoor"), ("Corner_BoothDoor", "Booth"),
-                ("EntryLever", "Corner_VergeSouth"), ("Corner_VergeSouth", "Kiosk"),
-                ("Impound", "Office"), ("Office", "PitSide"),
-                ("CarFront", "PitSide"), ("CarFront", "ExitLever"), ("PitSide", "ExitLever"),
-            };
-
-            var points = new System.Collections.Generic.Dictionary<string, WalkPoint>();
-            foreach (var spec in specs)
-            {
-                var go = new GameObject("WalkPoint_" + spec.name);
-                go.transform.SetParent(root);
-                go.transform.position = spec.pos;
-                points[spec.name] = go.AddComponent<WalkPoint>();
-            }
-            foreach (var spec in specs)
-            {
-                var point = points[spec.name];
-                var so = new SerializedObject(point);
-                so.FindProperty("kind").enumValueIndex = (int)spec.kind;
-                so.FindProperty("label").stringValue = spec.label ?? "";
-                so.FindProperty("lookTarget").vector3Value = spec.look;
-                var neighbours = new System.Collections.Generic.List<Object>();
-                foreach (var (a, b) in links)
-                {
-                    if (a == spec.name) neighbours.Add(points[b]);
-                    else if (b == spec.name) neighbours.Add(points[a]);
-                }
-                SetArray(so.FindProperty("neighbours"), neighbours.ToArray());
-                if (spec.kind != WalkPointKind.Waypoint)
-                {
-                    var marker = Quad("Marker", point.transform, new Vector3(0f, 0.03f, 0f), new Vector2(1.1f, 1.1f), 0f, markerMat);
-                    marker.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    MakeDynamic(marker.transform);
-                    so.FindProperty("marker").objectReferenceValue = marker;
-                }
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
-
-            var graph = root.gameObject.AddComponent<WalkGraph>();
-            var graphSo = new SerializedObject(graph);
-            var all = new Object[specs.Length];
-            for (int i = 0; i < specs.Length; i++) all[i] = points[specs[i].name];
-            SetArray(graphSo.FindProperty("points"), all);
-            graphSo.FindProperty("startPoint").objectReferenceValue = points["DriverWindow"];
-            graphSo.ApplyModifiedPropertiesWithoutUndo();
-
-            var camGo = rig.gameObject;
-            camGo.AddComponent<LookDragInput>();
-            var walker = camGo.AddComponent<TapToWalkController>();
-            var walkerSo = new SerializedObject(walker);
-            walkerSo.FindProperty("graph").objectReferenceValue = graph;
-            walkerSo.FindProperty("viewCamera").objectReferenceValue = camGo.GetComponent<Camera>();
-            walkerSo.ApplyModifiedPropertiesWithoutUndo();
-
-            var officer = new GameObject("Officer").transform;
-            officer.SetParent(managers);
-            var director = officer.gameObject.AddComponent<CameraModeDirector>();
-            var directorSo = new SerializedObject(director);
-            directorSo.FindProperty("walker").objectReferenceValue = walker;
-            directorSo.FindProperty("rig").objectReferenceValue = rig;
-            directorSo.ApplyModifiedPropertiesWithoutUndo();
-            var view = officer.gameObject.AddComponent<ActionBarView>();
-            var actions = officer.gameObject.AddComponent<OfficerActions>();
-            var actionsSo = new SerializedObject(actions);
-            actionsSo.FindProperty("queue").objectReferenceValue = queue;
-            actionsSo.FindProperty("walker").objectReferenceValue = walker;
-            actionsSo.FindProperty("director").objectReferenceValue = director;
-            actionsSo.FindProperty("view").objectReferenceValue = view;
-            actionsSo.ApplyModifiedPropertiesWithoutUndo();
+            public OfficerMotor Motor;
+            public CameraModeDirector Director;
+            public ActionBarView View;
+            public OfficerActions Actions;
+            public InspectionTorch Torch;
+            public Transform EntryLever, Desk, PitSide;
         }
 
-        /// <summary>Soft amber ring with a faint fill, drawn additively on the ground under each walk point.</summary>
-        private static Texture2D WalkRingTexture()
+        /// <summary>
+        /// The officer on foot: a <see cref="CharacterController"/> body moved by the left-thumb joystick and turned by
+        /// right-half look-drag on the camera, invisible colliders that keep it inside the compound and out of the
+        /// buildings, the camera mode director, the ground points of the fixed hotspots and the context action bar.
+        /// It starts on the island beside the booth, facing the entry barrier lever.
+        /// </summary>
+        private static OfficerParts BuildOfficer(Transform parent, Transform managers, InspectionCameraRig rig)
         {
-            string path = Root + "/Art/Textures/Generated/T_WalkRing.png";
-            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (existing != null) return existing;
+            BuildOfficerBounds(parent);
 
-            const int size = 128;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
+            var spots = new GameObject("Hotspots").transform;
+            spots.SetParent(parent);
+            Vector2 pit = (PitMin + PitMax) * 0.5f;
+            var parts = new OfficerParts
             {
-                float r = new Vector2(x - (size - 1) / 2f, y - (size - 1) / 2f).magnitude / (size / 2f);
-                float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.8f) / 0.09f);
-                float fill = r < 0.8f ? 0.12f : 0f;
-                float a = Mathf.Max(Mathf.SmoothStep(0f, 1f, ring), fill) * (r < 0.98f ? 1f : 0f);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                // On the lane side of the barrier housing and a step back from it, so facing the queue the beacon
+                // sits at the right edge of the view instead of in the lower middle.
+                EntryLever = Point(spots, "Hotspot_EntryLever", new Vector3(3.95f, 0f, EntryZ + 1.6f)),
+                Desk = Point(spots, "Hotspot_BoothDesk", new Vector3(-1.2f, 0f, -2.55f)),
+                PitSide = Point(spots, "Hotspot_PitSide", new Vector3(pit.x + 1.5f, 0f, pit.y)),
+            };
+
+            var camGo = rig.gameObject;
+            var look = camGo.AddComponent<LookDragInput>();
+            var lookSo = new SerializedObject(look);
+            lookSo.FindProperty("pitchLimit").floatValue = 50f;
+            lookSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var officer = new GameObject("Officer");
+            officer.transform.SetParent(managers);
+            officer.transform.SetPositionAndRotation(new Vector3(0.45f, 0f, -2.7f), Quaternion.Euler(0f, 160f, 0f));
+            var body = officer.AddComponent<CharacterController>();
+            body.radius = 0.3f;
+            body.height = 1.7f;
+            body.center = new Vector3(0f, 0.85f, 0f);
+            body.stepOffset = 0.2f;
+            body.skinWidth = 0.03f;
+            body.minMoveDistance = 0f;
+            var joystick = officer.AddComponent<VirtualJoystick>();
+            parts.Motor = officer.AddComponent<OfficerMotor>();
+            var motorSo = new SerializedObject(parts.Motor);
+            motorSo.FindProperty("viewCamera").objectReferenceValue = camGo.transform;
+            motorSo.FindProperty("look").objectReferenceValue = look;
+            motorSo.FindProperty("joystick").objectReferenceValue = joystick;
+            motorSo.ApplyModifiedPropertiesWithoutUndo();
+
+            parts.Director = officer.AddComponent<CameraModeDirector>();
+            var directorSo = new SerializedObject(parts.Director);
+            directorSo.FindProperty("officer").objectReferenceValue = parts.Motor;
+            directorSo.FindProperty("rig").objectReferenceValue = rig;
+            directorSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Hand torch on the camera for close-ups. "Important" so it is never dropped by the phone's limit of four
+            // extra lights per object, which left the car's underside black.
+            var torchLight = new GameObject("InspectionTorch").AddComponent<Light>();
+            torchLight.transform.SetParent(camGo.transform, false);
+            torchLight.transform.localPosition = new Vector3(0.12f, -0.08f, 0f);
+            torchLight.type = LightType.Spot;
+            torchLight.spotAngle = 62f;
+            torchLight.innerSpotAngle = 30f;
+            torchLight.color = new Color(1f, 0.93f, 0.82f);
+            torchLight.intensity = 2.4f;
+            torchLight.range = 6f;
+            torchLight.shadows = LightShadows.None;
+            torchLight.renderMode = LightRenderMode.ForcePixel;
+            parts.Torch = torchLight.gameObject.AddComponent<InspectionTorch>();
+            var torchSo = new SerializedObject(parts.Torch);
+            torchSo.FindProperty("director").objectReferenceValue = parts.Director;
+            torchSo.ApplyModifiedPropertiesWithoutUndo();
+
+            parts.View = officer.AddComponent<ActionBarView>();
+            parts.Actions = officer.AddComponent<OfficerActions>();
+            return parts;
+        }
+
+        /// <summary>
+        /// Invisible walls for the officer (scene props carry no colliders): the compound edge from the outbound verge
+        /// to the compound's east side and from the queue road to the border fence, the booth, the pit, the canopy
+        /// columns, the impound lot and each building by its rendered bounds.
+        /// </summary>
+        private static void BuildOfficerBounds(Transform parent)
+        {
+            var root = new GameObject("OfficerBounds").transform;
+            root.SetParent(parent);
+            void Wall(string name, Vector3 centre, Vector3 size)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(root);
+                go.transform.position = centre;
+                go.AddComponent<BoxCollider>().size = size;
             }
-            File.WriteAllBytes(path, tex.EncodeToPNG());
-            Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(path);
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+
+            const float west = -8.5f, east = 22f, south = -30.5f;
+            float north = FenceZ - 0.6f;
+            Wall("Edge_West", new Vector3(west, 1f, (south + north) * 0.5f), new Vector3(0.4f, 2f, north - south));
+            Wall("Edge_East", new Vector3(east, 1f, (south + north) * 0.5f), new Vector3(0.4f, 2f, north - south));
+            Wall("Edge_South", new Vector3((west + east) * 0.5f, 1f, south), new Vector3(east - west, 2f, 0.4f));
+            Wall("Edge_North", new Vector3((west + east) * 0.5f, 1f, north), new Vector3(east - west, 2f, 0.4f));
+
+            Wall("Booth", new Vector3(-1.65f, 1f, 0.3f), new Vector3(3.0f, 2f, 4.2f));
+            Vector2 pitMid = (PitMin + PitMax) * 0.5f, pitSize = PitMax - PitMin;
+            Wall("Pit", new Vector3(pitMid.x, 1f, pitMid.y), new Vector3(pitSize.x + 0.3f, 2f, pitSize.y + 0.3f));
+            foreach (var (x, z) in new[] { (-3.35f, -2.25f), (-3.35f, 2.85f), (4.35f, -2.25f), (4.35f, 2.85f) })
+                Wall("CanopyColumn", new Vector3(x, 1f, z), new Vector3(0.56f, 2f, 0.56f));
+            Wall("ImpoundLot", new Vector3(16f, 1f, -12.5f), new Vector3(8.2f, 2f, 9.2f));
+
+            foreach (var name in new[] { "CustomsOffice", "SearchHangar", "DetentionBlock", "StaffTrailer", "Kiosk" })
+            {
+                var go = GameObject.Find(name);
+                if (go == null)
+                {
+                    Debug.LogWarning($"[BorderCheck] Officer bounds: no '{name}' in the scene");
+                    continue;
+                }
+                var b = PolyHavenProps.WorldBounds(go.GetComponentsInChildren<Renderer>());
+                Wall("Building_" + name, new Vector3(b.center.x, 1f, b.center.z), new Vector3(b.size.x, 2f, b.size.z));
+            }
+        }
+
+        /// <summary>
+        /// The shift and its screens: the save, the shift director (decree, drivers, decisions), the TextMeshPro UI,
+        /// and the hotspot actions that connect the officer to them.
+        /// </summary>
+        private static void BuildShift(Transform managers, VehicleQueueController queue, ShiftAtmosphereController atmosphere,
+            OfficerParts officer, TmpSetup.Faces faces, GameObject[] contraband)
+        {
+            var shift = new GameObject("Shift").AddComponent<ShiftController>();
+            shift.transform.SetParent(managers);
+            var shiftSo = new SerializedObject(shift);
+            shiftSo.FindProperty("queue").objectReferenceValue = queue;
+            shiftSo.FindProperty("atmosphere").objectReferenceValue = atmosphere;
+            shiftSo.FindProperty("plateFont").objectReferenceValue = faces.PaperBold;
+            shiftSo.FindProperty("plateBacking").objectReferenceValue = Flat("M_PlateCard", new Color(0.86f, 0.85f, 0.8f), 0.3f);
+            SetArray(shiftSo.FindProperty("contrabandProps"), contraband);
+            shiftSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var ui = new GameObject("GameUi").AddComponent<GameUi>();
+            ui.transform.SetParent(managers);
+            var uiSo = new SerializedObject(ui);
+            uiSo.FindProperty("hudFont").objectReferenceValue = faces.Hud;
+            uiSo.FindProperty("hudFontBold").objectReferenceValue = faces.HudBold;
+            uiSo.FindProperty("paperFont").objectReferenceValue = faces.Paper;
+            uiSo.FindProperty("paperFontBold").objectReferenceValue = faces.PaperBold;
+            uiSo.FindProperty("shift").objectReferenceValue = shift;
+            uiSo.FindProperty("director").objectReferenceValue = officer.Director;
+            uiSo.FindProperty("officer").objectReferenceValue = officer.Motor;
+            uiSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var actionsSo = new SerializedObject(officer.Actions);
+            actionsSo.FindProperty("queue").objectReferenceValue = queue;
+            actionsSo.FindProperty("shift").objectReferenceValue = shift;
+            actionsSo.FindProperty("director").objectReferenceValue = officer.Director;
+            actionsSo.FindProperty("officer").objectReferenceValue = officer.Motor;
+            actionsSo.FindProperty("view").objectReferenceValue = officer.View;
+            actionsSo.FindProperty("ui").objectReferenceValue = ui;
+            actionsSo.FindProperty("torch").objectReferenceValue = officer.Torch;
+            actionsSo.FindProperty("entryLever").objectReferenceValue = officer.EntryLever;
+            actionsSo.FindProperty("deskSpot").objectReferenceValue = officer.Desk;
+            actionsSo.FindProperty("pitSpot").objectReferenceValue = officer.PitSide;
+            actionsSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // Development smoke test; does nothing without the -autoplay launch argument.
+            var auto = shift.gameObject.AddComponent<ShiftAutoPlay>();
+            var autoSo = new SerializedObject(auto);
+            autoSo.FindProperty("shift").objectReferenceValue = shift;
+            autoSo.FindProperty("queue").objectReferenceValue = queue;
+            autoSo.FindProperty("ui").objectReferenceValue = ui;
+            autoSo.FindProperty("director").objectReferenceValue = officer.Director;
+            autoSo.FindProperty("officer").objectReferenceValue = officer.Motor;
+            autoSo.FindProperty("entryLever").objectReferenceValue = officer.EntryLever;
+            autoSo.FindProperty("pitSpot").objectReferenceValue = officer.PitSide;
+            autoSo.FindProperty("actions").objectReferenceValue = officer.Actions;
+            autoSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Transform Point(Transform parent, string name, Vector3 position)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent);
+            t.position = position;
+            return t;
         }
 
         private static Transform[] Path(Transform parent, string name, (string, Vector3)[] points)

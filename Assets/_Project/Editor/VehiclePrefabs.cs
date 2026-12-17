@@ -207,14 +207,16 @@ namespace BorderCheck.EditorTools
 
                 Transform cargo = null;
                 if (spec.CargoBox) cargo = BuildCargoBox(spec, root.transform, clone.transform, body);
+                BuildStashSpots(spec, root.transform, new[] { hood, trunk, cargo }, body);
+                BuildPlateMounts(spec, root.transform, body);
 
                 Vector3? steering = FindPartCentre(clone.transform, "steering");
                 BuildAnchors(spec, root.transform, body, hood, trunk, steering);
 
                 var mud = BuildMudLayer(spec, root.transform, renderers, kinds, wheelGroups, wheelPivots, wheelRadius, body);
 
-                BuildHeadlights(root.transform, body);
-                BuildTaillights(root.transform, body);
+                BuildHeadlights(spec, root.transform, body);
+                BuildTaillights(spec, root.transform, body);
                 BuildContactShadow(root.transform, body);
                 BuildExhaustVapor(root.transform, body);
                 BuildDriverSilhouette(spec, root.transform, body, steering);
@@ -417,7 +419,8 @@ namespace BorderCheck.EditorTools
                 case Kind.Lights: smoothness = 0.85f; metallic = 0f; break;
                 case Kind.Badges: smoothness = 0.65f; metallic = 0.5f; break;
                 case Kind.Plate: smoothness = 0.35f; metallic = 0f; break;
-                case Kind.Bottom: smoothness = 0.1f; metallic = 0f; tint = new Color(0.2f, 0.2f, 0.2f); break;
+                // Grimy but light enough that the pit lamps and the torch pick out axles, exhaust and tank.
+                case Kind.Bottom: smoothness = 0.25f; metallic = 0.15f; tint = new Color(0.38f, 0.37f, 0.35f); break;
                 case Kind.Interior: smoothness = 0.22f; metallic = 0f; tint = new Color(0.42f, 0.4f, 0.38f); break;
                 default: smoothness = 0.35f; metallic = 0f; break;
             }
@@ -687,6 +690,15 @@ namespace BorderCheck.EditorTools
                 if (parts.Any(p => t == p || t.IsChildOf(p))) continue;
                 if (TryBounds(t, out var bb) && near.Contains(bb.center)) parts.Add(t);
             }
+            // A number plate mounted on a tailgate swings up with it. The test is tight (plate centre within the
+            // lid's own outline), so a plate on the bumper just under a saloon's boot lid stays on the body.
+            Bounds onLid = lid;
+            onLid.Expand(new Vector3(0.04f, 0.04f, 0.2f));
+            foreach (var t in FindParts(clone, n => n.Contains("numberplate")))
+            {
+                if (parts.Any(p => t == p || t.IsChildOf(p))) continue;
+                if (TryBounds(t, out var pb) && onLid.Contains(pb.center)) parts.Add(t);
+            }
             renderers = parts.SelectMany(p => p.GetComponentsInChildren<Renderer>(true)).Distinct().ToList();
             lid = BoundsOf(renderers);
 
@@ -763,30 +775,82 @@ namespace BorderCheck.EditorTools
             if (steering.HasValue && steering.Value.x > body.center.x)
                 Debug.LogWarning($"[BorderCheck] {spec.Name}: steering wheel is on the right-hand side; the driver-window anchor stays on the left (booth) side.");
 
-            // Driver window: outside the left (booth) side, at head height, looking at the driver.
-            Anchor(root, "CamAnchor_Window",
-                new Vector3(body.min.x - 1.1f, headY + 0.1f, driverZ - 0.4f),
-                new Vector3(Mathf.Min(driverX, body.center.x), headY - 0.05f, driverZ));
+            // Driver window: outside the left (booth) side, a touch above the window's middle and 0.8 m out from
+            // the glass (further out, the wide lens takes in the whole side of the car and the driver is lost),
+            // pitched gently down (10 degrees) at the driver's face and chest. Aimed slightly towards the
+            // back seat so the driver sits left of centre, clear of the action bar along the bottom.
+            var glass = FindDriverGlass(root, body);
+            float windowY = headY - 0.1f, glassX = body.min.x;
+            if (glass != null && TryBounds(glass, out var gb))
+            {
+                // The glass part runs down inside the door; the opening is its top part, so take its middle from there.
+                windowY = Mathf.Max(gb.center.y, gb.max.y - 0.2f);
+                glassX = gb.min.x;
+            }
+            var windowCam = new Vector3(glassX - 0.8f, windowY + 0.08f, driverZ - 0.1f);
+            var windowAim = new Vector3(Mathf.Min(driverX, body.center.x), 0f, driverZ - 0.35f);
+            windowAim.y = windowCam.y - Mathf.Tan(10f * Mathf.Deg2Rad) * Vector2.Distance(new Vector2(windowCam.x, windowCam.z), new Vector2(windowAim.x, windowAim.z));
+            Anchor(root, "CamAnchor_Window", windowCam, windowAim);
+            if (glass != null) root.gameObject.AddComponent<DriverWindowGlass>().Configure(glass);
+            else Debug.Log($"[BorderCheck] {spec.Name}: no separate driver glass; the window stays as modelled.");
 
             float frontZ = body.max.z;
             float rearZ = body.min.z;
 
+            // Bonnet and boot: standing eye height at the front-left and rear-left quarters (booth side), looking
+            // down about 33 degrees into the open bay. The lid hinges on the far side of the bay, so it never sits
+            // between the camera and what is inside.
             Vector3 hoodCentre = new Vector3(body.center.x, body.min.y + Mathf.Min(1.0f, height * 0.55f), frontZ - 0.8f);
-            if (hood != null && TryBounds(hood, out var hb)) hoodCentre = hb.center;
-            Anchor(root, "CamAnchor_Hood",
-                new Vector3(body.center.x, hoodCentre.y + 1.6f, frontZ + 1.1f),
-                hoodCentre);
+            if (hood != null && TryBounds(hood, out var hb)) hoodCentre = new Vector3(hb.center.x, hb.min.y - 0.1f, hb.center.z);
+            Anchor(root, "CamAnchor_Hood", QuarterView(hoodCentre, frontZ, +1f), hoodCentre);
 
             Vector3 trunkCentre = new Vector3(body.center.x, body.min.y + Mathf.Min(1.0f, height * 0.55f), rearZ + 0.6f);
-            if (trunk != null && TryBounds(trunk, out var tb)) trunkCentre = tb.center;
-            Anchor(root, "CamAnchor_Trunk",
-                new Vector3(body.center.x, trunkCentre.y + 1.7f, rearZ - 1.2f),
-                trunkCentre);
+            if (trunk != null && TryBounds(trunk, out var tb)) trunkCentre = new Vector3(tb.center.x, tb.min.y - 0.1f, tb.center.z);
+            // Aimed a little below and behind the bay, so the rear plate sits higher in the frame, clear of the
+            // action bar along the bottom, while the open boot still fills the middle.
+            var trunkAim = trunkCentre + new Vector3(0f, -0.22f, -0.18f);
+            Anchor(root, "CamAnchor_Trunk", QuarterView(trunkCentre, rearZ, -1f), trunkAim);
 
             // Cargo bay: further back and higher so a tall load area stays in frame.
             Anchor(root, "CamAnchor_Cargo",
                 new Vector3(body.center.x, Mathf.Max(body.max.y, 1.8f) + 0.9f, rearZ - 2.2f),
                 new Vector3(body.center.x, body.min.y + 1.0f, rearZ + 1.0f));
+        }
+
+        /// <summary>Officer eye height, from where the bonnet and boot close-ups look.</summary>
+        private const float CloseUpEye = 1.62f;
+
+        /// <summary>
+        /// A standing spot at the front (<paramref name="end"/> +1) or back (-1) left quarter that looks down about
+        /// 33 degrees at <paramref name="bay"/>, pushed out if needed so it stays clear of the bodywork.
+        /// </summary>
+        private static Vector3 QuarterView(Vector3 bay, float endZ, float end)
+        {
+            const float yaw = 32f;
+            float drop = Mathf.Max(0.3f, CloseUpEye - bay.y);
+            float reach = drop / Mathf.Tan(33f * Mathf.Deg2Rad);
+            float clear = Mathf.Abs(endZ - bay.z) / Mathf.Cos(yaw * Mathf.Deg2Rad) + 0.45f;
+            reach = Mathf.Max(reach, clear);
+            var dir = new Vector3(-Mathf.Sin(yaw * Mathf.Deg2Rad), 0f, end * Mathf.Cos(yaw * Mathf.Deg2Rad));
+            var p = bay + dir * reach;
+            p.y = CloseUpEye;
+            return p;
+        }
+
+        /// <summary>The driver's door glass when the model has it as its own part, on the left (booth) side.</summary>
+        private static Transform FindDriverGlass(Transform root, Bounds body)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.ToLowerInvariant().Contains("glass_driver") || !TryBounds(t, out var b)) continue;
+                if (b.center.x > body.center.x)
+                {
+                    Debug.LogWarning($"[BorderCheck] {root.name}: driver glass is on the right; it is left as modelled.");
+                    return null;
+                }
+                return t;
+            }
+            return null;
         }
 
         private static void Anchor(Transform parent, string name, Vector3 pos, Vector3 lookAt)
@@ -797,17 +861,17 @@ namespace BorderCheck.EditorTools
             a.rotation = Quaternion.LookRotation(lookAt - pos, Vector3.up);
         }
 
-        private static void BuildHeadlights(Transform root, Bounds body)
+        /// <summary>A spot light per headlamp, set at the model's own lamp where it has named lamp parts.</summary>
+        private static void BuildHeadlights(Spec spec, Transform root, Bounds body)
         {
             float y = Mathf.Clamp(body.size.y * 0.46f, 0.58f, 0.85f);
-            var lensMat = EmissiveMaterial("M_Veh_HeadlightGlow", new Color(1f, 0.94f, 0.8f), new Color(1f, 0.9f, 0.72f) * 4.5f);
-            var coneMat = HeadlightConeMaterial();
             for (int side = -1; side <= 1; side += 2)
             {
-                float lx = side * body.size.x * 0.33f;
+                bool lamp = LampFace(root, body, HeadlampKeys, side, true, out var face, out _);
+                var at = lamp ? face.center : new Vector3(side * body.size.x * 0.33f, y, body.max.z);
                 var beam = new GameObject($"HeadlightBeam_{side}").AddComponent<Light>();
                 beam.transform.SetParent(root, false);
-                beam.transform.position = new Vector3(lx, y, body.max.z + 0.08f);
+                beam.transform.position = new Vector3(at.x, at.y, at.z + 0.08f);
                 beam.transform.rotation = Quaternion.Euler(10f, 0f, 0f);
                 beam.type = LightType.Spot;
                 beam.color = new Color(1f, 0.91f, 0.74f);
@@ -817,52 +881,78 @@ namespace BorderCheck.EditorTools
                 beam.innerSpotAngle = 24f;
                 beam.shadows = LightShadows.None;
 
-                // Glowing headlight lens disc so headlights pop in URP Bloom even head-on.
-                var lens = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                lens.name = $"HeadlightLens_{side}";
-                lens.transform.SetParent(root, false);
-                lens.transform.position = new Vector3(lx, y, body.max.z + 0.015f);
-                lens.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-                lens.transform.localScale = new Vector3(0.22f, 0.14f, 1f);
-                Object.DestroyImmediate(lens.GetComponent<Collider>());
-                var lr = lens.GetComponent<MeshRenderer>();
-                lr.sharedMaterial = lensMat;
-                lr.shadowCastingMode = ShadowCastingMode.Off;
-
-                // Subtle volumetric mist cone ahead of each headlight.
-                var cone = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                cone.name = $"HeadlightCone_{side}";
-                cone.transform.SetParent(root, false);
-                cone.transform.position = new Vector3(lx, y - 0.18f, body.max.z + 2.1f);
-                cone.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                cone.transform.localScale = new Vector3(1.5f, 4.0f, 1f);
-                Object.DestroyImmediate(cone.GetComponent<Collider>());
-                var cr = cone.GetComponent<MeshRenderer>();
-                cr.sharedMaterial = coneMat;
-                cr.shadowCastingMode = ShadowCastingMode.Off;
-                cr.receiveShadows = false;
-                cone.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+                // No lens card or ground "light cone" quad: on device they read as flat white planks. The model's
+                // own lamp stays as modelled and the spot light lights the road.
             }
         }
 
-        private static void BuildTaillights(Transform root, Bounds body)
+        /// <summary>Glowing tail-lamp lenses laid flush on the model's own tail lamps; none where it has no lamp parts.</summary>
+        private static void BuildTaillights(Spec spec, Transform root, Bounds body)
         {
-            float y = Mathf.Clamp(body.size.y * 0.43f, 0.56f, 0.84f);
             // Deep saturated crimson so ACES tonemapping keeps it rich ruby red instead of desaturating to pink/white.
             var tailMat = EmissiveMaterial("M_Veh_TaillightGlow", new Color(0.55f, 0.02f, 0.02f), new Color(1.0f, 0.03f, 0.02f) * 2.1f);
             for (int side = -1; side <= 1; side += 2)
+                if (LampFace(root, body, TailLampKeys, side, false, out var face, out var lampParent))
+                    LensQuad($"TaillightLens_{side}", lampParent, face, false, tailMat);
+        }
+
+        private static readonly string[] HeadlampKeys = { "headlights" };
+        private static readonly string[] TailLampKeys = { "brakelights", "backlights", "taillights" };
+
+        /// <summary>
+        /// The outer face of one side's lamp (<paramref name="side"/> -1 left, +1 right), from the vertices of the
+        /// model's lamp parts: only those within 3 cm of the lamp's front-most (or rear-most) point, so a lamp that
+        /// wraps round the corner still gets a lens that sits on its face rather than floating ahead of it.
+        /// </summary>
+        private static bool LampFace(Transform root, Bounds body, string[] keys, int side, bool front, out Bounds face, out Transform parent)
+        {
+            face = default;
+            parent = null;
+            var points = new List<Vector3>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
             {
-                var lens = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                lens.name = $"TaillightLens_{side}";
-                lens.transform.SetParent(root, false);
-                lens.transform.position = new Vector3(side * body.size.x * 0.29f, y, body.min.z - 0.008f);
-                lens.transform.rotation = Quaternion.identity;
-                lens.transform.localScale = new Vector3(0.20f, 0.09f, 1f);
-                Object.DestroyImmediate(lens.GetComponent<Collider>());
-                var r = lens.GetComponent<MeshRenderer>();
-                r.sharedMaterial = tailMat;
-                r.shadowCastingMode = ShadowCastingMode.Off;
+                string n = mf.name.ToLowerInvariant();
+                if (mf.sharedMesh == null || !keys.Any(k => n.Contains(k))) continue;
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    var w = root.InverseTransformPoint(mf.transform.TransformPoint(v));
+                    if ((w.x - body.center.x) * side < 0.05f) continue;
+                    points.Add(w);
+                    if (parent == null)
+                    {
+                        // A lamp on a lid (some boot lids carry the tail lamps) swings with the lid's hinge.
+                        var lid = mf.GetComponentInParent<ContrabandStash>(true);
+                        parent = lid != null ? lid.transform : root;
+                    }
+                }
             }
+            if (points.Count < 3) return false;
+            float end = front ? points.Max(p => p.z) : points.Min(p => p.z);
+            bool any = false;
+            foreach (var p in points)
+            {
+                if (Mathf.Abs(p.z - end) > 0.03f) continue;
+                if (!any) { face = new Bounds(p, Vector3.zero); any = true; }
+                else face.Encapsulate(p);
+            }
+            return any && face.size.x > 0.03f && face.size.y > 0.02f;
+        }
+
+        /// <summary>A lens quad on <paramref name="face"/> (car-root space) under <paramref name="parent"/>: the car root or a lid hinge, both unscaled.</summary>
+        private static void LensQuad(string name, Transform parent, Bounds face, bool front, Material mat)
+        {
+            var lens = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            lens.name = name;
+            Object.DestroyImmediate(lens.GetComponent<Collider>());
+            var carRoot = parent.root;
+            lens.transform.SetPositionAndRotation(
+                carRoot.TransformPoint(new Vector3(face.center.x, face.center.y, front ? face.max.z + 0.004f : face.min.z - 0.004f)),
+                carRoot.rotation * (front ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity));
+            lens.transform.SetParent(parent, true);
+            lens.transform.localScale = new Vector3(Mathf.Clamp(face.size.x * 0.82f, 0.05f, 0.42f), Mathf.Clamp(face.size.y * 0.8f, 0.04f, 0.22f), 1f);
+            var r = lens.GetComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private static void BuildContactShadow(Transform root, Bounds body)
@@ -946,7 +1036,10 @@ namespace BorderCheck.EditorTools
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
+            // All three axes must share a curve mode, or Unity logs an error for every particle system every frame.
+            vel.x = new ParticleSystem.MinMaxCurve(0f, 0f);
             vel.y = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
 
             var pr = go.GetComponent<ParticleSystemRenderer>();
             pr.sharedMaterial = ExhaustMaterial();
@@ -965,24 +1058,267 @@ namespace BorderCheck.EditorTools
             else
                 driverZ = body.center.z + body.size.z * 0.02f;
 
-            // Clamp head height safely inside the roof clearance of every vehicle (especially low sedans like ZAZ-968).
-            float maxHeadTop = body.max.y - 0.15f;
-            float seatY = Mathf.Min(body.min.y + body.size.y * 0.34f, maxHeadTop - 0.64f);
+            // The head sits in the middle of the driver's window opening (taken from the door glass where the model
+            // has it, as the window close-up does), so head and shoulders frame naturally; never through the roof.
+            var glass = FindDriverGlass(root, body);
+            float windowY = Mathf.Max(1.05f, 0.84f * body.size.y) - 0.1f;
+            if (glass != null && TryBounds(glass, out var gb)) windowY = Mathf.Max(gb.center.y, gb.max.y - 0.2f);
+            const float headCentre = 0.49f, headTop = 0.6f;
+            float seatY = Mathf.Min(windowY - headCentre - 0.02f, body.max.y - 0.1f - headTop);
 
             var driver = new GameObject("DriverSilhouette").transform;
             driver.SetParent(root, false);
             driver.position = new Vector3(driverX, seatY, driverZ);
 
-            var coatMat = SimpleMat("M_Driver_Coat", new Color(0.22f, 0.24f, 0.2f), 0.15f);
-            var skinMat = SimpleMat("M_Driver_Skin", new Color(0.66f, 0.53f, 0.44f), 0.25f);
+            var coatMat = SimpleMat("M_Driver_Coat", new Color(0.3f, 0.32f, 0.26f), 0.15f);
+            var shirtMat = SimpleMat("M_Driver_Shirt", new Color(0.78f, 0.75f, 0.68f), 0.2f);
+            var skinMat = SimpleMat("M_Driver_Skin", new Color(0.7f, 0.56f, 0.46f), 0.25f);
             var capMat = SimpleMat("M_Driver_Cap", new Color(0.14f, 0.13f, 0.12f), 0.12f);
+            var darkMat = SimpleMat("M_Driver_Features", new Color(0.12f, 0.09f, 0.08f), 0.1f);
 
-            Part(PrimitiveType.Capsule, "Torso", driver, new Vector3(0f, 0.20f, 0f), new Vector3(0.34f, 0.24f, 0.22f), coatMat);
-            Part(PrimitiveType.Sphere, "Head", driver, new Vector3(0f, 0.49f, 0.02f), new Vector3(0.18f, 0.20f, 0.19f), skinMat);
+            // Jacket with broad shoulders, a pale shirt collar, then the head with simple features that read in
+            // profile from the window: brow and eye, nose, moustache, ear, and a peaked cap.
+            Part(PrimitiveType.Capsule, "Torso", driver, new Vector3(0f, 0.20f, 0f), new Vector3(0.36f, 0.24f, 0.22f), coatMat);
+            Part(PrimitiveType.Sphere, "Shoulders", driver, new Vector3(0f, 0.32f, 0f), new Vector3(0.44f, 0.14f, 0.24f), coatMat);
+            Part(PrimitiveType.Cylinder, "Collar", driver, new Vector3(0f, 0.39f, 0.01f), new Vector3(0.15f, 0.03f, 0.15f), shirtMat);
+            Part(PrimitiveType.Cylinder, "Neck", driver, new Vector3(0f, 0.41f, 0.01f), new Vector3(0.1f, 0.04f, 0.1f), skinMat);
+            Part(PrimitiveType.Sphere, "Head", driver, new Vector3(0f, headCentre, 0.02f), new Vector3(0.18f, 0.21f, 0.19f), skinMat);
+            Part(PrimitiveType.Sphere, "Nose", driver, new Vector3(0f, 0.485f, 0.115f), new Vector3(0.035f, 0.045f, 0.05f), skinMat);
+            Part(PrimitiveType.Cube, "Moustache", driver, new Vector3(0f, 0.452f, 0.105f), new Vector3(0.075f, 0.016f, 0.02f), darkMat);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Part(PrimitiveType.Sphere, $"Eye_{s}", driver, new Vector3(s * 0.04f, 0.515f, 0.098f), new Vector3(0.022f, 0.016f, 0.012f), darkMat);
+                Part(PrimitiveType.Cube, $"Brow_{s}", driver, new Vector3(s * 0.04f, 0.54f, 0.1f), new Vector3(0.045f, 0.01f, 0.012f), darkMat);
+                Part(PrimitiveType.Sphere, $"Ear_{s}", driver, new Vector3(s * 0.09f, 0.495f, 0.015f), new Vector3(0.02f, 0.05f, 0.035f), skinMat);
+            }
             Part(PrimitiveType.Cylinder, "Cap", driver, new Vector3(0f, 0.58f, 0.02f), new Vector3(0.19f, 0.045f, 0.20f), capMat);
+            Part(PrimitiveType.Cube, "CapPeak", driver, new Vector3(0f, 0.565f, 0.13f), new Vector3(0.15f, 0.012f, 0.07f), capMat);
         }
 
-        private static void Part(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
+        // ---------------------------------------------------------------- stash spots, bay fittings, plate mounts
+
+        /// <summary>Contraband footprint every package prop fits inside (half widths and height, metres).</summary>
+        private const float PackHalfX = 0.17f, PackHalfZ = 0.12f, PackHeight = 0.12f;
+
+        /// <summary>
+        /// For each bay (bonnet, boot, cargo bed) finds a clear patch of floor by casting rays down through
+        /// temporary mesh colliders: level enough that no corner hangs or sinks, with room for a package under the
+        /// shut lid, and as visible as possible from the booth-side close-up. Marks it with StashSpot_{id}, which
+        /// ShiftController seats packages on. Boots also get a spare wheel, a jack and a rag on other clear patches.
+        /// </summary>
+        private static void BuildStashSpots(Spec spec, Transform root, Transform[] bays, Bounds body)
+        {
+            var probes = new List<MeshCollider>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                probes.Add(mc);
+            }
+            Physics.SyncTransforms();
+            try
+            {
+                foreach (var bay in bays)
+                {
+                    if (bay == null) continue;
+                    var stash = bay.GetComponent<ContrabandStash>();
+                    var box = bay.GetComponent<BoxCollider>();
+                    if (stash == null || box == null) continue;
+                    var lidSet = new HashSet<Collider>(probes.Where(p => p.transform.IsChildOf(bay)));
+                    var floorSet = new HashSet<Collider>(probes.Where(p => !p.transform.IsChildOf(bay)));
+                    var area = new Bounds(bay.TransformPoint(box.center), box.size);
+                    bool hood = stash.stashId == "Hood", cargo = stash.Lidless;
+
+                    // Search area: under the lid; for upright rear doors (a van), the load floor just inside them.
+                    if (!hood && !cargo && area.size.z < 0.4f)
+                        area = new Bounds(new Vector3(area.center.x, area.center.y, area.max.z + 0.45f), new Vector3(area.size.x, area.size.y, 0.9f));
+                    float top = cargo ? area.max.y : area.max.y - 0.02f;
+                    // Prefer the booth side, where the close-up stands; under a bonnet also the highest clear spot.
+                    var prefer = new Vector3(area.center.x - area.size.x * 0.2f, 0f, hood ? area.center.z : area.min.z + Mathf.Min(0.45f, area.size.z * 0.4f));
+
+                    var taken = new List<Vector3>();
+                    // First choice clears the shut lid. Packages are hidden while the lid is shut, so in a crowded
+                    // engine bay the next best is any level patch on top of the parts, never the bay's middle.
+                    if (!FindBaySpot(area, top, PackHalfX, PackHalfZ, PackHeight, floorSet, lidSet, taken, 0f, prefer, hood ? 2f : 0f, out var spot)
+                        && !FindBaySpot(area, top, PackHalfX * 0.85f, PackHalfZ * 0.85f, -1f, floorSet, lidSet, taken, 0f, prefer, hood ? 2f : 0f, out spot, 0.09f))
+                    {
+                        Debug.LogWarning($"[BorderCheck] {spec.Name}: no clear patch in the {stash.stashId} for a package; it sits at the bay's centre.");
+                        spot = new Vector3(area.center.x, area.min.y, area.center.z);
+                    }
+                    var marker = new GameObject("StashSpot_" + stash.stashId).transform;
+                    marker.SetParent(root, false);
+                    marker.position = spot;
+                    taken.Add(spot);
+
+                    if (stash.stashId == "Trunk") Fit(spec, root, stash, area, top, floorSet, lidSet, taken, prefer);
+                }
+            }
+            finally
+            {
+                foreach (var p in probes) Object.DestroyImmediate(p);
+            }
+        }
+
+        /// <summary>Spare wheel, jack and rag on clear patches of the boot floor, held by the stash so they show only when it opens.</summary>
+        private static void Fit(Spec spec, Transform root, ContrabandStash stash, Bounds area, float top,
+            HashSet<Collider> floor, HashSet<Collider> lid, List<Vector3> taken, Vector3 prefer)
+        {
+            var rubber = SimpleMat("M_Bay_Rubber", new Color(0.09f, 0.09f, 0.09f), 0.2f);
+            var steel = SimpleMat("M_Bay_Steel", new Color(0.46f, 0.47f, 0.48f), 0.45f);
+            var rust = SimpleMat("M_Bay_JackRed", new Color(0.42f, 0.12f, 0.08f), 0.3f);
+            var cloth = SimpleMat("M_Bay_Rag", new Color(0.3f, 0.34f, 0.4f), 0.05f);
+            var fittings = new List<GameObject>();
+            var far = new Vector3(area.max.x, 0f, area.max.z);
+
+            if (FindBaySpot(area, top, 0.21f, 0.21f, 0.14f, floor, lid, taken, 0.4f, far, 0f, out var wheelAt))
+            {
+                var wheel = Fitting(root, "SpareWheel", wheelAt, 0f);
+                Part(PrimitiveType.Cylinder, "Tyre", wheel, new Vector3(0f, 0.065f, 0f), new Vector3(0.42f, 0.065f, 0.42f), rubber);
+                Part(PrimitiveType.Cylinder, "Rim", wheel, new Vector3(0f, 0.068f, 0f), new Vector3(0.27f, 0.068f, 0.27f), steel);
+                Part(PrimitiveType.Cylinder, "Hub", wheel, new Vector3(0f, 0.072f, 0f), new Vector3(0.09f, 0.072f, 0.09f), rubber);
+                fittings.Add(wheel.gameObject);
+                taken.Add(wheelAt);
+            }
+            if (FindBaySpot(area, top, 0.15f, 0.07f, 0.09f, floor, lid, taken, 0.3f, prefer, 0f, out var jackAt))
+            {
+                var jack = Fitting(root, "Jack", jackAt, 12f);
+                Part(PrimitiveType.Cube, "Base", jack, new Vector3(0f, 0.012f, 0f), new Vector3(0.28f, 0.024f, 0.08f), rust);
+                Part(PrimitiveType.Cube, "ArmA", jack, new Vector3(-0.055f, 0.045f, 0f), new Vector3(0.13f, 0.016f, 0.05f), rust).transform.localRotation = Quaternion.Euler(0f, 0f, 28f);
+                Part(PrimitiveType.Cube, "ArmB", jack, new Vector3(0.055f, 0.045f, 0f), new Vector3(0.13f, 0.016f, 0.05f), rust).transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
+                Part(PrimitiveType.Cylinder, "Screw", jack, new Vector3(0f, 0.045f, 0f), new Vector3(0.012f, 0.15f, 0.012f), steel).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                fittings.Add(jack.gameObject);
+                taken.Add(jackAt);
+            }
+            if (FindBaySpot(area, top, 0.13f, 0.1f, 0.04f, floor, lid, taken, 0.28f, prefer, 0f, out var ragAt))
+            {
+                var rag = Fitting(root, "Rag", ragAt, -23f);
+                Part(PrimitiveType.Cube, "Cloth", rag, new Vector3(0f, 0.006f, 0f), new Vector3(0.25f, 0.012f, 0.18f), cloth);
+                Part(PrimitiveType.Cube, "Fold", rag, new Vector3(0.04f, 0.017f, -0.02f), new Vector3(0.14f, 0.012f, 0.1f), cloth).transform.localRotation = Quaternion.Euler(0f, 31f, 4f);
+                fittings.Add(rag.gameObject);
+            }
+
+            var so = new SerializedObject(stash);
+            SetArray(so.FindProperty("fittings"), fittings.ToArray());
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Transform Fitting(Transform root, string name, Vector3 at, float yaw)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(root, false);
+            t.position = at;
+            t.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            return t;
+        }
+
+        /// <summary>
+        /// The best footprint-sized patch in <paramref name="area"/>: every one of nine probe rays (centre, edges and
+        /// corners) must land on the car, the patch must be level to within <paramref name="maxUneven"/> (seated on
+        /// its highest point, so nothing sinks in), clear of the shut lid by 4 cm unless <paramref name="height"/> is
+        /// negative, and away from <paramref name="taken"/>. Scored by
+        /// closeness to <paramref name="prefer"/>, levelness and, by <paramref name="heightWeight"/>, height.
+        /// </summary>
+        private static bool FindBaySpot(Bounds area, float top, float halfX, float halfZ, float height,
+            HashSet<Collider> floor, HashSet<Collider> lid, List<Vector3> taken, float apart, Vector3 prefer, float heightWeight, out Vector3 spot,
+            float maxUneven = 0.06f)
+        {
+            spot = default;
+            float best = float.MinValue;
+            const float step = 0.04f;
+            for (float x = area.min.x + halfX; x <= area.max.x - halfX + 1e-4f; x += step)
+            for (float z = area.min.z + halfZ; z <= area.max.z - halfZ + 1e-4f; z += step)
+            {
+                float seat = float.MinValue, low = float.MaxValue, ceiling = float.MaxValue;
+                bool ok = true;
+                for (int i = 0; i < 9 && ok; i++)
+                {
+                    var p = new Vector3(x + (i % 3 - 1) * halfX * 0.9f, 0f, z + (i / 3 - 1) * halfZ * 0.9f);
+                    ok = Probe(p, top, floor, lid, out float floorY, out float lidY);
+                    seat = Mathf.Max(seat, floorY);
+                    low = Mathf.Min(low, floorY);
+                    ceiling = Mathf.Min(ceiling, lidY);
+                }
+                // A negative height skips the lid check (for contents hidden while the lid is shut).
+                if (!ok || seat - low > maxUneven || (height >= 0f && seat + height + 0.04f > ceiling)) continue;
+                bool clash = false;
+                foreach (var t in taken) clash |= new Vector2(t.x - x, t.z - z).magnitude < apart;
+                if (clash) continue;
+                float score = -new Vector2(prefer.x - x, prefer.z - z).magnitude - (seat - low) * 4f + seat * heightWeight;
+                if (score <= best) continue;
+                best = score;
+                spot = new Vector3(x, seat, z);
+            }
+            return best > float.MinValue;
+        }
+
+        /// <summary>
+        /// Casts down at <paramref name="p"/>: the shut lid's lowest hit gives the ceiling (or <paramref name="top"/>
+        /// where no lid is overhead), and the highest car surface below it is the floor.
+        /// </summary>
+        private static bool Probe(Vector3 p, float top, HashSet<Collider> floor, HashSet<Collider> lid, out float floorY, out float ceilingY)
+        {
+            floorY = float.MinValue;
+            ceilingY = top;
+            var hits = Physics.RaycastAll(new Vector3(p.x, top + 2f, p.z), Vector3.down, 6f, ~0, QueryTriggerInteraction.Collide);
+            foreach (var h in hits)
+                if (lid.Contains(h.collider)) ceilingY = Mathf.Min(ceilingY, h.point.y - 0.03f);
+            foreach (var h in hits)
+                if (floor.Contains(h.collider) && h.point.y < ceilingY - 0.02f && h.normal.y > 0.6f) floorY = Mathf.Max(floorY, h.point.y);
+            return floorY > float.MinValue;
+        }
+
+        /// <summary>
+        /// A PlateMount per modelled number plate, set on the plate's real face (plates are often tilted or set back
+        /// in a recess) and scaled to its size, so VehiclePlate lays the registration flush on it.
+        /// </summary>
+        private static void BuildPlateMounts(Spec spec, Transform root, Bounds body)
+        {
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null || !mf.name.ToLowerInvariant().Contains("numberplate")) continue;
+                var mesh = mf.sharedMesh;
+                var verts = mesh.vertices.Select(v => root.InverseTransformPoint(mf.transform.TransformPoint(v))).ToArray();
+                if (verts.Length < 3) continue;
+                var centre = verts.Aggregate(Vector3.zero, (a, v) => a + v) / verts.Length;
+                float end = Mathf.Sign(centre.z - body.center.z);
+
+                // Area-weighted face normal, every triangle turned to face out of its end of the car.
+                var tris = mesh.triangles;
+                var normal = Vector3.zero;
+                for (int i = 0; i + 2 < tris.Length; i += 3)
+                {
+                    var n = Vector3.Cross(verts[tris[i + 1]] - verts[tris[i]], verts[tris[i + 2]] - verts[tris[i]]);
+                    if (n.z * end < 0f) n = -n;
+                    normal += n;
+                }
+                if (normal.sqrMagnitude < 1e-8f) normal = new Vector3(0f, 0f, end);
+                normal.Normalize();
+
+                var right = Vector3.Cross(Vector3.up, normal).normalized;
+                var up = Vector3.Cross(normal, right);
+                float minR = float.MaxValue, maxR = float.MinValue, minU = float.MaxValue, maxU = float.MinValue, outer = float.MinValue;
+                foreach (var v in verts)
+                {
+                    var d = v - centre;
+                    minR = Mathf.Min(minR, Vector3.Dot(d, right)); maxR = Mathf.Max(maxR, Vector3.Dot(d, right));
+                    minU = Mathf.Min(minU, Vector3.Dot(d, up)); maxU = Mathf.Max(maxU, Vector3.Dot(d, up));
+                    outer = Mathf.Max(outer, Vector3.Dot(d, normal));
+                }
+                float width = maxR - minR, height = maxU - minU;
+                if (width < 0.15f) continue;
+                var face = centre + right * (minR + maxR) * 0.5f + up * (minU + maxU) * 0.5f + normal * (outer + 0.004f);
+
+                var lid = mf.GetComponentInParent<ContrabandStash>(true);
+                var mount = new GameObject("PlateMount").transform;
+                // The card's visible side is its -Z, so -Z points out of the plate.
+                mount.SetPositionAndRotation(root.TransformPoint(face), root.rotation * Quaternion.LookRotation(-normal, up));
+                mount.SetParent(lid != null ? lid.transform : root, true);
+                mount.localScale = new Vector3(width, height, 1f);
+            }
+        }
+
+        private static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
@@ -993,6 +1329,7 @@ namespace BorderCheck.EditorTools
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.Off;
+            return go;
         }
 
         private static Material SimpleMat(string name, Color color, float smoothness)
@@ -1065,58 +1402,6 @@ namespace BorderCheck.EditorTools
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             m.SetOverrideTag("RenderType", "Transparent");
             m.renderQueue = (int)RenderQueue.Transparent - 10;
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        private static Material HeadlightConeMaterial()
-        {
-            string texPath = "Assets/_Project/Art/Textures/Generated/T_HeadlightCone.png";
-            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
-            if (tex == null)
-            {
-                const int sz = 128;
-                tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
-                for (int y = 0; y < sz; y++)
-                for (int x = 0; x < sz; x++)
-                {
-                    float v = y / (float)(sz - 1); // 0 = near lens, 1 = far
-                    float u = Mathf.Abs((x / (float)(sz - 1)) * 2f - 1f);
-                    float halfW = Mathf.Lerp(0.18f, 0.95f, v);
-                    float edge = 1f - Mathf.SmoothStep(halfW * 0.4f, halfW, u);
-                    float fade = Mathf.SmoothStep(0f, 0.1f, v) * Mathf.Pow(1f - v, 1.8f);
-                    tex.SetPixel(x, y, new Color(1f, 0.92f, 0.76f, edge * fade * 0.22f));
-                }
-                System.IO.File.WriteAllBytes(texPath, tex.EncodeToPNG());
-                Object.DestroyImmediate(tex);
-                AssetDatabase.ImportAsset(texPath);
-                if (AssetImporter.GetAtPath(texPath) is TextureImporter ti)
-                {
-                    ti.alphaIsTransparency = true;
-                    ti.wrapMode = TextureWrapMode.Clamp;
-                    ti.SaveAndReimport();
-                }
-                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
-            }
-
-            string path = $"{MatRoot}/M_Veh_HeadlightCone.mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m == null)
-            {
-                m = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                AssetDatabase.CreateAsset(m, path);
-            }
-            m.SetTexture("_BaseMap", tex);
-            m.SetColor("_BaseColor", Color.white);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 2f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.One);
-            m.SetFloat("_ZWrite", 0f);
-            m.SetFloat("_Cull", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.renderQueue = (int)RenderQueue.Transparent + 5;
             EditorUtility.SetDirty(m);
             return m;
         }

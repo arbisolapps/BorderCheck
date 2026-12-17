@@ -14,7 +14,13 @@ namespace BorderCheck.EditorTools
         private const string ApkPath = "Builds/Android/BorderCheck-dev.apk";
 
         [MenuItem("BorderCheck/Build and Run on Android Device")]
-        public static void BuildAndRun()
+        public static void BuildAndRun() => Build(BuildOptions.AutoRunPlayer);
+
+        /// <summary>Builds the APK only; the dev scripts install it on a chosen device with adb.</summary>
+        [MenuItem("BorderCheck/Build Android APK")]
+        public static void BuildApk() => Build(BuildOptions.None);
+
+        private static void Build(BuildOptions buildOptions)
         {
             var target = NamedBuildTarget.Android;
             PlayerSettings.companyName = "ArbiSol";
@@ -23,13 +29,15 @@ namespace BorderCheck.EditorTools
             PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            // Minimal managed stripping: the level every device run so far was verified with.
+            PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
 
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/_Project/Scenes/BorderPost.unity" },
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
-                options = BuildOptions.AutoRunPlayer,
+                options = buildOptions,
             };
 
             var report = BuildPipeline.BuildPlayer(options);

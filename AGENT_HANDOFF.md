@@ -16,7 +16,7 @@
 | **Local Path (Desktop PC)** | `C:\Users\workw\UnityProjects\BorderCheck` |
 | **Engine & Version** | **Unity `6000.7.0f1` (URP 3D, C#)** — **MUST match exact version on both PCs** |
 | **Target Platforms** | Android first (Pixel 7 `panther`, plus **2 GB RAM / older chip compatibility**), iOS App Store later |
-| **Cash Budget** | **\$0** (CC0/MIT/Unity Personal only) |
+| **Cash Budget** | **\$0** (CC0/MIT/Unity Personal, or CC BY credited in `CreditsList.cs`) |
 | **Setting** | Early-1990s post-Soviet crumbling border checkpoint of a new fictional country; 4 dynamic shift moods (Morning, Golden Hour [default], Rainy Dusk, Night Storm) |
 | **3D / Scene Workflow** | `BorderPost.unity` is **procedurally generated** by `Assets/_Project/Editor/BorderPostSceneBuilder.cs` + helpers (`BuildingKit.cs`, `PostDressing.cs`, `VehiclePrefabs.cs`, `PolyHavenProps.cs`). Never hand-edit `BorderPost.unity` directly or the next rebuild will overwrite your edits. |
 
@@ -135,9 +135,9 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
   - `Assets/_Project/Editor/CommandFileRunner.cs` watches `Temp/BorderCheckCommand.txt` whenever Unity `6000.7.0f1` is open in **Edit Mode** (it skips while in Play Mode!).
   - Run `& 'C:\Users\workw\UnityProjects\BorderCheck\Tools\Dev\cycle.ps1'` from PowerShell to focus Unity, wait for compilation, run `BorderCheck/Build BorderPost Scene (Milestone 1)`, and render all review + 4-mood shots to `Builds/Shots/`.
 - **Desktop Path (OneDrive):** On this Windows PC, Desktop is `C:\Users\workw\OneDrive\Desktop` (`[Environment]::GetFolderPath('Desktop')`), NOT `C:\Users\workw\Desktop`.
-- **Android Build Support Status (Desktop PC):**
-  - `C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\PlaybackEngines\AndroidPlayer` is **not installed yet** on this PC.
-  - Unity Hub 4.0.3 (`C:\Program Files\WindowsApps\UnityTechnologies.UnityHub_4.0.3.65535_x64__2vrhnee42bhxm\app\Unity Hub.exe`) removed CLI `install-modules`; install Android modules via Unity Hub UI (*Installs → 6000.7.0f1 → Add Modules → Android Build Support + OpenJDK + Android SDK & NDK Tools*) or via Unity's new standalone `unity` CLI (`irm https://unity.com/install.ps1 | iex`).
+- **Android Build Support (Desktop PC):** installed 2026-12-17 (Android Build Support, OpenJDK, SDK & NDK) under `C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\PlaybackEngines\AndroidPlayer`; adb is in its `SDK\platform-tools`. `BorderCheck/Build Android APK` builds `Builds/Android/BorderCheck-dev.apk` without installing; install with `adb -s 29211FDH200FT8 install -r`.
+- **Unity does not refresh while the PC is locked:** with the screen locked the editor never gets focus, so `Assets > Refresh` sees no file changes and nothing compiles. A clean editor restart (`Unity.exe -projectPath <repo> -logFile <repo>\Logs\Editor.log`) compiles at startup without focus. Launch with `-logFile` so `cycle.ps1` reads the right log.
+- **Compile check without the editor:** Unity's own compiler runs on the response files in `Library/Bee/artifacts/<dag>/Assembly-CSharp*.rsp` (`DotNetSdk\dotnet.exe exec DotNetSdk\sdk\<ver>\Roslyn\bincore\csc.dll -nostdlib -noconfig @file.rsp`); swap the `.cs` list for the current files to check code Unity has not seen yet.
 - **ADB Device Selection:** Two Android devices may be connected (`adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp` = **Pixel 7**, `RZCX727QWCX` = Samsung). Always target Pixel 7 explicitly with `-s adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp`.
 - **Poly Haven & Unity Gotchas:**
   - Never overwrite a Poly Haven model's root scale (cm FBX files carry `×100` there).

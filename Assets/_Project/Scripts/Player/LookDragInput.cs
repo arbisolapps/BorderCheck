@@ -11,7 +11,9 @@ namespace BorderCheck.Player
 {
     /// <summary>
     /// One-finger look and tap detection for walk mode. A press that moves past a small threshold becomes a look
-    /// drag (yaw turns freely, pitch is clamped); a press released without moving is a tap.
+    /// drag (yaw turns freely, pitch is clamped); a press released without moving is a tap. With
+    /// <see cref="rightHalfOnly"/> it only takes presses that start on the right half of the screen and follows that
+    /// one finger by id, so a thumb on the left-half joystick never turns the view.
     /// Presses that start on UI are ignored so buttons never also move the officer. Touch goes through
     /// EnhancedTouch, which still reports a tap that starts and ends inside one frame; the mouse (editor) is polled.
     /// </summary>
@@ -22,6 +24,8 @@ namespace BorderCheck.Player
         [SerializeField] private float yawPerScreenWidth = 150f;
         [Tooltip("Degrees tilted by dragging across the full screen height.")]
         [SerializeField] private float pitchPerScreenHeight = 70f;
+        [Tooltip("Only presses that start on the right half of the screen look around (the left half is the joystick).")]
+        [SerializeField] private bool rightHalfOnly = true;
 
         /// <summary>Raised with the screen position of a tap that did not start on UI.</summary>
         public event Action<Vector2> Tapped;
@@ -41,6 +45,13 @@ namespace BorderCheck.Player
         {
             Yaw = 0f;
             Pitch = 0f;
+        }
+
+        /// <summary>Sets the look offsets directly (pitch up is positive), within the pitch limit.</summary>
+        public void SetLook(float yaw, float pitch)
+        {
+            Yaw = Mathf.DeltaAngle(0f, yaw);
+            Pitch = Mathf.Clamp(pitch, -pitchLimit, pitchLimit);
         }
 
         private int _touchId = -1;
@@ -67,7 +78,7 @@ namespace BorderCheck.Player
         {
             foreach (var touch in ETouch.activeTouches)
             {
-                if (!_pressing && touch.phase == TouchPhase.Began)
+                if (!_pressing && touch.phase == TouchPhase.Began && InLookZone(touch.screenPosition))
                 {
                     _touchId = touch.touchId;
                     Press(touch.screenPosition);
@@ -87,11 +98,13 @@ namespace BorderCheck.Player
             var mouse = Mouse.current;
             if (mouse == null) return;
             var pos = mouse.position.ReadValue();
-            if (mouse.leftButton.wasPressedThisFrame) Press(pos);
+            if (mouse.leftButton.wasPressedThisFrame && InLookZone(pos)) Press(pos);
             if (!_pressing) return;
             Move(pos);
             if (mouse.leftButton.wasReleasedThisFrame) Release(true, pos);
         }
+
+        private bool InLookZone(Vector2 pos) => !rightHalfOnly || pos.x >= Screen.width * 0.5f;
 
         private void Press(Vector2 pos)
         {
