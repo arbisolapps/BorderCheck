@@ -26,6 +26,39 @@ Everything from the desktop PC is pushed to `main` (plus one parked branch, belo
 | 3 | **Milestone C**: 6-pillar upgrades (§3C) | Approved, not started. Research done: `SaveData` already has `queueCapacityLevel`, `storageLevel`, `prisonLevel`, `payoutLevel`, `money`. | Plan first. Open question for the user: is today's approved look Tier 0, or must Tier 0 look worse than today? |
 | 4 | **APK size pass** | Measured **59.2 MB** (from 96.7) on the desktop, then **parked by the user until the end**. Kept on branch `wip/size-pass-deferred` (a stash commit). | Only when the user asks: `git stash apply origin/wip/size-pass-deferred`. Before rebuilding, delete `Assets/_Project/Art/Fonts/TMP_*.asset` (+ `.meta`), then build the scene twice (the first build runs stale code). |
 
+### Pixel 7 test plan (run after each of items 1 and 2 above)
+The Pixel 7 is the only test phone. Nothing from today's driver or environment work has run on it yet; only the editor has been checked.
+
+**Setup**
+1. Turn on Wireless debugging on the Pixel (Developer options). Then `adb pair <ip>:<pair-port>` with the code shown and `adb connect <ip>:<port>`. adb lives in the Unity editor's `Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools`, and `Tools/Dev/common.ps1` finds it.
+2. Run `adb devices` and use the Pixel's serial with `-Serial`, or set `$env:BC_SERIAL`. If other phones are connected, never pick the RMX3939 or the Samsung.
+3. Build the APK with **BorderCheck → Build Android APK** (Unity in Edit Mode, or via `Tools/Dev/editor_cmd.ps1`). Output: `Builds/Android/BorderCheck-dev.apk`. Note its size: the baseline is **96.7 MB**, and the drivers should add about 5–9 MB (an estimate).
+
+**Automated run** (two full shifts with screenshots at every inspection step):
+```powershell
+.\Tools\Dev\pixel_autoplay.ps1 -Serial <serial>
+.\Tools\Dev\pixel_autoplay.ps1 -Serial <serial> -NoInstall -Extra "-mood morning"
+.\Tools\Dev\pixel_autoplay.ps1 -Serial <serial> -NoInstall -Extra "-mood nightstorm"
+.\Tools\Dev\pixel_autoplay.ps1 -Serial <serial> -NoInstall -Extra "-qualityTier low"
+```
+It must end with `[AutoPlay] done` and no `Exception` lines. Screenshots land in `Builds/Device/autoplay/` (window, bonnet, boot or cargo, pit, papers, decision). Look at them; don't rely on the log alone.
+
+**What to check**
+| Area | Pass when |
+|---|---|
+| Drivers at the window | A real textured driver sits behind the wheel. No knee or arm through the door (Ukrainer79, Gaz53 known faulty). Hands on the wheel. Not floating or sunk in the seat. |
+| Head turn | With the window down and the officer close, the driver turns their head toward the camera smoothly. With the window up, they face forward. |
+| Distance culling (2 GB rule) | Queued cars far back show the cheap silhouette, not the full model, and swap without a visible pop as they reach the booth. |
+| Passport photo | The papers show the same person as in the car (same model, same tint, a man or woman matching the passport name): head and shoulders, not cropped, on the grey backdrop. |
+| Environment pass (after item 2) | Morning no longer plasticky; road puddles not black blotches; grime where walls meet the ground; no floating or flickering decals; night not too dark; pit walls fine-grained. Compare with `Tools/TextureGen/staged_before_shots/`. |
+| Frame rate | `.\Tools\Dev\fps_compare.ps1` (cold phone, about 8 minutes, results in `Builds/Device/fps_compare.txt`). Target 60 FPS on the Pixel 7, with no drop at the booth when a driver appears. |
+| Memory | During a shift: `adb -s <serial> shell dumpsys meminfo com.arbisolapps.bordercheck`. Target **< 450 MB** total PSS with `-qualityTier low` (the 2 GB phone budget). |
+| Regressions from Step 2 | Joystick and look, all close-ups, torch, contraband visible, stamps, shift summary, Day 2 start. |
+
+**Manual pass** (hand-held, 5 minutes): play one shift yourself. Approve one car, deny one and arrest one; open every compartment and the papers. Watch for stutter when a car pulls up (the driver spawning) and when the papers open (the photo render).
+
+Report results to the user with the screenshots. Anything that fails goes back into "Work in flight".
+
 ### Realistic drivers — how it fits together
 - **Files:** `Assets/_Project/Art/Models/Drivers/` holds `Brian`, `David`, `Joe`, `Leonard` (men), `Kate`, `Megan` (women) and `Animations/Driving.fbx`, all Mixamo "FBX for Unity" (Mixamo licence: free for commercial games, no credit needed). Plus `Textures/<Name>/` (extracted, 1024 px on disk), `Materials/<Name>/` (external materials), `DriverRoster.asset`, and `AC_DriverSeated.controller`.
 - **Import rules** (`Editor/DriverModels.cs`): Humanoid, high mesh compression, textures capped at **512 px ASTC 6x6** on Android, normal maps typed as NormalMap. **BorderCheck → Build Driver Roster** (also run by the scene build) extracts textures, makes the external materials, attaches textures by Mixamo naming (sheet `1001` = body, `1002` = hair cards when present), sorts men and women by file name, and builds the seated controller. **To add a character:** download from Mixamo ("FBX for Unity", T-pose), rename the file to the character's first name (women's names must be in `FemaleModels`), drop it in the folder, and run the roster.

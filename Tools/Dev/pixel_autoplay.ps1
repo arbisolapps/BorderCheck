@@ -1,9 +1,10 @@
-param([switch]$NoInstall, [int]$Timeout = 1500, [string]$Serial = $env:BC_SERIAL)
+param([switch]$NoInstall, [int]$Timeout = 1500, [string]$Serial = $env:BC_SERIAL, [string]$Extra = "")
 # Installs Builds/Android/BorderCheck-dev.apk on the test phone, runs the -autoplay smoke test (two shifts,
 # screenshots at every inspection step), waits for "[AutoPlay] done|FAILED" and pulls the screenshots to
 # Builds/Device/autoplay. Build the APK first with the "BorderCheck/Build Android APK" menu command.
 # -Serial (or the BC_SERIAL environment variable) picks the phone when several are connected; the Pixel 7's
 # wireless serial changes per pairing, so read it from "adb devices". Never use the RMX3939 for test runs.
+# -Extra adds launch arguments, e.g. -Extra "-mood nightstorm -qualityTier low".
 . "$PSScriptRoot\common.ps1"
 $pkg = $BcPackage
 $out = Join-Path $BcDeviceOut "autoplay"
@@ -19,7 +20,7 @@ for ($i = 0; $i -lt 10 -and (& $adb @a shell pidof $pkg); $i++) { & $adb @a shel
 & $adb @a shell input keyevent KEYCODE_WAKEUP
 $stay = (& $adb @a shell settings get global stay_on_while_plugged_in).Trim()
 & $adb @a shell svc power stayon usb
-& $adb @a shell am start -S -n $BcActivity -e unity "'-autoplay'"
+& $adb @a shell am start -S -n $BcActivity -e unity "'-autoplay $Extra'"
 $t0 = Get-Date
 do {
     Start-Sleep 5
