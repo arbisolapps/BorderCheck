@@ -44,8 +44,11 @@
    - Android **ASTC 6×6** enforced across road, building, prop, foliage, and vehicle texture importers (`ASTC_HDR_6x6` max 1024 on `dam_road_2k.hdr`).
 
 ### B. Quick Visual Polish Items (Do First Before Gameplay Pass 1)
-1. **Booth Window Sill Beacon:** In `mood_02_golden_booth.png` / `04_inbound_lane.png`, remove/reposition the tiny stray glowing yellow beacon cylinder near the booth window sill (`CheckpointBooth_Concrete` children near `x = -0.3, y = 1.2`).
-2. **Weathered Vehicles + Random Color & Condition Variety (User Requested 2026-12-17):**
+1. **Replace `dam_road_2k.hdr` Skybox (GIANT Background Bushes Bug — Caught by User 2026-12-17):**
+   - *Cause:* Looking down the inbound approach road (`-Z`, behind the kiosk and queued cars), `dam_road_2k.hdr` was shot next to a steep close-up dirt embankment with roadside weeds — projected onto the infinite skybox, those weeds look like **giant 50-foot bushes** towering behind the flat road!
+   - *Fix:* Replace `dam_road_2k.hdr` with a Poly Haven **`puresky`** 2K HDRI (zero close-up embankments/bushes/houses — e.g. `qwantani_dusk_2_puresky_2k.hdr` or `kloofendal_48d_partly_cloudy_puresky_2k.hdr`, ASTC_HDR_6x6 max 1024 on Android). Then add a soft distant 3D treeline (`SpruceGrove`) + subtle low-poly distant mountain ridge silhouette far beyond the `-Z` approach and right-hand perimeter so the ground blends smoothly into fog + sky with zero horizon seam.
+2. **Booth Window Sill Beacon:** In `mood_02_golden_booth.png` / `04_inbound_lane.png`, remove/reposition the tiny stray glowing yellow beacon cylinder near the booth window sill (`CheckpointBooth_Concrete` children near `x = -0.3, y = 1.2`).
+3. **Weathered Vehicles + Random Color & Condition Variety (User Requested 2026-12-17):**
    - *Current gap:* In `Assets/_Project/Editor/VehiclePrefabs.cs`, `ConfigureOpaque()` hardcodes `Kind.Paint` to `smoothness = 0.72f`, `metallic = 0.25f` over clean `Generic_bodymat_dif.jpg`, and `MudLayer` (line 211) is an **empty GameObject** with no mud meshes/decals inside. In `Assets/_Project/Scripts/Vehicle/VehicleAppearance.cs`, `Awake()` only tints `_BaseColor` with no roughness/grime/rust variation, making every vehicle look showroom-new.
    - *Required fix:*
      - Add subtle tileable road-grime / dust / rust-speckle detail (`_DetailAlbedoMap` / weathered paint texture, ASTC 6×6) to vehicle paint materials so cars no longer look brand new.
@@ -110,6 +113,12 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
    - Extend `SaveData` & `GameConfig`, build `PostUpgradeController.cs` + `UpgradeBoardView` (accessible at booth desk or between shifts), author `Tier_0..Tier_3` toggles & road material swaps in `BorderPostSceneBuilder.cs`, and wire all 6 mechanical hooks (including Lv 3 Plate Scanner, X-Ray outline, and K-9 Sniffer Dog).
 4. **Milestone D — Pixel 7 Live Device Build & Profiling:**
    - Install **Android Build Support** (OpenJDK + SDK & NDK) for Unity `6000.7.0f1` on this PC (see §5 below), then run **BorderCheck → Build and Run on Android Device** (`AndroidDevBuild.cs`, package `com.arbisolapps.bordercheck`) targeting Pixel 7 (`-s adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp`). Verify 60 FPS on Pixel 7 and test `QualityTier.Low` memory footprint (<450 MB RSS for 2 GB devices).
+5. **Post-MVP Roadmap (Steps 6–10 → Google Play Launch & iOS):**
+   - **Step 6 (Depth & Tutorial):** 30-second interactive Day 1 tutorial (guided first 2 cars), Day 4+ Bribe dilemmas, urgent Radio alerts, Career Ranks & Daily Quests.
+   - **Step 7 (Polish & Game Feel):** Driver animations/short excuse bubbles matching passport mugshots, stamp slam + haptics + full audio mix, Settings menu (look sensitivity, invert-Y, manual Low/Med/High graphics preset, audio sliders, privacy policy link).
+   - **Step 8 (Monetization & Compliance, \$0):** Google AdMob (**Rewarded Ads only** at launch), Firebase Analytics + Crashlytics (free Spark tier), UMP/GDPR consent, free GitHub Pages Privacy Policy.
+   - **Step 9 (QA & Play Closed Testing):** Signed IL2CPP ARM64 `.aab` (<120 MB), 20-min thermal/RAM stress test on Pixel 7 + `QualityTier.Low` (<450 MB RAM), start Google Play's mandatory **14-day / 12-tester Closed Testing** early.
+   - **Step 10 (ASO Launch & v1.1/iOS):** High-contrast store screenshots + 30s trailer (never use `"Contraband Police"` in metadata), v1.1 localization + extra vehicles/Axe + optional `Remove Ads` IAP, then iOS App Store Xcode build from same Unity project.
 
 ---
 
