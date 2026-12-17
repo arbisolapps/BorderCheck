@@ -1267,7 +1267,8 @@ namespace BorderCheck.EditorTools
             // Rusty motor housing + rotating amber warning beacon; the arm rests on a striped fork post across the lane.
             Box("Housing", root, new Vector3(0f, 0.5f, 0f), new Vector3(0.45f, 1.0f, 0.45f), m.Rust);
             Box("Housing_Cap", root, new Vector3(0f, 1.02f, 0f), new Vector3(0.5f, 0.05f, 0.5f), m.Rust);
-            BuildWarningBeacon(root, "BarrierBeacon", new Vector3(0f, 1.05f, 0f), m);
+            // BuildWarningBeacon takes a world position: on top of this barrier's housing.
+            BuildWarningBeacon(root, "BarrierBeacon", root.TransformPoint(new Vector3(0f, 1.05f, 0f)), m);
             var rest = new GameObject("RestPost").transform;
             rest.SetParent(root, false);
             rest.localPosition = new Vector3(-4.45f, 0f, 0f);

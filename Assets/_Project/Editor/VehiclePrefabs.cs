@@ -55,6 +55,7 @@ namespace BorderCheck.EditorTools
         };
 
         private static readonly Dictionary<string, List<string>> TextureIndex = new Dictionary<string, List<string>>();
+        private static Texture2D _grime;
 
         /// <summary>Builds/overwrites one prefab per vehicle under Assets/_Project/Prefabs/Vehicles/, returns them in queue order.</summary>
         public static GameObject[] BuildAll()
@@ -64,6 +65,7 @@ namespace BorderCheck.EditorTools
             EnsureFolder(PrefabRoot);
 
             ConfigureTextures();
+            _grime = VehicleWear.GrimeTexture();
             foreach (var spec in Specs) ConfigureModel($"{CarsRoot}/{spec.Fbx}");
             AssetDatabase.Refresh();
 
@@ -184,7 +186,8 @@ namespace BorderCheck.EditorTools
                 // Materials first: wheel detection and LOD grouping use the slot kinds.
                 var kinds = new Dictionary<Renderer, HashSet<Kind>>();
                 var paintSlots = new List<(Renderer renderer, int index)>();
-                AssignMaterials(spec, renderers, kinds, paintSlots);
+                var tyreSlots = new List<(Renderer renderer, int index)>();
+                AssignMaterials(spec, renderers, kinds, paintSlots, tyreSlots);
 
                 // Ground the wheels and centre the vehicle between the axles.
                 var wheelGroups = DetectWheels(spec, renderers, kinds, out float wheelRadius, out int wheelCount);
@@ -208,8 +211,7 @@ namespace BorderCheck.EditorTools
                 Vector3? steering = FindPartCentre(clone.transform, "steering");
                 BuildAnchors(spec, root.transform, body, hood, trunk, steering);
 
-                var mud = new GameObject("MudLayer").transform;
-                mud.SetParent(root.transform, false);
+                var mud = BuildMudLayer(spec, root.transform, renderers, kinds, wheelGroups, wheelPivots, wheelRadius, body);
 
                 BuildHeadlights(root.transform, body);
                 BuildTaillights(root.transform, body);
@@ -222,7 +224,8 @@ namespace BorderCheck.EditorTools
                 BuildBodyCollider(root.transform, body);
                 BuildLods(root, kinds);
 
-                WireComponents(root, wheelPivots, wheelRadius, paintSlots, mud.gameObject);
+                var panels = new[] { hood, trunk }.Where(t => t != null).ToArray();
+                WireComponents(root, wheelPivots, wheelRadius, paintSlots, tyreSlots, panels, mud.gameObject);
 
                 if (hood == null) Debug.LogWarning($"[BorderCheck] {spec.Name}: no hood part found, no Hinge_Hood created.");
                 if (trunk == null && !spec.CargoBox) Debug.LogWarning($"[BorderCheck] {spec.Name}: no trunk part found, no Hinge_Trunk created.");
@@ -306,7 +309,8 @@ namespace BorderCheck.EditorTools
 
         // ---------------------------------------------------------------- materials
 
-        private static void AssignMaterials(Spec spec, Renderer[] renderers, Dictionary<Renderer, HashSet<Kind>> kinds, List<(Renderer, int)> paintSlots)
+        private static void AssignMaterials(Spec spec, Renderer[] renderers, Dictionary<Renderer, HashSet<Kind>> kinds,
+            List<(Renderer, int)> paintSlots, List<(Renderer, int)> tyreSlots)
         {
             foreach (var r in renderers)
             {
@@ -319,6 +323,7 @@ namespace BorderCheck.EditorTools
                     dst[i] = res.Material;
                     set.Add(res.Kind);
                     if (res.Kind == Kind.Paint) paintSlots.Add((r, i));
+                    else if (res.Kind == Kind.Tyre) tyreSlots.Add((r, i));
                 }
                 r.sharedMaterials = dst;
                 kinds[r] = set;
@@ -400,8 +405,9 @@ namespace BorderCheck.EditorTools
             switch (kind)
             {
                 case Kind.Paint:
-                    smoothness = 0.72f;
-                    metallic = 0.25f;
+                    // Defaults for a middling used car; VehicleAppearance varies both per spawn.
+                    smoothness = 0.42f;
+                    metallic = 0.12f;
                     if (!string.IsNullOrEmpty(spec.DefaultPaintHex) && ColorUtility.TryParseHtmlString(spec.DefaultPaintHex, out var pcol))
                         tint = pcol;
                     else
@@ -425,6 +431,14 @@ namespace BorderCheck.EditorTools
             m.SetFloat("_Metallic", metallic);
             m.SetFloat("_Surface", 0f);
             m.DisableKeyword("_EMISSION");
+
+            // Road grime, dust and rust specks over the paint (URP Lit detail albedo, scaled: 0 = clean, 1 = full).
+            bool paint = kind == Kind.Paint;
+            m.SetTexture("_DetailAlbedoMap", paint ? _grime : null);
+            m.SetTextureScale("_DetailAlbedoMap", VehicleWear.GrimeTiling);
+            m.SetFloat("_DetailAlbedoMapScale", paint ? 0.6f : 1f);
+            SetKeyword(m, "_DETAIL_SCALED", paint);
+            SetKeyword(m, "_DETAIL_MULX2", false);
             EditorUtility.SetDirty(m);
         }
 
@@ -866,6 +880,31 @@ namespace BorderCheck.EditorTools
             r.receiveShadows = false;
         }
 
+        /// <summary>
+        /// Mud splatters on the rocker panels, wheel arches and bumpers, as one mesh and one draw call. Hidden by default;
+        /// <see cref="VehicleAppearance"/> shows it on muddy vehicles (the smuggler-track clue).
+        /// </summary>
+        private static Transform BuildMudLayer(Spec spec, Transform root, Renderer[] renderers, Dictionary<Renderer, HashSet<Kind>> kinds,
+            Dictionary<(int x, int z), List<Renderer>> wheelGroups, List<Transform> wheelPivots, float wheelRadius, Bounds body)
+        {
+            var targets = renderers.Where(r =>
+                r != null
+                && !wheelPivots.Any(p => r.transform.IsChildOf(p))
+                && kinds.TryGetValue(r, out var set)
+                && set.Any(k => k == Kind.Paint || k == Kind.Generic || k == Kind.Bottom)).ToList();
+            var wheels = wheelGroups.Select(kv => (BoundsOf(kv.Value).center, kv.Key.x)).ToList();
+
+            var mud = new GameObject("MudLayer");
+            mud.transform.SetParent(root, false);
+            mud.AddComponent<MeshFilter>().sharedMesh = VehicleWear.BuildMudMesh(spec.Name, targets, body, wheels, wheelRadius);
+            var r = mud.AddComponent<MeshRenderer>();
+            r.sharedMaterial = VehicleWear.MudMaterial();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = true;
+            mud.SetActive(false);
+            return mud.transform;
+        }
+
         private static void BuildExhaustVapor(Transform root, Bounds body)
         {
             var go = new GameObject("ExhaustVapor");
@@ -1196,18 +1235,25 @@ namespace BorderCheck.EditorTools
         }
 
         private static void WireComponents(GameObject root, List<Transform> wheels, float wheelRadius,
-            List<(Renderer renderer, int index)> paintSlots, GameObject mud)
+            List<(Renderer renderer, int index)> paintSlots, List<(Renderer renderer, int index)> tyreSlots,
+            Transform[] primerPanels, GameObject mud)
         {
             var look = root.AddComponent<VehicleAppearance>();
             var lookSo = new SerializedObject(look);
-            var slots = lookSo.FindProperty("paintSlots");
-            slots.arraySize = paintSlots.Count;
-            for (int i = 0; i < paintSlots.Count; i++)
+            void SetSlots(string prop, List<(Renderer renderer, int index)> list)
             {
-                var el = slots.GetArrayElementAtIndex(i);
-                el.FindPropertyRelative("renderer").objectReferenceValue = paintSlots[i].renderer;
-                el.FindPropertyRelative("materialIndex").intValue = paintSlots[i].index;
+                var slots = lookSo.FindProperty(prop);
+                slots.arraySize = list.Count;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var el = slots.GetArrayElementAtIndex(i);
+                    el.FindPropertyRelative("renderer").objectReferenceValue = list[i].renderer;
+                    el.FindPropertyRelative("materialIndex").intValue = list[i].index;
+                }
             }
+            SetSlots("paintSlots", paintSlots);
+            SetSlots("tyreSlots", tyreSlots);
+            SetArray(lookSo.FindProperty("primerPanels"), primerPanels.Cast<Object>().ToArray());
             lookSo.FindProperty("mudLayer").objectReferenceValue = mud;
             lookSo.ApplyModifiedPropertiesWithoutUndo();
 

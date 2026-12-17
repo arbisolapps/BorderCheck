@@ -1,4 +1,5 @@
 using System.IO;
+using BorderCheck.Vehicle;
 using BorderCheck.World;
 using UnityEditor;
 using UnityEngine;
@@ -48,6 +49,28 @@ namespace BorderCheck.EditorTools
             Debug.Log(sb.ToString());
         }
 
+        /// <summary>Logs every renderer with an emissive material within 4 m of the guard booth, to track down stray glows.</summary>
+        [MenuItem("BorderCheck/Log Emissive Near Booth")]
+        public static void LogEmissiveNearBooth()
+        {
+            var booth = GameObject.Find("CheckpointBooth_Concrete");
+            if (booth == null) { Debug.LogWarning("[BorderCheck] CheckpointBooth_Concrete not found."); return; }
+            var centre = booth.transform.position;
+            var sb = new System.Text.StringBuilder($"[BorderCheck] Emissive renderers near the booth ({centre:F2}):\n");
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+            {
+                if ((r.bounds.center - centre).magnitude > 4f) continue;
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null || !m.IsKeywordEnabled("_EMISSION")) continue;
+                    string path = r.name;
+                    for (var t = r.transform.parent; t != null; t = t.parent) path = t.name + "/" + path;
+                    sb.AppendLine($"{path}  mat {m.name}  centre {r.bounds.center:F2}  size {r.bounds.size:F2}");
+                }
+            }
+            Debug.Log(sb.ToString());
+        }
+
         [MenuItem("BorderCheck/Capture Review Shots")]
         public static void Capture()
         {
@@ -59,17 +82,29 @@ namespace BorderCheck.EditorTools
             go.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
             var spawned = new System.Collections.Generic.List<GameObject>();
-            void SpawnCar(string prefab, Vector3 p)
+            // Edit mode never runs Awake, so each car gets a fixed look here: shots stay comparable between runs
+            // and still show the spread of paint, wear, primer panels and mud.
+            void SpawnCar(string prefab, Vector3 p, VehicleAppearance.Look look)
             {
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Vehicles/{prefab}.prefab");
                 if (asset == null) return;
                 var inst = (GameObject)Object.Instantiate(asset, p, Quaternion.identity);
                 inst.hideFlags = HideFlags.HideAndDontSave;
+                if (inst.TryGetComponent<VehicleAppearance>(out var appearance)) appearance.Apply(look);
                 spawned.Add(inst);
+                var mud = inst.transform.Find("MudLayer");
+                if (mud != null && mud.TryGetComponent<MeshRenderer>(out var mr) && mud.TryGetComponent<MeshFilter>(out var mf))
+                    Debug.Log($"[BorderCheck] {prefab}: mud active {mud.gameObject.activeInHierarchy}, renderer {mr.enabled}, " +
+                              $"verts {(mf.sharedMesh != null ? mf.sharedMesh.vertexCount : -1)}, bounds {mr.bounds.center:F2} {mr.bounds.size:F2}, " +
+                              $"material {(mr.sharedMaterial != null ? mr.sharedMaterial.name : "none")}");
             }
-            SpawnCar("Veh_Ukrainer79", new Vector3(2f, 0f, 0.3f));
-            SpawnCar("Veh_Gaz53", new Vector3(2f, 0f, -13.0f));
-            SpawnCar("Veh_FairheavenLT80", new Vector3(2f, 0f, -21.0f));
+            VehicleAppearance.Look L(int paint, float condition, float metallic, bool muddy = false, float mud = 0f, float wet = 0f, int primer = -1) =>
+                new VehicleAppearance.Look { PaintIndex = paint, Condition = condition, Metallic = metallic, Muddy = muddy, MudAmount = mud, MudWetness = wet, PrimerPanel = primer };
+            SpawnCar("Veh_Ukrainer79", new Vector3(2f, 0f, 0.3f), L(1, 0.25f, 0.12f, muddy: true, mud: 0.85f, wet: 0.8f, primer: 0));
+            SpawnCar("Veh_Gaz53", new Vector3(2f, 0f, -13.0f), L(3, 0.12f, 0.06f, muddy: true, mud: 0.6f, wet: 0.15f));
+            SpawnCar("Veh_FairheavenLT80", new Vector3(2f, 0f, -21.0f), L(2, 0.75f, 0.24f));
+            SpawnCar("Veh_Shvan92", new Vector3(2f, 0f, -29.0f), L(6, 0.45f, 0.15f));
+            SpawnCar("Veh_Riverside88", new Vector3(2f, 0f, -37.0f), L(0, 0.08f, 0.1f, muddy: true, mud: 0.4f, wet: 0.5f, primer: 1));
 
             // Hide walk-point ground rings during visual review shots so we inspect pure scenery.
             var hiddenMarkers = new System.Collections.Generic.List<GameObject>();
@@ -118,6 +153,22 @@ namespace BorderCheck.EditorTools
 
                         if (mood == ShiftMood.GoldenHour)
                         {
+                            // Vehicle wear in the default hero light: the queue from the outbound lane (paint and
+                            // condition spread) and a low side view of the muddy car at the stop.
+                            foreach (var (shot, p, l) in new[]
+                            {
+                                ("13_queue_variety", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f)),
+                                ("14_mud_closeup", new Vector3(4.9f, 0.95f, 1.6f), new Vector3(2.0f, 0.45f, -0.2f)),
+                            })
+                            {
+                                go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(l - p));
+                                cam.Render();
+                                RenderTexture.active = rt;
+                                tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                                tex.Apply();
+                                File.WriteAllBytes($"{OutDir}/{shot}.png", tex.EncodeToPNG());
+                            }
+
                             go.transform.SetPositionAndRotation(boothPos, Quaternion.LookRotation(boothLook - boothPos));
                             cam.Render();
                             RenderTexture.active = rt;

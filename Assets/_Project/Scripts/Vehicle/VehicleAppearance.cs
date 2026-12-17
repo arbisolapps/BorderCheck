@@ -4,12 +4,13 @@ using UnityEngine;
 namespace BorderCheck.Vehicle
 {
     /// <summary>
-    /// Gives each spawned vehicle a random faded paint colour without creating material instances.
-    /// Imported vehicles paint only their body-paint material slots; glass, trim and tyres keep their own look.
+    /// Gives each spawned vehicle its own paint colour and wear condition without creating material instances
+    /// (everything goes through <see cref="MaterialPropertyBlock"/>s, so it is safe on 2 GB devices).
+    /// Imported vehicles change only their body-paint and tyre slots; glass, trim and lights keep their own look.
     /// </summary>
     public class VehicleAppearance : MonoBehaviour
     {
-        /// <summary>One material slot (submesh) of a renderer that carries body paint.</summary>
+        /// <summary>One material slot (submesh) of a renderer.</summary>
         [Serializable]
         public struct PaintSlot
         {
@@ -17,26 +18,67 @@ namespace BorderCheck.Vehicle
             public int materialIndex;
         }
 
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        /// <summary>Everything that makes one vehicle look the way it does. Build one with <see cref="Roll"/> or by hand.</summary>
+        [Serializable]
+        public struct Look
+        {
+            public int PaintIndex;
+            /// <summary>0 = oxidised beater, 1 = well-kept car.</summary>
+            public float Condition;
+            public float Metallic;
+            public bool Muddy;
+            /// <summary>0 = a light spray, 1 = caked.</summary>
+            public float MudAmount;
+            /// <summary>0 = dry, dusty mud, 1 = fresh wet mud.</summary>
+            public float MudWetness;
+            /// <summary>Index into the primer panels (hood, boot lid) painted primer grey, or -1 for none.</summary>
+            public int PrimerPanel;
+        }
 
-        [Tooltip("Body-paint material slots of imported vehicles. Only these slots are tinted.")]
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
+        private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
+        private static readonly int DetailScaleId = Shader.PropertyToID("_DetailAlbedoMapScale");
+        private static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+
+        private static readonly Color PrimerGrey = new Color(0.44f, 0.45f, 0.43f);
+        private static readonly Color MudDry = new Color(0.70f, 0.62f, 0.50f);
+        private static readonly Color MudWet = new Color(0.42f, 0.35f, 0.27f);
+        private static readonly Color TyreMud = new Color(0.40f, 0.33f, 0.26f);
+
+        // Recent paint picks, so cars queued together never share a colour.
+        private const int RecentMemory = 5;
+        private static readonly int[] Recent = { -1, -1, -1, -1, -1 };
+        private static int _recentNext;
+
+        [Tooltip("Body-paint material slots of imported vehicles. Only these slots are painted.")]
         [SerializeField] private PaintSlot[] paintSlots;
+
+        [Tooltip("Tyre material slots, tinted with mud on muddy vehicles.")]
+        [SerializeField] private PaintSlot[] tyreSlots;
+
+        [Tooltip("Lids that may wear a mismatched primer-grey panel on a beater (hood and boot hinges).")]
+        [SerializeField] private Transform[] primerPanels;
 
         [Tooltip("Whole-renderer tint, used by the simple placeholder vehicle.")]
         [SerializeField] private Renderer[] paintedRenderers;
 
         [SerializeField] private Color[] paintPalette =
         {
-            new Color(0.31f, 0.39f, 0.47f), // faded blue
-            new Color(0.55f, 0.53f, 0.47f), // dusty beige
-            new Color(0.42f, 0.16f, 0.14f), // oxblood
-            new Color(0.33f, 0.40f, 0.30f), // army-surplus green
-            new Color(0.62f, 0.62f, 0.60f), // tired white
-            new Color(0.48f, 0.36f, 0.20f), // rust brown
-            new Color(0.27f, 0.41f, 0.41f), // sun-bleached teal
-            new Color(0.64f, 0.56f, 0.30f), // faded mustard
-            new Color(0.50f, 0.52f, 0.55f), // dull silver-grey
-            new Color(0.36f, 0.27f, 0.33f), // dusty plum
+            new Color(0.48f, 0.15f, 0.13f), // faded crimson
+            new Color(0.36f, 0.52f, 0.66f), // Soviet sky blue
+            new Color(0.52f, 0.43f, 0.22f), // mustard ochre
+            new Color(0.32f, 0.38f, 0.24f), // olive green
+            new Color(0.72f, 0.68f, 0.56f), // oxidised cream
+            new Color(0.66f, 0.32f, 0.12f), // burnt orange
+            new Color(0.15f, 0.36f, 0.35f), // forest teal
+            new Color(0.38f, 0.41f, 0.44f), // slate grey
+            new Color(0.34f, 0.12f, 0.15f), // worn maroon
+            new Color(0.42f, 0.27f, 0.16f), // rusty brown
+            new Color(0.62f, 0.63f, 0.62f), // tired white
+            new Color(0.18f, 0.24f, 0.38f), // navy
+            new Color(0.46f, 0.53f, 0.38f), // pale sage
+            new Color(0.55f, 0.47f, 0.36f), // dusty beige
         };
 
         [Header("Mud (smuggler-track clue)")]
@@ -48,26 +90,101 @@ namespace BorderCheck.Vehicle
         /// <summary>True when the vehicle shows mud from the forest track. A soft clue, never proof.</summary>
         public bool IsMuddy { get; private set; }
 
+        /// <summary>The look currently applied.</summary>
+        public Look Current { get; private set; }
+
+        public int PaletteSize => paintPalette?.Length ?? 0;
+        public int PrimerPanelCount => primerPanels?.Length ?? 0;
+
+        private MaterialPropertyBlock _block;
+
         private void Awake()
         {
-            IsMuddy = UnityEngine.Random.value < muddyChance;
-            if (mudLayer != null) mudLayer.SetActive(IsMuddy);
+            Apply(Roll(new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue))));
+        }
+
+        /// <summary>A random look. Paint avoids the colours of the last few vehicles; half the beaters carry a
+        /// primer-grey panel. Mud is rolled on its own chance (a clue, so it must not follow the car's condition).</summary>
+        public Look Roll(System.Random rng)
+        {
+            float F() => (float)rng.NextDouble();
+
+            int paint = PickPaint(rng);
+            float condition = F();
+            bool beater = condition < 0.35f;
+            int primer = beater && PrimerPanelCount > 0 && F() < 0.5f ? rng.Next(PrimerPanelCount) : -1;
+
+            return new Look
+            {
+                PaintIndex = paint,
+                Condition = condition,
+                Metallic = Mathf.Lerp(0.05f, 0.28f, F()),
+                Muddy = F() < muddyChance,
+                MudAmount = F(),
+                MudWetness = F(),
+                PrimerPanel = primer,
+            };
+        }
+
+        /// <summary>Applies a look. Can be called again (the review shots reuse spawned cars).</summary>
+        public void Apply(Look look)
+        {
+            Current = look;
+            _block ??= new MaterialPropertyBlock();
+
+            IsMuddy = look.Muddy;
+            if (mudLayer != null)
+            {
+                mudLayer.SetActive(IsMuddy);
+                if (IsMuddy && mudLayer.TryGetComponent<Renderer>(out var mudRenderer))
+                {
+                    mudRenderer.GetPropertyBlock(_block);
+                    _block.SetFloat(CutoffId, Mathf.Lerp(0.62f, 0.28f, look.MudAmount));
+                    _block.SetColor(BaseColorId, Color.Lerp(MudDry, MudWet, look.MudWetness));
+                    _block.SetFloat(SmoothnessId, Mathf.Lerp(0.12f, 0.45f, look.MudWetness));
+                    mudRenderer.SetPropertyBlock(_block);
+                }
+            }
 
             if (paintPalette == null || paintPalette.Length == 0) return;
-            Paint = paintPalette[UnityEngine.Random.Range(0, paintPalette.Length)];
+            float c = Mathf.Clamp01(look.Condition);
+            Color baseColour = paintPalette[Mathf.Clamp(look.PaintIndex, 0, paintPalette.Length - 1)];
+            // Sun and years fade paint towards a pale, chalky version of itself.
+            float grey = baseColour.r * 0.3f + baseColour.g * 0.59f + baseColour.b * 0.11f;
+            Paint = Color.Lerp(baseColour, new Color(grey, grey, grey) * 1.12f, (1f - c) * 0.22f);
 
-            var block = new MaterialPropertyBlock();
+            float smoothness = Mathf.Lerp(0.18f, 0.58f, c);
+            float grime = Mathf.Clamp01(Mathf.Lerp(1f, 0.3f, c) + (IsMuddy ? 0.15f : 0f));
+            Transform primer = look.PrimerPanel >= 0 && look.PrimerPanel < PrimerPanelCount ? primerPanels[look.PrimerPanel] : null;
 
             if (paintSlots != null)
             {
                 foreach (var slot in paintSlots)
                 {
-                    if (slot.renderer == null) continue;
-                    int count = slot.renderer.sharedMaterials.Length;
-                    if (slot.materialIndex < 0 || slot.materialIndex >= count) continue;
-                    slot.renderer.GetPropertyBlock(block, slot.materialIndex);
-                    block.SetColor(BaseColorId, Paint);
-                    slot.renderer.SetPropertyBlock(block, slot.materialIndex);
+                    if (!Valid(slot)) continue;
+                    bool isPrimer = primer != null && slot.renderer.transform.IsChildOf(primer);
+                    slot.renderer.GetPropertyBlock(_block, slot.materialIndex);
+                    _block.SetColor(BaseColorId, isPrimer ? PrimerGrey : Paint);
+                    _block.SetFloat(SmoothnessId, isPrimer ? 0.1f : smoothness);
+                    _block.SetFloat(MetallicId, isPrimer ? 0f : look.Metallic);
+                    _block.SetFloat(DetailScaleId, grime);
+                    slot.renderer.SetPropertyBlock(_block, slot.materialIndex);
+                }
+            }
+
+            if (tyreSlots != null)
+            {
+                foreach (var slot in tyreSlots)
+                {
+                    if (!Valid(slot)) continue;
+                    _block.Clear();
+                    if (IsMuddy)
+                    {
+                        Color tyreBase = slot.renderer.sharedMaterials[slot.materialIndex] is Material m && m.HasColor(BaseColorId)
+                            ? m.GetColor(BaseColorId) : Color.white;
+                        _block.SetColor(BaseColorId, Color.Lerp(tyreBase, TyreMud, Mathf.Lerp(0.5f, 0.9f, look.MudAmount)));
+                    }
+                    slot.renderer.SetPropertyBlock(_block, slot.materialIndex);
                 }
             }
 
@@ -76,11 +193,29 @@ namespace BorderCheck.Vehicle
                 foreach (var r in paintedRenderers)
                 {
                     if (r == null) continue;
-                    r.GetPropertyBlock(block);
-                    block.SetColor(BaseColorId, Paint);
-                    r.SetPropertyBlock(block);
+                    r.GetPropertyBlock(_block);
+                    _block.SetColor(BaseColorId, Paint);
+                    _block.SetFloat(SmoothnessId, smoothness);
+                    r.SetPropertyBlock(_block);
                 }
             }
+        }
+
+        private static bool Valid(PaintSlot slot) =>
+            slot.renderer != null && slot.materialIndex >= 0 && slot.materialIndex < slot.renderer.sharedMaterials.Length;
+
+        private int PickPaint(System.Random rng)
+        {
+            int n = PaletteSize;
+            if (n == 0) return 0;
+            int pick = rng.Next(n);
+            for (int tries = 0; tries < n && Array.IndexOf(Recent, pick) >= 0; tries++) pick = (pick + 1) % n;
+            if (n > RecentMemory)
+            {
+                Recent[_recentNext] = pick;
+                _recentNext = (_recentNext + 1) % RecentMemory;
+            }
+            return pick;
         }
     }
 }

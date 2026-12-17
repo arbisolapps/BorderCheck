@@ -43,7 +43,13 @@
    - `Assets/_Project/Scripts/Core/DeviceQuality.cs`: High tier = 2× MSAA, 2048 2-cascade soft shadows, `renderScale = 0.92f`, `shadowDistance = 36f`. Low tier (`QualityTier.Low`) sets `QualitySettings.globalTextureMipmapLimit = 1` (~75% less texture VRAM), MSAA 1x, disables ReflectionProbes/post-FX/`TierOptional` foliage & smoke particles while keeping all 4 moods and under-car contact shadows active.
    - Android **ASTC 6×6** enforced across road, building, prop, foliage, and vehicle texture importers (`ASTC_HDR_6x6` max 1024 on `dam_road_2k.hdr`).
 
-### B. Quick Visual Polish Items (Do First Before Gameplay Pass 1)
+### B. Quick Visual Polish Items — DONE 2026-12-17 (details kept below for reference)
+- **Done:** Booth-sill glow was both barrier beacons: `BuildWarningBeacon` takes a world position but `BuildBarrier` passed a local offset, so both sat at world (0, 1.05, 0) outside the booth window. They now sit on their barrier housings.
+- **Done:** `Editor/VehicleWear.cs` generates `T_VehGrime_Detail.png` (tileable linear detail map on paint, URP `_DETAIL_SCALED`, per-car strength via `_DetailAlbedoMapScale`) and `T_VehMud_Atlas.png` (spray band, arch fan, two clumps), and builds one mud mesh per vehicle (`Art/Meshes/Vehicles/Mesh_Mud_*.asset`, one draw call, alpha-clipped `M_Veh_Mud`). Quads are ray-fitted to the body and dropped if they float.
+- **Done:** `VehicleAppearance` rolls a `Look` per spawn (14-colour palette with no repeats among the last 5 cars, condition 0..1 → smoothness 0.18–0.58 and fade, metallic 0.05–0.28, primer-grey hood or boot on half the beaters, mud amount/wetness via `_Cutoff`/`_BaseColor`, muddy tyres) through `MaterialPropertyBlock`s only. `Apply(Look)` is public; `ReviewShots` uses fixed looks and writes `13_queue_variety` and `14_mud_closeup` (Golden Hour).
+- Gotcha: `Mathf.SmoothStep(a, b, t)` interpolates between a and b; it is not the shader smoothstep. `VehicleWear.Edge` is.
+
+#### Original brief
 1. **Replace `dam_road_2k.hdr` Skybox (GIANT Background Bushes Bug — Caught by User 2026-12-17):**
    - *Cause:* Looking down the inbound approach road (`-Z`, behind the kiosk and queued cars), `dam_road_2k.hdr` was shot next to a steep close-up dirt embankment with roadside weeds — projected onto the infinite skybox, those weeds look like **giant 50-foot bushes** towering behind the flat road!
    - *Fix:* Replace `dam_road_2k.hdr` with a Poly Haven **`puresky`** 2K HDRI (zero close-up embankments/bushes/houses — e.g. `qwantani_dusk_2_puresky_2k.hdr` or `kloofendal_48d_partly_cloudy_puresky_2k.hdr`, ASTC_HDR_6x6 max 1024 on Android). Then add a soft distant 3D treeline (`SpruceGrove`) + subtle low-poly distant mountain ridge silhouette far beyond the `-Z` approach and right-hand perimeter so the ground blends smoothly into fog + sky with zero horizon seam.

@@ -1627,6 +1627,7 @@ LODGroup:
     - renderer: {fileID: 1512977420306445423}
     - renderer: {fileID: 1687233087469264695}
     - renderer: {fileID: 3548653482126928677}
+    - renderer: {fileID: 5390336088720555549}
     - renderer: {fileID: 3224421111406905939}
     - renderer: {fileID: 4557373607710769448}
     - renderer: {fileID: 3036497187228139526}
@@ -1660,6 +1661,7 @@ LODGroup:
     - renderer: {fileID: 5086915295370783586}
     - renderer: {fileID: 9004934831773218833}
     - renderer: {fileID: 1512977420306445423}
+    - renderer: {fileID: 5390336088720555549}
     - renderer: {fileID: 3224421111406905939}
     - renderer: {fileID: 4557373607710769448}
     - renderer: {fileID: 3036497187228139526}
@@ -1698,18 +1700,34 @@ MonoBehaviour:
     materialIndex: 0
   - renderer: {fileID: 261800511533277459}
     materialIndex: 0
+  tyreSlots:
+  - renderer: {fileID: 7808331533803160996}
+    materialIndex: 0
+  - renderer: {fileID: 7737443192854322213}
+    materialIndex: 0
+  - renderer: {fileID: 7122448734584177607}
+    materialIndex: 0
+  - renderer: {fileID: 5086915295370783586}
+    materialIndex: 0
+  primerPanels:
+  - {fileID: 1705647983712885985}
+  - {fileID: 9220237206934279560}
   paintedRenderers: []
   paintPalette:
-  - {r: 0.31, g: 0.39, b: 0.47, a: 1}
-  - {r: 0.55, g: 0.53, b: 0.47, a: 1}
-  - {r: 0.42, g: 0.16, b: 0.14, a: 1}
-  - {r: 0.33, g: 0.4, b: 0.3, a: 1}
-  - {r: 0.62, g: 0.62, b: 0.6, a: 1}
-  - {r: 0.48, g: 0.36, b: 0.2, a: 1}
-  - {r: 0.27, g: 0.41, b: 0.41, a: 1}
-  - {r: 0.64, g: 0.56, b: 0.3, a: 1}
-  - {r: 0.5, g: 0.52, b: 0.55, a: 1}
-  - {r: 0.36, g: 0.27, b: 0.33, a: 1}
+  - {r: 0.48, g: 0.15, b: 0.13, a: 1}
+  - {r: 0.36, g: 0.52, b: 0.66, a: 1}
+  - {r: 0.52, g: 0.43, b: 0.22, a: 1}
+  - {r: 0.32, g: 0.38, b: 0.24, a: 1}
+  - {r: 0.72, g: 0.68, b: 0.56, a: 1}
+  - {r: 0.66, g: 0.32, b: 0.12, a: 1}
+  - {r: 0.15, g: 0.36, b: 0.35, a: 1}
+  - {r: 0.38, g: 0.41, b: 0.44, a: 1}
+  - {r: 0.34, g: 0.12, b: 0.15, a: 1}
+  - {r: 0.42, g: 0.27, b: 0.16, a: 1}
+  - {r: 0.62, g: 0.63, b: 0.62, a: 1}
+  - {r: 0.18, g: 0.24, b: 0.38, a: 1}
+  - {r: 0.46, g: 0.53, b: 0.38, a: 1}
+  - {r: 0.55, g: 0.47, b: 0.36, a: 1}
   mudLayer: {fileID: 5504478809816584364}
   muddyChance: 0.3
 --- !u!114 &479220135274284678
@@ -3261,13 +3279,15 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1230852753728282708}
+  - component: {fileID: 1930372405654538480}
+  - component: {fileID: 5390336088720555549}
   m_Layer: 0
   m_Name: MudLayer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1230852753728282708
 Transform:
   m_ObjectHideFlags: 0
@@ -3283,6 +3303,63 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5599541303930696316}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1930372405654538480
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5504478809816584364}
+  m_Mesh: {fileID: 4300000, guid: 1caf7fe24770234419022c6f6be7bd22, type: 2}
+--- !u!23 &5390336088720555549
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5504478809816584364}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: db4bcaf1999c45e478f339392aed7c29, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &5571294013469117983
 GameObject:
   m_ObjectHideFlags: 0
