@@ -1,5 +1,7 @@
 using System.IO;
 using BorderCheck.Core;
+using BorderCheck.Player;
+using BorderCheck.UI;
 using BorderCheck.Vehicle;
 using BorderCheck.World;
 using UnityEditor;
@@ -100,6 +102,7 @@ namespace BorderCheck.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var cam = Object.FindAnyObjectByType<InspectionCameraRig>();
+            BuildOfficer(paths.transform, managers.transform, cam, queue);
             var rain = BuildRain(cam.transform, mats);
             var weather = new GameObject("Weather").AddComponent<WeatherController>();
             weather.transform.SetParent(managers.transform);
@@ -1333,6 +1336,137 @@ namespace BorderCheck.EditorTools
             so.FindProperty("cargoBayAnchor").objectReferenceValue = cargo;
             so.ApplyModifiedPropertiesWithoutUndo();
             return qp;
+        }
+
+        // ---------------------------------------------------------------- officer (tap-to-walk)
+
+        /// <summary>
+        /// Walk points of the post and the officer's controls: the walk graph with ground markers, tap-to-walk and
+        /// look-drag on the camera, the camera mode director, and the context action bar. Every leg between linked
+        /// points is a straight line kept clear of props (hidden waypoints route round the booth and barrier housing).
+        /// </summary>
+        private static void BuildOfficer(Transform parent, Transform managers, InspectionCameraRig rig, VehicleQueueController queue)
+        {
+            var root = new GameObject("WalkGraph").transform;
+            root.SetParent(parent);
+            var markerMat = Transparent("M_WalkMarker", "Universal Render Pipeline/Unlit", new Color(1f, 0.682f, 0.322f, 0.75f), WalkRingTexture());
+            Vector2 pit = (PitMin + PitMax) * 0.5f;
+
+            var specs = new (string name, WalkPointKind kind, string label, Vector3 pos, Vector3 look)[]
+            {
+                ("DriverWindow", WalkPointKind.DriverWindow, "Driver's window", new Vector3(-0.6f, 0.2f, 0.6f), new Vector3(1.6f, 1.1f, 0.1f)),
+                ("CarFront", WalkPointKind.CarFront, "Front of the car", new Vector3(LaneX, 0f, 4.6f), new Vector3(LaneX, 0.7f, 1.8f)),
+                ("CarRear", WalkPointKind.CarRear, "Back of the car", new Vector3(LaneX, 0f, -4.0f), new Vector3(LaneX, 0.8f, -1.2f)),
+                ("EntryLever", WalkPointKind.EntryLever, "Entry barrier", new Vector3(4.35f, 0f, EntryZ + 1f), new Vector3(LaneX, 1.0f, EntryZ - 4f)),
+                ("Booth", WalkPointKind.Booth, "Guard booth", new Vector3(6.9f, 0.2f, EntryZ + 2.2f), new Vector3(1f, 1.2f, EntryZ - 8f)),
+                ("Kiosk", WalkPointKind.Kiosk, "Kiosk", new Vector3(7.8f, 0f, -18.9f), new Vector3(10.2f, 1.3f, -20f)),
+                ("Impound", WalkPointKind.Impound, "Impound lot", new Vector3(11f, 0f, -5.5f), new Vector3(16f, 0.8f, -5.5f)),
+                ("Office", WalkPointKind.Office, "Customs office", new Vector3(12.3f, 0f, 8f), new Vector3(14f, 1.6f, 10f)),
+                ("PitSide", WalkPointKind.PitSide, "Pit bay", new Vector3(pit.x + 1.5f, 0.06f, pit.y), new Vector3(pit.x, 0.3f, pit.y)),
+                ("ExitLever", WalkPointKind.ExitLever, "Exit barrier", new Vector3(5.4f, 0f, ExitZ - 0.8f), new Vector3(LaneX, 1.1f, ExitZ - 9f)),
+                ("Corner_BoothYard", WalkPointKind.Waypoint, null, new Vector3(5f, 0f, -6.4f), Vector3.zero),
+                ("Corner_BoothBackN", WalkPointKind.Waypoint, null, new Vector3(8.7f, 0f, -6.6f), Vector3.zero),
+                ("Corner_BoothDoor", WalkPointKind.Waypoint, null, new Vector3(8.7f, 0f, EntryZ + 1.9f), Vector3.zero),
+                ("Corner_VergeSouth", WalkPointKind.Waypoint, null, new Vector3(6.3f, 0f, EntryZ - 0.9f), Vector3.zero),
+            };
+            var links = new (string, string)[]
+            {
+                ("DriverWindow", "CarFront"), ("DriverWindow", "CarRear"),
+                ("CarRear", "EntryLever"), ("CarRear", "Corner_BoothYard"),
+                ("Corner_BoothYard", "EntryLever"), ("Corner_BoothYard", "Corner_BoothBackN"), ("Corner_BoothYard", "Impound"),
+                ("Corner_BoothBackN", "Corner_BoothDoor"), ("Corner_BoothDoor", "Booth"),
+                ("EntryLever", "Corner_VergeSouth"), ("Corner_VergeSouth", "Kiosk"),
+                ("Impound", "Office"), ("Office", "PitSide"),
+                ("CarFront", "PitSide"), ("CarFront", "ExitLever"), ("PitSide", "ExitLever"),
+            };
+
+            var points = new System.Collections.Generic.Dictionary<string, WalkPoint>();
+            foreach (var spec in specs)
+            {
+                var go = new GameObject("WalkPoint_" + spec.name);
+                go.transform.SetParent(root);
+                go.transform.position = spec.pos;
+                points[spec.name] = go.AddComponent<WalkPoint>();
+            }
+            foreach (var spec in specs)
+            {
+                var point = points[spec.name];
+                var so = new SerializedObject(point);
+                so.FindProperty("kind").enumValueIndex = (int)spec.kind;
+                so.FindProperty("label").stringValue = spec.label ?? "";
+                so.FindProperty("lookTarget").vector3Value = spec.look;
+                var neighbours = new System.Collections.Generic.List<Object>();
+                foreach (var (a, b) in links)
+                {
+                    if (a == spec.name) neighbours.Add(points[b]);
+                    else if (b == spec.name) neighbours.Add(points[a]);
+                }
+                SetArray(so.FindProperty("neighbours"), neighbours.ToArray());
+                if (spec.kind != WalkPointKind.Waypoint)
+                {
+                    var marker = Quad("Marker", point.transform, new Vector3(0f, 0.03f, 0f), new Vector2(1.1f, 1.1f), 0f, markerMat);
+                    marker.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    MakeDynamic(marker.transform);
+                    so.FindProperty("marker").objectReferenceValue = marker;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            var graph = root.gameObject.AddComponent<WalkGraph>();
+            var graphSo = new SerializedObject(graph);
+            var all = new Object[specs.Length];
+            for (int i = 0; i < specs.Length; i++) all[i] = points[specs[i].name];
+            SetArray(graphSo.FindProperty("points"), all);
+            graphSo.FindProperty("startPoint").objectReferenceValue = points["DriverWindow"];
+            graphSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var camGo = rig.gameObject;
+            camGo.AddComponent<LookDragInput>();
+            var walker = camGo.AddComponent<TapToWalkController>();
+            var walkerSo = new SerializedObject(walker);
+            walkerSo.FindProperty("graph").objectReferenceValue = graph;
+            walkerSo.FindProperty("viewCamera").objectReferenceValue = camGo.GetComponent<Camera>();
+            walkerSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var officer = new GameObject("Officer").transform;
+            officer.SetParent(managers);
+            var director = officer.gameObject.AddComponent<CameraModeDirector>();
+            var directorSo = new SerializedObject(director);
+            directorSo.FindProperty("walker").objectReferenceValue = walker;
+            directorSo.FindProperty("rig").objectReferenceValue = rig;
+            directorSo.ApplyModifiedPropertiesWithoutUndo();
+            var view = officer.gameObject.AddComponent<ActionBarView>();
+            var actions = officer.gameObject.AddComponent<OfficerActions>();
+            var actionsSo = new SerializedObject(actions);
+            actionsSo.FindProperty("queue").objectReferenceValue = queue;
+            actionsSo.FindProperty("walker").objectReferenceValue = walker;
+            actionsSo.FindProperty("director").objectReferenceValue = director;
+            actionsSo.FindProperty("view").objectReferenceValue = view;
+            actionsSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Soft amber ring with a faint fill, drawn additively on the ground under each walk point.</summary>
+        private static Texture2D WalkRingTexture()
+        {
+            string path = Root + "/Art/Textures/Generated/T_WalkRing.png";
+            var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (existing != null) return existing;
+
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float r = new Vector2(x - (size - 1) / 2f, y - (size - 1) / 2f).magnitude / (size / 2f);
+                float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.8f) / 0.09f);
+                float fill = r < 0.8f ? 0.12f : 0f;
+                float a = Mathf.Max(Mathf.SmoothStep(0f, 1f, ring), fill) * (r < 0.98f ? 1f : 0f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         private static Transform[] Path(Transform parent, string name, (string, Vector3)[] points)

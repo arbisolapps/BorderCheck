@@ -1,8 +1,12 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Layout v2 (user chose 2026-12-17): two barriers, officer on foot, queue of 5, guard booth on the right verge at the entry barrier, pit side bay, office/impound/detention inside the zone, fence moved north (z 34). Pushed (9d05224). Pixel: High 60 FPS, Low 30; queue, entry barrier, stop, pit bay in and out, and exit barrier all seen working. Turn-back U-turn not yet seen running (the tour never refuses a car).
-Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots.
+Milestone 2, first slice (user chose "walk + barriers + close-ups", 2026-12-17): tap-to-walk between 10 walk points, free look drag, context buttons (lift entry barrier, look in, wave to pit, turn back, check bonnet/boot/cargo with open and close, let through at the exit). Played through on the Pixel with adb taps. Next: an FPS figure on a cool phone (it hit thermal status 4 during testing), then the papers UI slice.
+Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low` (launches with `-showcase`), then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots; `tt.ps1 -Do "launch; tap x y; swipe x1 y1 x2 y2; wait ms; shot name; log"` drives a tap test.
+
+## Done (2026-12-17)
+- Milestone 2 walk slice: `Scripts/Player` (WalkPoint, WalkGraph, LookDragInput, TapToWalkController, CameraModeDirector, OfficerActions), `Scripts/UI` (UiTheme, SafeAreaRect, ActionBarView), `Core/MotionTokens`, `Core/LaunchArgs`; the builder lays out the walk graph and ring markers. The showcase tour now runs only with `-showcase` or `-view`.
+- Layout v2 (two barriers, officer on foot, queue of 5, booth on the verge, pit side bay, compound inside the fence). Pixel: High 60 FPS, Low 30.
 
 ## Done (overnight 2026-12-17)
 - Vehicles: 7 real prefabs (`Editor/VehiclePrefabs.cs`) in the queue; impounded estate and pulled-over flatbed parked.
@@ -15,11 +19,13 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Credits screen: corner button and scrollable panel generated from `CREDITS.md` (`BorderCheck/Update Credits`, run by the scene builder).
 
 ## Queue
-- Next: watch a refused car U-turn round the island once a turn-back button exists (Milestone 2).
+- Next: FPS on the Pixel once it has cooled (walk mode and `-showcase`, High and Low).
+- Next slice: papers UI at the driver's window (DocumentsView, rules, stamp), then the detention walk point.
+- Watch a refused car U-turn round the island from the island (turn-back works and the car leaves; the turn itself happened behind the camera).
 - Later (user, 2026-12-17): drivers in every car, also the person who hands papers at the window. Best free source: Mixamo (semi-realistic, has a seated driving animation; needs the user's Adobe sign-in in Chrome).
 - Design question for the user: should upgrades also change how the post looks (road potholed > patched > fresh asphalt; office trailer > refurbished; booth roof)? The design doc has 4 upgrades that are numbers only: queue capacity, storage, prison slots, payout.
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
-- Later: Milestone 2 tap-to-walk, DOTween, contraband list.
+- Later: DOTween, contraband list.
 
 ## Overnight restart steps (unattended run, 2026-12-17)
 - The user approved pushing to GitHub after each finished item ("keep pushing code so nothing is lost").
@@ -38,6 +44,10 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Layout v2 positions: entry barrier z -12, inspection stop z 0.3, exit barrier z 30, fence z 34; queue slots 8 m apart from z -15.5. The kiosk moved down beside the queue (z -20) and the "Border control" sign to the left verge (z -22).
 - Refused cars U-turn round the north end of the island instead of reversing, so they never back into the queue.
 - The showcase tour waves every third car into the pit bay.
+- Walk points: driver's window (start), front and back of the car, entry and exit levers, guard booth, kiosk, impound, customs office, pit bay. Amber ground rings mark them; the one you stand on is hidden. A tap on open ground walks to the nearest point within 8 m.
+- Walking pace 2.2 m/s with a light head-bob; drag looks around freely (150 degrees per screen width, pitch held to 35 degrees); the view settles to each point's default direction on arrival.
+- Action bar: bottom centre, up to three buttons 340x132 at 1080p (about 50 dp), the first amber and primary; place name and a hint line above. Close-ups offer Open/Close for the lid and Back, which shuts it.
+- "Check cargo" only for vehicles with a load bed (van, GAZ-53, flatbed); saloons and estates get "Check boot".
 - Credits screen look: bottom-right "Credits" button inside the safe area; full-screen near-black panel (90%); cream body text #E8DFC8, sage headings #9EB08A, amber buttons #FFAE52; built-in sans font; body 30 px at 1080p. Placeholder until the menu UI is designed.
 - Credits final home: main menu (Settings > About > Credits). The game has no ending, so there is no end roll (user, 2026-12-17). The corner button is removed once the menu exists.
 - The Zil stays listed in the credits even though it is not in the game yet (over-attribution is harmless and keeps the list identical to `CREDITS.md`).
@@ -53,6 +63,8 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - No canopy over the lanes: the approved concept stays (user, 2026-12-17). The border reads through the fence line, gate, signs, flags and striped post.
 
 ## Gotchas
+- Touch taps on Android can start and end inside one frame, so `Pointer.press` misses them; read touches through EnhancedTouch (`LookDragInput`).
+- Long test sessions heat the Pixel (thermal status 3-4, 45 C skin) and FPS falls to the low 40s. Let it cool before measuring.
 - Sketchfab downloads only start from a real click, not a script click; wait for each to finish before navigating away.
 - URP render scale must stay below 1 at runtime or the Pixel draws into a strip (workaround; cause not identified).
 - Glass materials: the builder writes `_SrcBlend` 5, URP re-validates it to 1 on the next import, so each rebuild shows a one-line diff. Harmless.

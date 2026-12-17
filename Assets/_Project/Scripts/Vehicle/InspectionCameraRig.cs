@@ -36,6 +36,7 @@ namespace BorderCheck.Vehicle
 
         private Transform _currentTarget;
         private Vector3 _velocity;
+        private bool _presetChosen;
 
         private VehicleQueueController _queue;
         private VehiclePathMover _anchorVehicle;
@@ -48,11 +49,13 @@ namespace BorderCheck.Vehicle
 
         private void Start()
         {
-            SetPreset(InspectionCameraPreset.PostOverview);
+            // The rig can start disabled and be enabled for a close-up; keep a preset chosen before that.
+            if (!_presetChosen) SetPreset(InspectionCameraPreset.PostOverview);
         }
 
         public void SetPreset(InspectionCameraPreset preset)
         {
+            _presetChosen = true;
             ActivePreset = preset;
             _currentTarget = preset switch
             {

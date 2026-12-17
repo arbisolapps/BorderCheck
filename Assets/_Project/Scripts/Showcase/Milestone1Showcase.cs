@@ -1,6 +1,7 @@
-using System;
 using System.Collections;
 using System.Globalization;
+using BorderCheck.Core;
+using BorderCheck.Player;
 using BorderCheck.Vehicle;
 using UnityEngine;
 
@@ -9,7 +10,8 @@ namespace BorderCheck.Showcase
     /// <summary>
     /// Milestone 1 showcase: drives the inspection flow automatically (lift entry barrier, window, hood, trunk, then lift
     /// the exit barrier or wave every third car into the pit bay)
-    /// so the scene can be judged on device before the gameplay UI exists. Remove once Milestone 2 drives decisions.
+    /// so the scene can be judged on device without touching it. It runs only when launched with <c>-showcase</c> or
+    /// <c>-view</c>; otherwise the officer walks the post (<see cref="CameraModeDirector"/>).
     /// For device review shots, the launch argument <c>-view px,py,pz,tx,ty,tz</c> pins the camera at a position looking
     /// at a target (on Android: <c>adb shell am start ... -e unity "-view 1.5,1.7,-9,0,2,12"</c>); cars keep cycling.
     /// </summary>
@@ -22,7 +24,16 @@ namespace BorderCheck.Showcase
 
         private void Start()
         {
-            if (TryGetFixedView(out var pos, out var target) && cameraRig != null)
+            bool fixedView = TryGetFixedView(out var pos, out var target);
+            if (!fixedView && !LaunchArgs.Has("-showcase"))
+            {
+                enabled = false;
+                return;
+            }
+            var director = FindAnyObjectByType<CameraModeDirector>();
+            if (director != null) director.HandOverToShowcase();
+
+            if (fixedView && cameraRig != null)
             {
                 cameraRig.enabled = false;
                 cameraRig.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(target - pos));
@@ -34,11 +45,9 @@ namespace BorderCheck.Showcase
         private static bool TryGetFixedView(out Vector3 pos, out Vector3 target)
         {
             pos = target = Vector3.zero;
-            var args = Environment.GetCommandLineArgs();
-            for (int i = 0; i < args.Length - 1; i++)
+            if (LaunchArgs.TryGet("-view", out var view))
             {
-                if (args[i] != "-view") continue;
-                var parts = args[i + 1].Split(',');
+                var parts = view.Split(',');
                 if (parts.Length != 6) return false;
                 var v = new float[6];
                 for (int k = 0; k < 6; k++)

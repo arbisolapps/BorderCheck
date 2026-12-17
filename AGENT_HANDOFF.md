@@ -72,7 +72,7 @@ Follow these exact steps on the laptop before opening the project:
 4. **Milestone 1 `BorderPost.unity` — greybox done (2026-12-16):**
    - The scene is generated, never hand-edited: menu **BorderCheck → Build BorderPost Scene (Milestone 1)** (`Assets/_Project/Editor/BorderPostSceneBuilder.cs`). Re-run it after changing the builder; it overwrites the scene, materials, volume profile and `PlaceholderCar.prefab`.
    - Contents: dusk HDRI sky, exp² fog, ACES/Bloom/Vignette/colour grade, amber floodlights with fake light shafts, wet asphalt with puddles, mud tyre tracks from the smuggler track, booth with half-painted-over emblem, new-state flag, bilingual sign (Cyrillic stencil on the back), power lines, leaning concrete fence, pine line, watchtower, barrier (`BarrierArm`), placeholder car with random paint and 30% mud (`VehicleAppearance`).
-   - `Milestone1Showcase` auto-runs arrive → window → hood → trunk → let in, with `FpsOverlay`. Remove both once Milestone 2 drives decisions.
+   - `Milestone1Showcase` runs the automatic tour (lift entry, window, hood, trunk, let in or pit) only when launched with `-showcase` or `-view`; without them the officer walks the post. `FpsOverlay` stays for device checks.
    - Device build: menu **BorderCheck → Build and Run on Android Device** (`AndroidDevBuild.cs`, IL2CPP ARM64, package `com.arbisolapps.bordercheck`). The Pixel 7 connects over wireless ADB.
    - Built-in modules **Particle System** and **Audio** were disabled in the template and are now enabled in `Packages/manifest.json` (user approved 2026-12-16).
    - Look pass (2026-12-17): inspection post v2 per `docs/ASSET_KIT_AND_VISUAL_BIBLE.md` §7 — canopy over both lanes with the painted-over CUSTOMS fascia and fluorescent tubes, approach chicane, speed bump, STOP disc, kiosk with roller shutter, chain-link impound, watchtower searchlight (`SearchlightSweep`), furnished booth interior. 21 CC0 Poly Haven models live in `Art/Models/PolyHaven/<id>/` (FBX 1K + `Textures/` with diff, nor_gl and packed `_ms_` maps); `Editor/PolyHavenProps.cs` configures their import (Mesh LODs on) and remaps their materials. Sign, hazard and fence textures come from `Tools/TextureGen/generate_post_textures.py` (Pillow + Bahnschrift, fixed seed).
@@ -82,7 +82,7 @@ Follow these exact steps on the laptop before opening the project:
    - Next for M1: swap the placeholder car for the shortlisted models (needs the user's Sketchfab downloads).
 5. **Controls decision (2026-12-17):** tap-to-walk between walk points + fixed close-up inspection cameras; never a virtual joystick. Spec in `docs/GAME_DESIGN_AND_MODEL.md` §1 and `docs/TECHNICAL_ARCHITECTURE.md` (`Player/`). Evidence in `docs/MARKET_RESEARCH.md`. Adds roughly a week to Milestone 2 (estimate).
 6. **Build Milestone 2 (Days 4–7):**
-   - Tap-to-walk: `WalkPoint`, `WalkGraph`, `TapToWalkController`, `LookDragInput`, `CameraModeDirector`.
+   - Tap-to-walk: `WalkPoint`, `WalkGraph`, `TapToWalkController`, `LookDragInput`, `CameraModeDirector`, `OfficerActions`, `UI/ActionBarView` — done 2026-12-17 and played through on the Pixel (walk, look, both barriers, pit, turn back, close-ups with lids).
    - Tactile Passport + Cargo Manifest UI (`DocumentsView`), live 3D mugshot (`RenderTexture`), stamp slam + checklist (`ReportPanel`), 6 rules, `Let In` / `Turn Back` / `Arrest` wired to `InspectionController`.
 
 ---

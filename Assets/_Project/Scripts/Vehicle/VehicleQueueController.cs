@@ -104,6 +104,7 @@ namespace BorderCheck.Vehicle
             _queue.RemoveAt(0);
             _settled.Remove(car);
             CurrentVehicle = car;
+            Debug.Log($"[BorderCheck] Entry barrier lifted for {car.name}");
             StartCoroutine(LiftEntryRoutine(car));
             StartCoroutine(AdvanceQueue());
         }
@@ -113,6 +114,7 @@ namespace BorderCheck.Vehicle
         {
             if (!VehicleAtBooth) return;
             VehicleAtBooth = false;
+            Debug.Log($"[BorderCheck] Let through: {CurrentVehicle.name}");
             StartCoroutine(ExitRoutine(CurrentVehicle, letInPath, fromPit: false));
         }
 
@@ -124,6 +126,7 @@ namespace BorderCheck.Vehicle
             VehicleAtBooth = false;
             CurrentVehicle = null;
             PitVehicle = car;
+            Debug.Log($"[BorderCheck] Waved to the pit: {car.name}");
             car.FollowPath(pitPath, () =>
             {
                 VehicleAtPit = true;
@@ -136,6 +139,7 @@ namespace BorderCheck.Vehicle
         {
             if (!VehicleAtPit) return;
             VehicleAtPit = false;
+            Debug.Log($"[BorderCheck] Let through from the pit: {PitVehicle.name}");
             StartCoroutine(ExitRoutine(PitVehicle, pitExitPath, fromPit: true));
         }
 
@@ -146,6 +150,7 @@ namespace BorderCheck.Vehicle
             var car = CurrentVehicle;
             VehicleAtBooth = false;
             CurrentVehicle = null;
+            Debug.Log($"[BorderCheck] Turned back: {car.name}");
             car.FollowPath(turnBackPath, () => Depart(car));
         }
 
@@ -189,6 +194,7 @@ namespace BorderCheck.Vehicle
 
         private void Depart(VehiclePathMover car)
         {
+            Debug.Log($"[BorderCheck] Departed: {car.name}");
             OnVehicleDeparted?.Invoke(car);
             if (car != null) Destroy(car.gameObject);
         }
