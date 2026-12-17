@@ -1,7 +1,7 @@
 # BorderCheck working notes — D:\ArbiSol Work\BorderCheck\NOTES.md
 
 ## Now
-Layout v2 (user chose 2026-12-17): two barriers, officer on foot, queue of 5, guard booth on the right verge at the entry barrier, pit side bay, office/impound/detention inside the zone, fence moved north (z 34). Built in the editor; device check running. Next: review device shots, commit, push.
+Layout v2 (user chose 2026-12-17): two barriers, officer on foot, queue of 5, guard booth on the right verge at the entry barrier, pit side bay, office/impound/detention inside the zone, fence moved north (z 34). Pushed (9d05224). Pixel: High 60 FPS, Low 30; queue, entry barrier, stop, pit bay in and out, and exit barrier all seen working. Turn-back U-turn not yet seen running (the tour never refuses a car).
 Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low`, then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots.
 
 ## Done (overnight 2026-12-17)
@@ -15,7 +15,7 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Credits screen: corner button and scrollable panel generated from `CREDITS.md` (`BorderCheck/Update Credits`, run by the scene builder).
 
 ## Queue
-- Running: layout v2 (see Now).
+- Next: watch a refused car U-turn round the island once a turn-back button exists (Milestone 2).
 - Later (user, 2026-12-17): drivers in every car, also the person who hands papers at the window. Best free source: Mixamo (semi-realistic, has a seated driving animation; needs the user's Adobe sign-in in Chrome).
 - Design question for the user: should upgrades also change how the post looks (road potholed > patched > fresh asphalt; office trailer > refurbished; booth roof)? The design doc has 4 upgrades that are numbers only: queue capacity, storage, prison slots, payout.
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
