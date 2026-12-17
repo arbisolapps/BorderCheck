@@ -14,7 +14,8 @@ namespace BorderCheck.Vehicle
     {
         [Header("Movement Tuning")]
         [SerializeField] private float maxSpeed = 7.5f;
-        [SerializeField] private float acceleration = 2.6f;
+        [Tooltip("Pull-away rate, m/s². Renamed from 'acceleration' so the old prefab value (4.5) no longer applies.")]
+        [SerializeField] private float pullAway = 2.6f;
         [Tooltip("Comfortable braking, m/s². The speed plan never needs more than this.")]
         [SerializeField] private float braking = 3.2f;
         [Tooltip("Sideways acceleration the driver accepts in a bend, m/s².")]
@@ -25,8 +26,8 @@ namespace BorderCheck.Vehicle
         [Header("Body Motion")]
         [SerializeField] private float pitchPerAccel = 0.45f;
         [SerializeField] private float rollPerLateral = 0.5f;
-        [SerializeField] private float maxPitch = 1.4f;
-        [SerializeField] private float maxRoll = 1.8f;
+        [SerializeField] private float maxPitch = 1.0f;
+        [SerializeField] private float maxRoll = 1.2f;
         [SerializeField] private float bodyStiffness = 60f;
         [SerializeField] private float bodyDamping = 9f;
 
@@ -140,9 +141,10 @@ namespace BorderCheck.Vehicle
                     float arc = _distance[b] - _distance[a];
                     if (d0.sqrMagnitude > 1e-6f && d1.sqrMagnitude > 1e-6f && arc > 1e-3f)
                     {
+                        // The two chords point along the curve at their midpoints, which lie half the arc apart.
                         float angle = Vector3.SignedAngle(d0, d1, Vector3.up) * Mathf.Deg2Rad;
-                        float curvature = Mathf.Abs(angle) / arc;
-                        signedTurn = angle / arc;
+                        float curvature = Mathf.Abs(angle) / (arc * 0.5f);
+                        signedTurn = angle / (arc * 0.5f);
                         if (curvature > 1e-4f) cap = Mathf.Min(maxSpeed, Mathf.Sqrt(cornerGrip / curvature));
                     }
                 }
@@ -172,7 +174,7 @@ namespace BorderCheck.Vehicle
                 while (_segment < _points.Count - 2 && _distance[_segment + 1] <= _travelled) _segment++;
                 float desired = Mathf.Max(SampleCap(_speedCap), creepSpeed);
                 CurrentSpeed = CurrentSpeed < desired
-                    ? Mathf.Min(desired, CurrentSpeed + acceleration * dt)
+                    ? Mathf.Min(desired, CurrentSpeed + pullAway * dt)
                     : Mathf.Max(desired, CurrentSpeed - braking * 1.6f * dt);
 
                 float step = CurrentSpeed * dt;

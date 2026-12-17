@@ -35,7 +35,7 @@ def min_radius(c):
         d0 = (p[0] - a[0], p[1] - a[1]); d1 = (b[0] - p[0], b[1] - p[1])
         ang = abs(math.atan2(d0[0] * d1[1] - d0[1] * d1[0], d0[0] * d1[0] + d0[1] * d1[1]))
         arc = math.dist(a, p) + math.dist(p, b)
-        if ang > 1e-4 and arc / ang < best[0]: best = (arc / ang, p)
+        if ang > 1e-4 and arc / (2 * ang) < best[0]: best = (arc / (2 * ang), p)  # chord midpoints are arc/2 apart
     return best
 
 def clearance(c, rects):
@@ -62,6 +62,8 @@ PATHS = {  # name: (start, heading deg, waypoints)
     "TurnBack": ((2, 0.3), 0, [(2.3, 5.5), (0.6, 8.3), (-2.4, 8.6), (-5.0, 6), (-5.7, 0), (-5.7, -20)]),
 }
 if __name__ == "__main__":
+    circle = [(5 * math.sin(t / 40), 5 * (1 - math.cos(t / 40))) for t in range(0, 120)]
+    print(f"self-test: 5 m circle reads {min_radius(circle)[0]:.2f} m")
     for name, (s, h, pts) in PATHS.items():
         c = curve(s, h, pts)
         r, rp = min_radius(c); d, on, dp = clearance(c, OBSTACLES)

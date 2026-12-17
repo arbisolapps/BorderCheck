@@ -109,7 +109,6 @@ namespace BorderCheck.Vehicle
         // Impounded cars stay parked in their bay until a newer arrest needs it.
         private VehiclePathMover[] _parked;
         private int _nextBay;
-        private const float BayClearTimeout = 8f;
         private ShiftAtmosphereController _atmosphere;
         private bool _night;
         private float _nextLights;
@@ -331,14 +330,11 @@ namespace BorderCheck.Vehicle
 
         private IEnumerator ParkRoutine(VehiclePathMover car, int bay)
         {
-            // The oldest impounded car leaves its bay while nobody is looking; the new one waits at the gate till then.
+            // The shift moves on as soon as the car is at the gate. The oldest impounded car leaves its bay only
+            // while nobody is looking at it, so no car ever vanishes in view; the new one waits at the gate till then.
+            OnVehicleDeparted?.Invoke(car);
             var old = _parked[bay];
-            float waited = 0f;
-            while (old != null && IsSeen(old) && waited < BayClearTimeout)
-            {
-                waited += Time.deltaTime;
-                yield return null;
-            }
+            while (old != null && IsSeen(old)) yield return null;
             if (old != null) Destroy(old.gameObject);
             _parked[bay] = car;
             if (car == null) yield break;
@@ -354,7 +350,6 @@ namespace BorderCheck.Vehicle
                 _lights.Remove(lights);
             }
             if (car.TryGetComponent<DriverSeat>(out var seat)) seat.Vacate();
-            OnVehicleDeparted?.Invoke(car);
         }
 
         private static bool IsSeen(VehiclePathMover car)
