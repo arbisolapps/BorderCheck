@@ -49,6 +49,8 @@ namespace BorderCheck.Core
         {
             // After every Awake, so AppBootstrap's default frame rate never overrides the tier's.
             Application.targetFrameRate = Current == QualityTier.Low ? lowFrameRate : defaultFrameRate;
+            // From here the governor owns the frame rate and eases rendering down as the phone warms up.
+            gameObject.AddComponent<ThermalGovernor>().Init(Application.targetFrameRate);
         }
 
         private void OnDestroy()

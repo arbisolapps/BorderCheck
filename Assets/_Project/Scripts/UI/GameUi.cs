@@ -1,4 +1,5 @@
 using System.Text;
+using BorderCheck.Core;
 using BorderCheck.Inspection;
 using BorderCheck.Player;
 using BorderCheck.Shift;
@@ -89,6 +90,8 @@ namespace BorderCheck.UI
             _radio.Tick();
             _toast.Tick();
             officer.Blocked = PanelOpen;
+            // Nothing moves behind a full-screen panel, so the frame rate can drop there (keeps the phone cooler).
+            ThermalGovernor.PanelCovering = PanelOpen;
             bool hasPapers = shift.TravellerAt(CarSpot.Stop) != null || shift.TravellerAt(CarSpot.Pit) != null;
             _hud.SetVisible(shift.State != ShiftState.Summary);
             _hud.Refresh(shift.Day, GameCalendar.Format(shift.Decree.date), shift.CarsDecided, shift.CarsTotal, shift.Money, hasPapers);

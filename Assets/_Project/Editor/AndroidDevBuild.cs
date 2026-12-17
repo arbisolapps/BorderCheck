@@ -31,6 +31,8 @@ namespace BorderCheck.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             // Minimal managed stripping: the level every device run so far was verified with.
             PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
+            // The Android JNI module is on (approved 2026-12-17) for the thermal governor and tuned haptics.
+            EnsureDefine(target, "BORDERCHECK_ANDROID_JNI");
 
             var options = new BuildPlayerOptions
             {
@@ -45,6 +47,14 @@ namespace BorderCheck.EditorTools
             Debug.Log($"[BorderCheck] Android build {s.result}: {s.totalSize / (1024f * 1024f):F1} MB, {s.totalTime.TotalSeconds:F0}s, errors {s.totalErrors}");
             if (s.result != BuildResult.Succeeded)
                 Debug.LogError("[BorderCheck] Android build failed. See the build report above.");
+        }
+
+        private static void EnsureDefine(NamedBuildTarget target, string define)
+        {
+            var defines = PlayerSettings.GetScriptingDefineSymbols(target);
+            foreach (var d in defines.Split(';'))
+                if (d.Trim() == define) return;
+            PlayerSettings.SetScriptingDefineSymbols(target, defines.Length == 0 ? define : defines + ";" + define);
         }
     }
 }
