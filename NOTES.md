@@ -2,7 +2,23 @@
 
 ## Now
 Milestone 2, first slice (user chose "walk + barriers + close-ups", 2026-12-17): tap-to-walk between 10 walk points, free look drag, context buttons (lift entry barrier, look in, wave to pit, turn back, check bonnet or boot with lid open and close, check cargo as a close-up only, let through at the exit). Played through on the Pixel with adb taps: walk, re-tap mid-walk, look drag, both barriers, pit in and out, turn back, every close-up, `-showcase` and `-view` launches. Pixel 7 High, cold start: walk mode at the back of a car 59.9 FPS mean over 3 min, `-showcase` tour 59.9 over 3 min; thermal status 1 after each. Next: the papers UI slice.
-Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits until the runtime or editor assembly is newer than every .cs; builds the scene; captures shots; prints luma). `-NoShots -Extra "<menu>" -ExtraDone "<log regex>"`. Device: `devtest.ps1 -Tier high|low` (launches with `-showcase`), then `flicker_static.py <mp4>`; `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"` pins the camera (`-view` launch flag) and screenshots; `tt.ps1 -Do "launch; tap x y; swipe x1 y1 x2 y2; wait ms; shot name; log"` drives a tap test.
+Dev scripts live in `Tools/Dev/` (see "Continuing on another PC" below).
+
+## Continuing on another PC
+1. `git clone https://github.com/arbisolapps/BorderCheck.git` (or `git pull` if already cloned). Everything is in git: all assets, no Git LFS. About 200 MB.
+2. Install Unity **6000.7.0f1** exactly (Unity Hub > Installs > Archive), with Android Build Support, its OpenJDK and Android SDK & NDK. Do not upgrade the version; it must match this PC.
+3. Open the project in the Hub. The first open rebuilds `Library/` and takes a while. Open `Assets/_Project/Scenes/BorderPost.unity`.
+4. If the scene looks wrong, rebuild it: menu `BorderCheck/Build BorderPost Scene (Milestone 1)`. The builder rewrites the scene, `PlaceholderCar.prefab` and the generated textures; a one-line glass-material diff afterwards is normal (see Gotchas).
+5. Python 3 for the tools: `pip install pillow numpy opencv-python`.
+6. Phone: USB debugging on the Pixel 7, then `BorderCheck/Build and Run on Android Device`. The scripts find adb in this order: `BC_ADB` environment variable, adb on PATH, the Unity editor's own adb (Hub default `C:\Program Files\Unity\Hub\Editor\<version>`, or `D:\Unity\Editors` / `C:\Unity\Editors`).
+7. Dev scripts (`Tools/Dev/`, output to the git-ignored `Builds/Device/`):
+   - `cycle.ps1 [-NoShots] [-Extra "<menu>" -ExtraDone "<log regex>"]`: focuses Unity, waits for the compile, builds the scene, captures review shots, prints brightness. Needs the `CommandFileRunner` editor script (in the repo) and Unity open.
+   - `tt.ps1 -Do "launch; tap x y; swipe x1 y1 x2 y2; wait ms; shot name; log"`: tap test on the phone (2400x1080 screen).
+   - `deviceview.ps1 -Name x -View "px,py,pz,tx,ty,tz"`: pinned-camera screenshot. `devtest.ps1 -Tier high|low`: showcase screenshot, 12 s video, flicker score, FPS. `flicker_static.py <mp4>`.
+   - `fps_compare.ps1 [-Tier high|low]`: cold-phone FPS, 3 min walk plus 3 min showcase (about 10-50 min with cooling).
+8. Tap coordinates (Pixel, full resolution): action buttons at y 990; one button x 1268, two x 1088/1444, three x 912/1268/1622. From the start: `swipe 600 600 1700 600` turns to the entry lever, whose ring is then at (926,340). Queue order is always Ukrainer79 (saloon), FairheavenLT80, Shvan92 (van).
+9. Launch flags: `-showcase` (auto tour), `-view px,py,pz,tx,ty,tz` (pinned camera), `-qualityTier high|low`, `-weather dry|drizzle|rain`.
+10. Commit and push after each finished item; pull first on each PC.
 
 ## Done (2026-12-17)
 - Milestone 2 walk slice: `Scripts/Player` (WalkPoint, WalkGraph, LookDragInput, TapToWalkController, CameraModeDirector, OfficerActions), `Scripts/UI` (UiTheme, SafeAreaRect, ActionBarView), `Core/MotionTokens`, `Core/LaunchArgs`; the builder lays out the walk graph and ring markers. The showcase tour now runs only with `-showcase` or `-view`.
@@ -27,13 +43,11 @@ Cycle script: scratchpad `cycle.ps1` (bounces focus so Unity refreshes; waits un
 - Later: sniffer dog (Milestone 3+). Hints that a car hides drugs or explosives, with limited uses per shift. Needs a free rigged and animated dog in the semi-realistic style.
 - Later: DOTween, contraband list.
 
-## Overnight restart steps (unattended run, 2026-12-17)
-- The user approved pushing to GitHub after each finished item ("keep pushing code so nothing is lost").
-- An hourly heartbeat at :17 resumes work in this chat session. A background `sleep` task keeps the PC awake.
-- On restart: read this file, check `git status` and the latest `Builds/Shots`, then carry on with the Queue.
-- Drive Unity through `Temp/BorderCheckCommand.txt`. Focus Unity first (Alt key tap, then SetForegroundWindow) so it compiles and imports.
-- The Pixel is on wireless adb; reconnect with `adb connect` via mdns if it is missing.
-- Morning summary for the user: what is live, pushed, built, not started, and what is parked.
+## Working rules (user, 2026-12-17)
+- Push to GitHub after each finished item ("keep pushing code so nothing is lost").
+- On a fresh session: read this file, check `git status` and the latest `Builds/Shots`, then carry on with the Queue.
+- Drive Unity through `Temp/BorderCheckCommand.txt` rather than the mouse. Unity only compiles and imports when it has focus (`cycle.ps1` handles that).
+- The Pixel may be on wireless adb; reconnect with `adb connect` (mdns) if `adb devices` is empty.
 
 ## Waiting on the user
 - Zil 130 show piece: needs the glTFast package to import the .glb (a new dependency). Do not install unasked.
