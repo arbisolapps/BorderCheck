@@ -54,11 +54,20 @@ OBSTACLES = {  # x0, z0, x1, z1 (from the generated scene's officer bounds)
     "Hangar": (10.54, -7.19, 23.06, 2.19), "Office": (11.9, 0.8, 20.4, 18.2),
     "Trailer": (10.2, 10.6, 13.0, 18.4), "Kiosk": (8.0, -22.5, 11.6, -17.5),
     "Drums": (11.0, -6.9, 12.5, -5.5), "ImpoundN": (12, -8.1, 20, -7.9),
+    "ExitHousing": (4.3, 15.2, 4.9, 15.8), "OfficeFlags": (9.6, 10.9, 9.8, 16.1), "StateFlag": (6.1, 5.1, 6.3, 5.3),
+    "CoverCar": (13.0, -11.5, 17.4, -9.5), "HandTruck": (12.7, -9.3, 13.3, -8.7),
+    "ImpoundS": (12, -17.1, 20, -16.9), "ImpoundE": (19.9, -17, 20.1, -8),
 }
+MOVED = {"Pole0": (8.85, -0.15, 9.15, 0.15), "Cone8.4a": (8.2, 5.5, 8.6, 5.9), "Cone8.4b": (8.2, 10.65, 8.6, 11.05),
+         "Drums2": (9.2, 11.2, 10.1, 12.1), "Crates": (13.2, -16.6, 15.3, -15.4)}
 PATHS = {  # name: (start, heading deg, waypoints)
     "Arrest(old)": ((2, 0.3), 0, [(2.5, 4.4), (5.2, 4.0), (8.4, 0.6), (6.7, -2.0), (8.09, -2.5)]),
     "ToPit": ((2, 0.3), 0, [(2.4, 6), (5.2, 3.9), (6.9, 5.9), (7.0, 8.2)]),
     "PitExit": ((7.0, 8.2), 0, [(7.0, 13.7), (4.6, 16.7), (2.2, 19.7), (2, 19.0)]),
+    "ArrestNew": ((2, 0.3), 0, [(2, 6), (2, 10.9), (2.97, 13.23), (5.3, 14.2), (7.63, 13.23), (8.6, 10.9), (8.6, 4),
+                  (8.6, -6), (8.6, -9.3), (9.48, -11.42), (11.6, -12.3)]),
+    "Bay0": ((11.6, -12.3), 90, [(16.3, -12.9)]),
+    "Bay1": ((11.6, -12.3), 90, [(16.3, -15.2)]),
     "TurnBack": ((2, 0.3), 0, [(2.3, 5.5), (0.6, 8.3), (-2.4, 8.6), (-5.0, 6), (-5.7, 0), (-5.7, -20)]),
 }
 if __name__ == "__main__":
@@ -66,5 +75,5 @@ if __name__ == "__main__":
     print(f"self-test: 5 m circle reads {min_radius(circle)[0]:.2f} m")
     for name, (s, h, pts) in PATHS.items():
         c = curve(s, h, pts)
-        r, rp = min_radius(c); d, on, dp = clearance(c, OBSTACLES)
+        r, rp = min_radius(c); d, on, dp = clearance(c, {**OBSTACLES, **MOVED})
         print(f"{name:14s} tightest radius {r:5.2f} m at ({rp[0]:.1f},{rp[1]:.1f})  centreline {d:4.2f} m from {on} at ({dp[0]:.1f},{dp[1]:.1f})")
