@@ -16,12 +16,12 @@ Everything from the desktop PC is pushed to `main` (plus one parked branch, belo
 4. Pick the work up from "Now" below.
 
 ### Now
-**Realistic drivers (Mixamo) are integrated and render correctly in the editor; two seat-clipping faults and the phone check remain.** Next step: fix the clipping (below), then build the APK and run the Pixel 7 autoplay.
+**Realistic drivers (Mixamo) are integrated; the two seat-clipping faults are fixed (all 6 drivers clear of the door in all 7 cars).** Next step: the environment texture pass (item 2).
 
 ### Work in flight (in priority order)
 | # | Item | State | Next action |
 |---|---|---|---|
-| 1 | **Realistic drivers** | Built. Editor renders verified on all 7 cars plus 6 passport photos. Not yet on the phone. | Fix clipping: on `Veh_Ukrainer79` a knee shows through the driver door; on `Veh_Gaz53` an arm passes through the cab door. Seat position comes from `VehiclePrefabs.BuildDriverSilhouette` (`driverX` = steering-wheel X; Gaz uses a body-fraction Z). Try moving the seat ~5 cm inboard and, for the Gaz, set Z from the steering wheel; or add hand IK to the wheel in `DriverLook`. Rebuild the vehicle prefabs, re-capture close-ups, then build the APK and run `Tools/Dev/pixel_autoplay.ps1`. On the phone check: driver shown at the booth only, head turn toward the officer when the window is down, passport photo in the papers, FPS, and APK size (expected +5–9 MB). |
+| 1 | **Realistic drivers** | Clipping fixed 2026-12-17 (laptop). Cause: the Ukrainer's wheel is named `Steernig_Wheel`, so the builder never found it and guessed the seat; the GAZ cab is one mesh with no wheel part. The builder now matches `steer`, and `Editor/DriverFit.cs` poses all six roster drivers in each seat and moves it inboard until none pokes out through the door (GAZ moved 19 cm; the other six cars 0 cm). Capture Close-up Shots logs a `Driver fit` line per car and driver (door clearance, hands-to-wheel). APK 103.3 MB (+6.6 MB). | Phone check: see "Pixel 7 test plan". |
 | 2 | **Environment texture pass** (started by Antigravity, continued by a Claude session) | Scripts fixed and run. New Poly Haven CC0 textures are staged in `Tools/TextureGen/staged/`, **not yet installed** in `Assets`. New grime/decal code (`Editor/EnvironmentDetail.cs`) and the morning grade compile but have **never run in Unity**. Source of truth: `docs/HANDOFF_ENVIRONMENT_TEXTURES.md`. | Follow that file's "Next, in order": before shots, install textures, `Tools/Dev/cycle.ps1`, look and retune. If the scene build throws in `EnvironmentDetail`, comment out its one `EnvironmentDetail.Apply(...)` line in `BorderPostSceneBuilder.Build()` to unblock the drivers work. |
 | 3 | **Milestone C**: 6-pillar upgrades (§3C) | Approved, not started. Research done: `SaveData` already has `queueCapacityLevel`, `storageLevel`, `prisonLevel`, `payoutLevel`, `money`. | Plan first. Open question for the user: is today's approved look Tier 0, or must Tier 0 look worse than today? |
 | 4 | **APK size pass** | Measured **59.2 MB** (from 96.7) on the desktop, then **parked by the user until the end**. Kept on branch `wip/size-pass-deferred` (a stash commit). | Only when the user asks: `git stash apply origin/wip/size-pass-deferred`. Before rebuilding, delete `Assets/_Project/Art/Fonts/TMP_*.asset` (+ `.meta`), then build the scene twice (the first build runs stale code). |
@@ -46,7 +46,7 @@ It must end with `[AutoPlay] done` and no `Exception` lines. Screenshots land in
 **What to check**
 | Area | Pass when |
 |---|---|
-| Drivers at the window | A real textured driver sits behind the wheel. No knee or arm through the door (Ukrainer79, Gaz53 known faulty). Hands on the wheel. Not floating or sunk in the seat. |
+| Drivers at the window | A real textured driver sits behind the wheel. No knee or arm through the door (the editor check is the `Driver fit` log lines). Hands on the wheel. Not floating or sunk in the seat. |
 | Head turn | With the window down and the officer close, the driver turns their head toward the camera smoothly. With the window up, they face forward. |
 | Distance culling (2 GB rule) | Queued cars far back show the cheap silhouette, not the full model, and swap without a visible pop as they reach the booth. |
 | Passport photo | The papers show the same person as in the car (same model, same tint, a man or woman matching the passport name): head and shoulders, not cropped, on the grey backdrop. |

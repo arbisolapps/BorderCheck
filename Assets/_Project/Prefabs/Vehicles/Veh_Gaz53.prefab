@@ -667,7 +667,7 @@ Transform:
   m_GameObject: {fileID: 3943286440232459638}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.50986826, y: 1.1264957, z: 0.53720987}
+  m_LocalPosition: {x: -0.31982228, y: 1.1264957, z: 0.53720987}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4739,7 +4739,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Vehicle.DriverSeat
   silhouette: {fileID: 3943286440232459638}
-  headLocal: {x: -0.50986826, y: 1.6164957, z: 0.55720985}
+  headLocal: {x: -0.31982228, y: 1.6164957, z: 0.55720985}
   window: {fileID: 0}
 --- !u!205 &1737280749281058398
 LODGroup:

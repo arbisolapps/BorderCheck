@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using BorderCheck.Contraband;
 using BorderCheck.Vehicle;
@@ -108,6 +108,7 @@ namespace BorderCheck.EditorTools
                     var car = Spawn(name, StopPoint, temp.transform);
                     if (car == null) continue;
                     OpenEverything(car, props);
+                    foreach (var m in models) ReportFit(car, m, roster.seated);
                     if (models.Count > 0) SeatDriver(car, models[carIndex % models.Count], roster.seated);
                     carIndex++;
                     foreach (var anchor in new[] { "CamAnchor_Window", "CamAnchor_Hood", "CamAnchor_Trunk", "CamAnchor_Cargo" })
@@ -166,6 +167,26 @@ namespace BorderCheck.EditorTools
             Pose(driver, seated, car.transform.TransformPoint(headLocal), car.transform.rotation);
         }
 
+        /// <summary>Seats <paramref name="model"/> on its own, logs how it fits (door, wheel), then removes it.</summary>
+        private static void ReportFit(GameObject car, GameObject model, RuntimeAnimatorController seated)
+        {
+            var seat = car.GetComponent<DriverSeat>();
+            if (seat == null) return;
+            var headLocal = new SerializedObject(seat).FindProperty("headLocal").vector3Value;
+            var driver = (GameObject)Object.Instantiate(model, car.transform);
+            try
+            {
+                Pose(driver, seated, car.transform.TransformPoint(headLocal), car.transform.rotation, false);
+                var fit = DriverFit.Measure(car, driver);
+                string wheel = fit.HandsToWheel.HasValue ? $"hands to wheel (car space) {fit.HandsToWheel.Value.x:F2}, {fit.HandsToWheel.Value.y:F2}, {fit.HandsToWheel.Value.z:F2} m" : "no steering wheel found";
+                Debug.Log($"[BorderCheck] Driver fit {car.name} / {model.name}: out through the side {fit.DoorDepth * 100f:F1} cm ({fit.Part}; {fit.Detail}); {wheel}.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(driver);
+            }
+        }
+
         /// <summary>Renders the photo booth's camera with <paramref name="model"/> posed on its head mark.</summary>
         private static void PassportPhoto(GameObject model, RuntimeAnimatorController seated)
         {
@@ -198,25 +219,15 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>Gives a model the seated pose (sampled in edit mode) and puts its head on <paramref name="head"/>.</summary>
-        private static void Pose(GameObject model, RuntimeAnimatorController seated, Vector3 head, Quaternion facing)
+        private static void Pose(GameObject model, RuntimeAnimatorController seated, Vector3 head, Quaternion facing, bool log = true)
         {
             var animator = model.GetComponent<Animator>();
-            if (animator == null) animator = model.AddComponent<Animator>();
-            animator.runtimeAnimatorController = seated;
-            animator.applyRootMotion = false;
-            model.transform.SetPositionAndRotation(head, facing);
-            // Edit mode runs no Animator: sample the seated clip straight onto the skeleton, where it stays.
-            var clips = seated != null ? seated.animationClips : null;
-            var bone = animator.GetBoneTransform(HumanBodyBones.Head);
-            if (clips == null || clips.Length == 0 || bone == null) return;
-            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            var knee = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var hips = animator != null ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+            var knee = animator != null ? animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg) : null;
             float kneeDropBefore = hips != null && knee != null ? hips.position.y - knee.position.y : 0f;
-            clips[0].SampleAnimation(model, clips[0].length * 0.5f);
-            model.transform.SetPositionAndRotation(model.transform.position, facing);
-            model.transform.position += head - bone.position;
+            DriverFit.Pose(model, seated, head, facing);
             float kneeDropAfter = hips != null && knee != null ? hips.position.y - knee.position.y : 0f;
-            Debug.Log($"[BorderCheck] Posed {model.name}: hips-to-knee drop {kneeDropBefore:F2} m -> {kneeDropAfter:F2} m (seated is near 0).");
+            if (log) Debug.Log($"[BorderCheck] Posed {model.name}: hips-to-knee drop {kneeDropBefore:F2} m -> {kneeDropAfter:F2} m (seated is near 0).");
         }
 
         private static GameObject Spawn(string prefab, Vector3 at, Transform parent)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using BorderCheck.Contraband;
@@ -210,7 +210,8 @@ namespace BorderCheck.EditorTools
                 BuildStashSpots(spec, root.transform, new[] { hood, trunk, cargo }, body);
                 BuildPlateMounts(spec, root.transform, body);
 
-                Vector3? steering = FindPartCentre(clone.transform, "steering");
+                // "steer" also matches the Ukrainer's misspelt "Steernig_Wheel".
+                Vector3? steering = FindPartCentre(clone.transform, "steer");
                 BuildAnchors(spec, root.transform, body, hood, trunk, steering);
 
                 var mud = BuildMudLayer(spec, root.transform, renderers, kinds, wheelGroups, wheelPivots, wheelRadius, body);
@@ -1066,6 +1067,14 @@ namespace BorderCheck.EditorTools
             const float headCentre = 0.49f, headTop = 0.6f;
             float seatY = Mathf.Min(windowY - headCentre - 0.02f, body.max.y - 0.1f - headTop);
 
+            // Every realistic driver is posed in this seat; if any arm or leg pokes out through the door, the seat
+            // (silhouette and head mark alike) moves inboard until none does.
+            var headMark = new Vector3(driverX, seatY + headCentre, driverZ + 0.02f);
+            var roster = AssetDatabase.LoadAssetAtPath<DriverRoster>(DriverModels.RosterPath);
+            var fitted = DriverFit.FitSeat(root.gameObject, root.TransformPoint(headMark), roster, out string fitReport);
+            driverX += root.InverseTransformPoint(fitted).x - headMark.x;
+            Debug.Log($"[BorderCheck] {spec.Name}: driver seat at x {driverX:F2}, z {driverZ:F2} ({(steering.HasValue ? "from the steering wheel" : "no steering wheel found")}); {fitReport}.");
+
             var driver = new GameObject("DriverSilhouette").transform;
             driver.SetParent(root, false);
             driver.position = new Vector3(driverX, seatY, driverZ);
@@ -1520,7 +1529,7 @@ namespace BorderCheck.EditorTools
         private static bool IsLowPriorityName(string name, bool forLod)
         {
             string n = name.ToLowerInvariant();
-            if (n.Contains("interior") || n.Contains("steering") || n.Contains("suspension") || n.Contains("bottom")) return true;
+            if (n.Contains("interior") || n.Contains("steer") || n.Contains("suspension") || n.Contains("bottom")) return true;
             return forLod && (n.Contains("badge") || n.Contains("numberplate") || n.Contains("plate"));
         }
 
