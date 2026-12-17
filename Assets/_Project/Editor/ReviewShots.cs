@@ -1,4 +1,5 @@
 using System.IO;
+using BorderCheck.World;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -88,6 +89,45 @@ namespace BorderCheck.EditorTools
                     tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                     tex.Apply();
                     File.WriteAllBytes($"{OutDir}/{name}.png", tex.EncodeToPNG());
+                }
+
+                // Also capture all 4 time-of-day shift moods from the hero establishing & booth angles.
+                var atmo = Object.FindAnyObjectByType<ShiftAtmosphereController>();
+                if (atmo != null)
+                {
+                    var overviewPos = new Vector3(-7.2f, 7.2f, -18.5f);
+                    var overviewLook = new Vector3(3.8f, 1.2f, 2.2f);
+                    var boothPos = new Vector3(-1.62f, 1.58f, -0.15f);
+                    var boothLook = new Vector3(2.8f, 1.22f, 1.45f);
+                    var moods = new[]
+                    {
+                        (ShiftMood.Morning, "mood_01_morning"),
+                        (ShiftMood.GoldenHour, "mood_02_golden_hour"),
+                        (ShiftMood.Dusk, "mood_03_dusk"),
+                        (ShiftMood.NightStorm, "mood_04_night_storm"),
+                    };
+                    foreach (var (mood, file) in moods)
+                    {
+                        atmo.ApplyMood(mood, updateWeather: false);
+                        go.transform.SetPositionAndRotation(overviewPos, Quaternion.LookRotation(overviewLook - overviewPos));
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                        tex.Apply();
+                        File.WriteAllBytes($"{OutDir}/{file}.png", tex.EncodeToPNG());
+
+                        if (mood == ShiftMood.GoldenHour)
+                        {
+                            go.transform.SetPositionAndRotation(boothPos, Quaternion.LookRotation(boothLook - boothPos));
+                            cam.Render();
+                            RenderTexture.active = rt;
+                            tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                            tex.Apply();
+                            File.WriteAllBytes($"{OutDir}/mood_02_golden_booth.png", tex.EncodeToPNG());
+                        }
+                    }
+                    // Restore GoldenHour as default visual state in the editor.
+                    atmo.ApplyMood(ShiftMood.GoldenHour, updateWeather: false);
                 }
             }
             finally

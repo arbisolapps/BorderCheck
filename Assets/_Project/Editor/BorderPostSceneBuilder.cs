@@ -109,6 +109,8 @@ namespace BorderCheck.EditorTools
             var weatherSo = new SerializedObject(weather);
             weatherSo.FindProperty("rain").objectReferenceValue = rain;
             weatherSo.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildShiftAtmosphere(managers.transform, lighting.transform, environment.transform, weather, mats);
             var showcase = new GameObject("Milestone1Showcase", typeof(Showcase.FpsOverlay)).AddComponent<Showcase.Milestone1Showcase>();
             showcase.transform.SetParent(managers.transform);
             var showSo = new SerializedObject(showcase);
@@ -163,13 +165,36 @@ namespace BorderCheck.EditorTools
                     bool cutout = ContainsAny(path, "StopSign", "ChainLink", "Leaves", "Grass", "Notices", "Mural", "Cracks");
                     if (cutout && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
                 }
+                // Enforce ASTC 6x6 on Android so 2 GB RAM devices keep total texture VRAM well within budget.
+                var android = ti.GetPlatformTextureSettings("Android");
+                int androidMax = path.Contains("RoadMacro") ? 1024 : maxSize;
+                if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != androidMax)
+                {
+                    android.name = "Android";
+                    android.overridden = true;
+                    android.maxTextureSize = androidMax;
+                    android.format = TextureImporterFormat.ASTC_6x6;
+                    ti.SetPlatformTextureSettings(android);
+                    changed = true;
+                }
                 if (changed) ti.SaveAndReimport();
             }
 
-            if (AssetImporter.GetAtPath(HdriPath) is TextureImporter hdr && hdr.maxTextureSize != 2048)
+            if (AssetImporter.GetAtPath(HdriPath) is TextureImporter hdr)
             {
-                hdr.maxTextureSize = 2048;
-                hdr.SaveAndReimport();
+                bool hdrChanged = false;
+                if (hdr.maxTextureSize != 2048) { hdr.maxTextureSize = 2048; hdrChanged = true; }
+                var hdrAndroid = hdr.GetPlatformTextureSettings("Android");
+                if (!hdrAndroid.overridden || hdrAndroid.maxTextureSize != 1024)
+                {
+                    hdrAndroid.name = "Android";
+                    hdrAndroid.overridden = true;
+                    hdrAndroid.maxTextureSize = 1024;
+                    hdrAndroid.format = TextureImporterFormat.ASTC_HDR_6x6;
+                    hdr.SetPlatformTextureSettings(hdrAndroid);
+                    hdrChanged = true;
+                }
+                if (hdrChanged) hdr.SaveAndReimport();
             }
         }
 
@@ -180,7 +205,8 @@ namespace BorderCheck.EditorTools
                 Wood, Wire, PlasterFresh, FlagTeal, FlagOchre, MudCake, Rain, PineHills,
                 Hazard, BoothPlate, StopSign, ChainLink, WindowGlass, ShaftCool, SearchLens, SignBorder,
                 Rust, Corrugated, KioskSignA, KioskSignB, Notices, Mural,
-                SignStateBorder, SignCustoms, SignInspection, BorderPostPaint, FasciaCustoms, ButtonRedGlow;
+                SignStateBorder, SignCustoms, SignInspection, BorderPostPaint, FasciaCustoms, ButtonRedGlow,
+                SignalRedOn, SignalGreenOn, SignalOff, BeaconAmber, ConeOrange, DrumBlue, DrumRed, DrumYellow;
         }
 
         private static Mats CreateMaterials()
@@ -196,7 +222,7 @@ namespace BorderCheck.EditorTools
                 BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.4f),
                 BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.4f),
                 LinePaint = Flat("M_Road_LinePaint", new Color(0.82f, 0.8f, 0.72f), 0.45f),
-                BoothGlow = Emissive("M_Booth_InteriorGlow", new Color(0.32f, 0.22f, 0.12f), Amber * 1.8f),
+                BoothGlow = Emissive("M_Booth_InteriorGlow", new Color(0.32f, 0.22f, 0.12f), Amber * 1.15f),
                 WindowLitWarm = LitWindowMaterial(),
                 ButtonRedGlow = Emissive("M_Desk_BarrierButton", new Color(0.65f, 0.06f, 0.05f), new Color(0.95f, 0.06f, 0.04f) * 1.35f),
                 Rubber = Flat("M_Rubber_Tyre", new Color(0.06f, 0.06f, 0.06f), 0.15f),
@@ -209,7 +235,15 @@ namespace BorderCheck.EditorTools
                 FlagTeal = Flat("M_Flag_Teal", Hex("#2E6E6A"), 0.15f),
                 FlagOchre = Flat("M_Flag_Ochre", Hex("#C08A2E"), 0.15f),
                 MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.35f),
-                PineHills = Flat("M_Hills_PineRidge", Hex("#182328"), 0.08f),
+                PineHills = Lit("M_Hills_PineRidge", "Ground109", Hex("#465941"), 0.08f),
+                SignalRedOn = Emissive("M_Signal_RedOn", Hex("#B81D18"), new Color(1.0f, 0.08f, 0.05f) * 2.6f),
+                SignalGreenOn = Emissive("M_Signal_GreenOn", Hex("#1E9E4A"), new Color(0.12f, 1.0f, 0.35f) * 2.4f),
+                SignalOff = Flat("M_Signal_Off", Hex("#171A1C"), 0.5f),
+                BeaconAmber = Emissive("M_Beacon_Amber", Hex("#D97A18"), new Color(1f, 0.58f, 0.08f) * 3.0f),
+                ConeOrange = Flat("M_SafetyCone_Orange", Hex("#D9531E"), 0.42f),
+                DrumBlue = Flat("M_Drum_Blue", Hex("#2C5775"), 0.35f),
+                DrumRed = Flat("M_Drum_Red", Hex("#8C322A"), 0.35f),
+                DrumYellow = Flat("M_Drum_Yellow", Hex("#B88928"), 0.35f),
                 Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.68f, 0.74f, 0.84f, 0.2f), null),
                 Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
                 BoothPlate = Tex("M_Sign_BoothPlate", "T_BoothPlate", Color.white, 0.6f),
@@ -509,9 +543,9 @@ namespace BorderCheck.EditorTools
             vignette.intensity.Override(0.24f);
 
             var grade = GetOrAdd<ColorAdjustments>(profile);
-            grade.saturation.Override(-5f);
+            grade.saturation.Override(8f);
             grade.contrast.Override(12f);
-            grade.postExposure.Override(0.28f);
+            grade.postExposure.Override(0.22f);
 
             EditorUtility.SetDirty(profile);
             return profile;
@@ -603,10 +637,11 @@ namespace BorderCheck.EditorTools
 
             // Raised island between the lanes: carries the Guard Booth right beside the driver's window.
             Box("Island_Kerb", parent, new Vector3(-1.8f, 0.1f, 0.3f), new Vector3(3.6f, 0.2f, 8.8f), m.ConcreteDark, tiling: new Vector2(1.2f, 3f));
-            BuildBooth(parent, m);
-            BuildOverheadCanopy(parent, m);
             entryBarrier = BuildBarrier(parent, m, "EntryBarrier", EntryZ);
             exitBarrier = BuildBarrier(parent, m, "ExitBarrier", ExitZ);
+            BuildBooth(parent, m);
+            BuildOverheadCanopy(parent, m, entryBarrier, exitBarrier);
+            BuildColorAccents(parent, m);
             BuildStreetLamps(parent);
 
             BuildApproach(parent);
@@ -625,7 +660,7 @@ namespace BorderCheck.EditorTools
         /// Hero weathered steel-and-concrete Overhead Customs Canopy spanning the guard booth island and the inbound
         /// inspection lane, carrying T_Fascia_Customs and three hanging Poly Haven industrial cage lamps.
         /// </summary>
-        private static void BuildOverheadCanopy(Transform parent, Mats m)
+        private static void BuildOverheadCanopy(Transform parent, Mats m, BarrierArm entryBarrier, BarrierArm exitBarrier)
         {
             var canopy = new GameObject("OverheadCanopy_Customs").transform;
             canopy.SetParent(parent);
@@ -692,6 +727,144 @@ namespace BorderCheck.EditorTools
                 spot.innerSpotAngle = 42f;
                 spot.shadows = LightShadows.None;
             }
+
+            // Live Red/Green lane traffic signals facing arriving cars (South) and the exit lane (North).
+            BuildLaneSignal(canopy, "Signal_Entry", new Vector3(LaneX + 1.85f, h + 0.15f, z0 - 0.14f), 0f, entryBarrier, m);
+            BuildLaneSignal(canopy, "Signal_Exit", new Vector3(LaneX + 1.85f, h + 0.15f, z1 + 0.14f), 180f, exitBarrier, m);
+
+            // Rotating amber warning beacon on top of the south-east canopy corner for constant subtle world motion.
+            BuildWarningBeacon(canopy, "CanopyBeacon", new Vector3(x1 - 0.25f, h + 0.64f, z0 + 0.25f), m);
+        }
+
+        private static void BuildLaneSignal(Transform parent, string name, Vector3 pos, float yaw, BarrierArm linked, Mats m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = pos;
+            root.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            Box("Housing", root, Vector3.zero, new Vector3(0.32f, 0.68f, 0.22f), m.ConcreteDark);
+            Box("Visor_Top", root, new Vector3(0f, 0.26f, -0.14f), new Vector3(0.28f, 0.03f, 0.16f), m.Rust, castShadows: false);
+            Box("Visor_Bot", root, new Vector3(0f, -0.06f, -0.14f), new Vector3(0.28f, 0.03f, 0.16f), m.Rust, castShadows: false);
+
+            var red = Cylinder("Lens_Red", root, new Vector3(0f, 0.15f, -0.115f), new Vector3(0.18f, 0.015f, 0.18f), m.SignalRedOn);
+            red.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var green = Cylinder("Lens_Green", root, new Vector3(0f, -0.16f, -0.115f), new Vector3(0.18f, 0.015f, 0.18f), m.SignalOff);
+            green.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            MakeDynamic(root);
+            var sig = root.gameObject.AddComponent<LaneSignalLight>();
+            var so = new SerializedObject(sig);
+            so.FindProperty("linkedBarrier").objectReferenceValue = linked;
+            so.FindProperty("redLens").objectReferenceValue = red.GetComponent<Renderer>();
+            so.FindProperty("greenLens").objectReferenceValue = green.GetComponent<Renderer>();
+            so.FindProperty("redOnMaterial").objectReferenceValue = m.SignalRedOn;
+            so.FindProperty("greenOnMaterial").objectReferenceValue = m.SignalGreenOn;
+            so.FindProperty("offMaterial").objectReferenceValue = m.SignalOff;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void BuildWarningBeacon(Transform parent, string name, Vector3 pos, Mats m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = pos;
+
+            Cylinder("Base", root, new Vector3(0f, 0.04f, 0f), new Vector3(0.20f, 0.04f, 0.20f), m.ConcreteDark);
+            var spinner = new GameObject("Spinner").transform;
+            spinner.SetParent(root, false);
+            spinner.localPosition = new Vector3(0f, 0.14f, 0f);
+            Cylinder("Dome", spinner, Vector3.zero, new Vector3(0.16f, 0.10f, 0.16f), m.BeaconAmber);
+            Box("Reflector", spinner, new Vector3(0.05f, 0f, 0f), new Vector3(0.05f, 0.14f, 0.09f), m.Headlight, castShadows: false);
+
+            MakeDynamic(root);
+            var beacon = root.gameObject.AddComponent<RotatingBeacon>();
+            var so = new SerializedObject(beacon);
+            so.FindProperty("spinner").objectReferenceValue = spinner;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Vivid lived-in visual accents (safety cones near the pit & canopy, weathered blue/red/yellow steel drums)
+        /// that break up concrete grey across both daylight and golden hour shifts.
+        /// </summary>
+        private static void BuildColorAccents(Transform parent, Mats m)
+        {
+            var root = new GameObject("ColorAccents").transform;
+            root.SetParent(parent);
+
+            var coneSpots = new[]
+            {
+                new Vector3(4.55f, 0f, -3.4f),
+                new Vector3(4.55f, 0f, 3.8f),
+                new Vector3(5.3f, 0.06f, PitMin.y - 0.5f),
+                new Vector3(8.4f, 0.06f, PitMin.y - 0.5f),
+                new Vector3(8.4f, 0.06f, PitMax.y + 0.5f),
+            };
+            for (int i = 0; i < coneSpots.Length; i++)
+                BuildSafetyCone(root, $"SafetyCone_{i}", coneSpots[i], m);
+
+            // Painted industrial oil drums near the hangar, kiosk and pit bay for believable color contrast.
+            BuildDrum(root, "Drum_Blue_1", new Vector3(11.6f, 0f, -5.8f), m.DrumBlue);
+            BuildDrum(root, "Drum_Red_1", new Vector3(12.2f, 0f, -6.3f), m.DrumRed);
+            BuildDrum(root, "Drum_Yellow_1", new Vector3(11.3f, 0f, -6.6f), m.DrumYellow);
+            BuildDrum(root, "Drum_Red_2", new Vector3(9.4f, 0f, 11.4f), m.DrumRed);
+            BuildDrum(root, "Drum_Blue_2", new Vector3(9.9f, 0f, 11.9f), m.DrumBlue);
+            BuildDrum(root, "Drum_Yellow_2", new Vector3(8.4f, 0f, -17.4f), m.DrumYellow);
+        }
+
+        private static void BuildSafetyCone(Transform parent, string name, Vector3 pos, Mats m)
+        {
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = pos;
+            Box("Base", root, new Vector3(0f, 0.025f, 0f), new Vector3(0.36f, 0.05f, 0.36f), m.Rubber);
+            Cylinder("BodyLow", root, new Vector3(0f, 0.16f, 0f), new Vector3(0.24f, 0.13f, 0.24f), m.ConeOrange);
+            Cylinder("Band", root, new Vector3(0f, 0.34f, 0f), new Vector3(0.16f, 0.06f, 0.16f), m.BarrierWhite);
+            Cylinder("BodyTop", root, new Vector3(0f, 0.46f, 0f), new Vector3(0.10f, 0.08f, 0.10f), m.ConeOrange);
+        }
+
+        private static void BuildDrum(Transform parent, string name, Vector3 pos, Material mat)
+        {
+            var drum = Cylinder(name, parent, pos + Vector3.up * 0.45f, new Vector3(0.58f, 0.45f, 0.58f), mat);
+            drum.transform.rotation = Quaternion.Euler(0f, (pos.x * 37f) % 360f, 0f);
+        }
+
+        private static void BuildShiftAtmosphere(Transform managers, Transform lighting, Transform environment, WeatherController weather, Mats m)
+        {
+            var ctrl = new GameObject("ShiftAtmosphere").AddComponent<ShiftAtmosphereController>();
+            ctrl.transform.SetParent(managers, false);
+
+            var keyLight = lighting.Find("DirectionalLight_MoonDusk")?.GetComponent<Light>();
+            var sky = AssetDatabase.LoadAssetAtPath<Material>(SkyboxPath);
+
+            // Collect all non-directional checkpoint lights so Morning Daylight switches them off cleanly and Dusk/Night fires them up.
+            var nightLights = new System.Collections.Generic.List<Light>();
+            var baseIntensities = new System.Collections.Generic.List<float>();
+            foreach (var l in environment.GetComponentsInChildren<Light>(true))
+            {
+                if (l.type == LightType.Directional) continue;
+                nightLights.Add(l);
+                baseIntensities.Add(l.intensity);
+            }
+
+            var nightVisuals = new System.Collections.Generic.List<GameObject>();
+            var beam = environment.Find("Watchtower_Abandoned/Searchlight/Head/Beam");
+            if (beam != null) nightVisuals.Add(beam.gameObject);
+
+            var so = new SerializedObject(ctrl);
+            so.FindProperty("keyLight").objectReferenceValue = keyLight;
+            so.FindProperty("skyboxMaterial").objectReferenceValue = sky;
+            so.FindProperty("weather").objectReferenceValue = weather;
+            SetArray(so.FindProperty("nightLights"), nightLights.ToArray());
+            var intProp = so.FindProperty("nightLightBaseIntensities");
+            intProp.arraySize = baseIntensities.Count;
+            for (int i = 0; i < baseIntensities.Count; i++)
+                intProp.GetArrayElementAtIndex(i).floatValue = baseIntensities[i];
+            SetArray(so.FindProperty("nightOnlyVisuals"), nightVisuals.ToArray());
+            so.FindProperty("litWindowMaterial").objectReferenceValue = m.WindowLitWarm;
+            so.FindProperty("defaultMood").enumValueIndex = (int)ShiftMood.GoldenHour;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>
@@ -704,20 +877,20 @@ namespace BorderCheck.EditorTools
             root.SetParent(parent);
 
             const int segs = 48;
-            const float innerR = 54f, peakR = 86f, outerR = 122f;
+            const float innerR = 64f, peakR = 96f, outerR = 132f;
             var verts = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
             var tris = new System.Collections.Generic.List<int>();
 
             float HillHeight(float angleRad)
             {
-                // Dip slightly right along the north/south highway axis so the road disappears into mist naturally.
-                float roadCut = Mathf.Abs(Mathf.Sin(angleRad)); // 0 along +Z/-Z, 1 along +X/-X
-                float valley = Mathf.Lerp(0.18f, 1f, Mathf.SmoothStep(0.06f, 0.28f, roadCut));
-                float wave = 11f
-                    + Mathf.Sin(angleRad * 3f + 0.5f) * 4.2f
-                    + Mathf.Cos(angleRad * 7f - 1.1f) * 2.8f
-                    + Mathf.Sin(angleRad * 13f + 2.3f) * 1.4f;
-                return Mathf.Max(2.2f, wave * valley);
+                float roadCut = Mathf.Abs(Mathf.Sin(angleRad));
+                float valley = Mathf.Lerp(0.10f, 1f, Mathf.SmoothStep(0.08f, 0.34f, roadCut));
+                float wave = 6.5f
+                    + Mathf.Sin(angleRad * 3f + 0.5f) * 2.8f
+                    + Mathf.Cos(angleRad * 7f - 1.1f) * 1.9f
+                    + Mathf.Sin(angleRad * 13f + 2.3f) * 0.9f;
+                return Mathf.Max(0.8f, wave * valley);
             }
 
             for (int i = 0; i <= segs; i++)
@@ -725,23 +898,23 @@ namespace BorderCheck.EditorTools
                 float a = (i / (float)segs) * Mathf.PI * 2f;
                 float s = Mathf.Sin(a), c = Mathf.Cos(a);
                 float h = HillHeight(a);
-                verts.Add(new Vector3(s * innerR, -0.35f, c * innerR));
-                verts.Add(new Vector3(s * peakR, h, c * peakR));
-                verts.Add(new Vector3(s * outerR, h * 0.45f, c * outerR));
+                float u = i * 2f;
+                verts.Add(new Vector3(s * innerR, -0.45f, c * innerR)); uvs.Add(new Vector2(u, 0f));
+                verts.Add(new Vector3(s * peakR, h, c * peakR)); uvs.Add(new Vector2(u, 4f));
+                verts.Add(new Vector3(s * outerR, h * 0.35f, c * outerR)); uvs.Add(new Vector2(u, 8f));
             }
             for (int i = 0; i < segs; i++)
             {
                 int b0 = i * 3, b1 = (i + 1) * 3;
-                // Inner slope facing inward toward the checkpoint
                 tris.Add(b0); tris.Add(b0 + 1); tris.Add(b1 + 1);
                 tris.Add(b0); tris.Add(b1 + 1); tris.Add(b1);
-                // Outer ridge
                 tris.Add(b0 + 1); tris.Add(b0 + 2); tris.Add(b1 + 2);
                 tris.Add(b0 + 1); tris.Add(b1 + 2); tris.Add(b1 + 1);
             }
 
             var mesh = new Mesh { name = "PerimeterHillsMesh" };
             mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -1027,6 +1200,7 @@ namespace BorderCheck.EditorTools
             Box("Roof_Slab", booth, new Vector3(0f, top + 0.18f, 0f), new Vector3(w + 0.9f, 0.36f, d + 0.9f), m.Concrete, tiling: new Vector2(2f, 2f));
             Cylinder("Stovepipe", booth, new Vector3(-0.6f, top + 0.75f, 0.9f), new Vector3(0.12f, 0.4f, 0.12f), m.Rust);
             Box("Stovepipe_Cap", booth, new Vector3(-0.6f, top + 1.17f, 0.9f), new Vector3(0.22f, 0.03f, 0.22f), m.Rust);
+            BuildChimneySmoke(booth, new Vector3(-0.6f, top + 1.22f, 0.9f));
             Box("Cable_Front", booth, new Vector3(fx + t / 2f + 0.03f, top - 0.12f, 0f), new Vector3(0.03f, 0.03f, d), m.Wire, castShadows: false);
             Box("Cable_Drop", booth, new Vector3(fx + t / 2f + 0.03f, (floor + 0.9f + top - 0.12f) / 2f, -d / 2f + 0.08f), new Vector3(0.03f, top - 0.12f - floor - 0.9f, 0.03f), m.Wire, castShadows: false);
             Box("Door", booth, new Vector3(-w / 2f - t / 2f - 0.01f, floor + 1.0f, 0.8f), new Vector3(0.04f, 2.0f, 0.9f), m.Rust);
@@ -1071,9 +1245,10 @@ namespace BorderCheck.EditorTools
             root.SetParent(parent);
             root.position = new Vector3(4.6f, 0f, z);
 
-            // Rusty motor housing; the arm rests on a striped fork post at the far side of the lane.
+            // Rusty motor housing + rotating amber warning beacon; the arm rests on a striped fork post across the lane.
             Box("Housing", root, new Vector3(0f, 0.5f, 0f), new Vector3(0.45f, 1.0f, 0.45f), m.Rust);
             Box("Housing_Cap", root, new Vector3(0f, 1.02f, 0f), new Vector3(0.5f, 0.05f, 0.5f), m.Rust);
+            BuildWarningBeacon(root, "BarrierBeacon", new Vector3(0f, 1.05f, 0f), m);
             var rest = new GameObject("RestPost").transform;
             rest.SetParent(root, false);
             rest.localPosition = new Vector3(-4.45f, 0f, 0f);
@@ -1337,7 +1512,50 @@ namespace BorderCheck.EditorTools
             Piece("E", hx1, x1, hz0, hz1);
         }
 
-        /// <summary>Flagpole with a three-stripe flag of the new state, or a bare pole whose old flag was taken down.</summary>
+        private static void BuildChimneySmoke(Transform booth, Vector3 localPos)
+        {
+            var go = new GameObject("ChimneySmoke");
+            go.transform.SetParent(booth, false);
+            go.transform.localPosition = localPos;
+            go.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.36f);
+            main.maxParticles = 32;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new Color(0.82f, 0.85f, 0.9f, 0.22f);
+
+            var em = ps.emission;
+            em.rateOverTime = 6f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 14f;
+            shape.radius = 0.05f;
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 3.6f));
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.35f, -0.15f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.45f, 0.75f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(MatRoot + "/Vehicles/M_Veh_ExhaustPuff.mat");
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            if (mat != null) pr.sharedMaterial = mat;
+            pr.shadowCastingMode = ShadowCastingMode.Off;
+            pr.receiveShadows = false;
+        }
+
+        /// <summary>Flagpole with a wind-animated 4-segment three-stripe flag, or a bare pole whose old flag was taken down.</summary>
         private static void FlagPole(Transform parent, string name, Vector3 pos, float clothYaw, Mats m, bool bare = false)
         {
             var flag = new GameObject(name).transform;
@@ -1353,9 +1571,27 @@ namespace BorderCheck.EditorTools
             cloth.SetParent(flag, false);
             cloth.localPosition = new Vector3(0f, 6.3f, 0f);
             cloth.localRotation = Quaternion.Euler(0f, clothYaw, 0f);
-            Box("Stripe_Teal", cloth, new Vector3(0f, 0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagTeal, castShadows: false);
-            Box("Stripe_White", cloth, new Vector3(0f, 0f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.BarrierWhite, castShadows: false);
-            Box("Stripe_Ochre", cloth, new Vector3(0f, -0.3f, -0.85f), new Vector3(0.02f, 0.3f, 1.6f), m.FlagOchre, castShadows: false);
+
+            const int segCount = 4;
+            const float segLen = 0.42f;
+            var segs = new Transform[segCount];
+            Transform cur = cloth;
+            for (int s = 0; s < segCount; s++)
+            {
+                var pivot = new GameObject($"Seg_{s}").transform;
+                pivot.SetParent(cur, false);
+                pivot.localPosition = s == 0 ? Vector3.zero : new Vector3(0f, 0f, -segLen);
+                Box("Stripe_Teal", pivot, new Vector3(0f, 0.3f, -segLen * 0.5f), new Vector3(0.02f, 0.3f, segLen + 0.01f), m.FlagTeal, castShadows: false);
+                Box("Stripe_White", pivot, new Vector3(0f, 0f, -segLen * 0.5f), new Vector3(0.02f, 0.3f, segLen + 0.01f), m.BarrierWhite, castShadows: false);
+                Box("Stripe_Ochre", pivot, new Vector3(0f, -0.3f, -segLen * 0.5f), new Vector3(0.02f, 0.3f, segLen + 0.01f), m.FlagOchre, castShadows: false);
+                segs[s] = pivot;
+                cur = pivot;
+            }
+            MakeDynamic(cloth);
+            var wave = cloth.gameObject.AddComponent<FlagWindWave>();
+            var so = new SerializedObject(wave);
+            SetArray(so.FindProperty("segments"), segs);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildStory(Transform parent, Mats m)

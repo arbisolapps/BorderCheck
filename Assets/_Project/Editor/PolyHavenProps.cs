@@ -89,6 +89,16 @@ namespace BorderCheck.EditorTools
             if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
             if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; changed = true; }
             if (!normal && ti.sRGBTexture == linear) { ti.sRGBTexture = !linear; changed = true; }
+            var android = ti.GetPlatformTextureSettings("Android");
+            if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != 1024)
+            {
+                android.name = "Android";
+                android.overridden = true;
+                android.maxTextureSize = 1024;
+                android.format = TextureImporterFormat.ASTC_6x6;
+                ti.SetPlatformTextureSettings(android);
+                changed = true;
+            }
             if (changed) ti.SaveAndReimport();
         }
 

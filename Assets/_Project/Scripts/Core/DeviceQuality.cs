@@ -17,8 +17,8 @@ namespace BorderCheck.Core
         // Keep every tier below 1: switching URP to full render scale at runtime left the Pixel 7 drawing into a
         // portrait-width strip after the launch rotation (post-processing on). Values below 1 keep the scaled path.
         [Header("Render scale per tier (keep below 1)")]
-        [SerializeField] private float lowRenderScale = 0.72f;
-        [SerializeField] private float mediumRenderScale = 0.82f;
+        [SerializeField] private float lowRenderScale = 0.68f;
+        [SerializeField] private float mediumRenderScale = 0.80f;
         [SerializeField] private float highRenderScale = 0.92f;
 
         [Header("Shadow distance per tier (0 = main light shadows off)")]
@@ -35,6 +35,8 @@ namespace BorderCheck.Core
         private UniversalRenderPipelineAsset _urp;
         private float _savedRenderScale;
         private float _savedShadowDistance;
+        private int _savedMsaa;
+        private int _savedMipLimit;
 
         private void Awake()
         {
@@ -52,9 +54,11 @@ namespace BorderCheck.Core
         private void OnDestroy()
         {
             // The pipeline asset is shared project data: restore it so Play mode in the editor never leaves it changed.
+            QualitySettings.globalTextureMipmapLimit = _savedMipLimit;
             if (_urp == null) return;
             _urp.renderScale = _savedRenderScale;
             _urp.shadowDistance = _savedShadowDistance;
+            _urp.msaaSampleCount = _savedMsaa;
         }
 
         /// <summary>Heuristic: RAM is the best single signal of a phone's class; very few cores also means low.</summary>
@@ -77,13 +81,19 @@ namespace BorderCheck.Core
 
         private void Apply(QualityTier tier)
         {
+            _savedMipLimit = QualitySettings.globalTextureMipmapLimit;
+            // On 2-3 GB phones, half-resolution mipmaps cut texture VRAM by ~75% automatically.
+            QualitySettings.globalTextureMipmapLimit = tier == QualityTier.Low ? 1 : 0;
+
             _urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (_urp != null)
             {
                 _savedRenderScale = _urp.renderScale;
                 _savedShadowDistance = _urp.shadowDistance;
+                _savedMsaa = _urp.msaaSampleCount;
                 float scale = tier switch { QualityTier.Low => lowRenderScale, QualityTier.Medium => mediumRenderScale, _ => highRenderScale };
                 _urp.renderScale = Mathf.Min(scale, 0.95f);
+                _urp.msaaSampleCount = tier == QualityTier.Low ? 1 : 2;
                 float shadow = tier switch { QualityTier.Low => lowShadowDistance, QualityTier.Medium => mediumShadowDistance, _ => highShadowDistance };
                 _urp.shadowDistance = Mathf.Max(shadow, 0.01f);
                 if (shadow <= 0f)
@@ -95,10 +105,12 @@ namespace BorderCheck.Core
             {
                 foreach (var cam in FindObjectsByType<UniversalAdditionalCameraData>(FindObjectsInactive.Include))
                     cam.renderPostProcessing = false;
+                foreach (var probe in FindObjectsByType<ReflectionProbe>(FindObjectsInactive.Include))
+                    probe.enabled = false;
                 foreach (var ps in FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include))
                 {
                     var emission = ps.emission;
-                    emission.rateOverTimeMultiplier *= 0.5f;
+                    emission.rateOverTimeMultiplier *= 0.35f;
                 }
             }
 
