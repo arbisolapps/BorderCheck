@@ -1926,15 +1926,12 @@ namespace BorderCheck.EditorTools
             qp.Depart = Path(parent, "Waypoints_Depart", new[] { ("P0_Despawn", new Vector3(LaneX, 0f, 95f)) });
             // Refused cars pull forward, U-turn round the north end of the island and leave down the outbound lane,
             // so they never reverse into the queue at the entry barrier.
-            qp.TurnBack = Path(parent, "Waypoints_TurnBack", new[]
-            {
-                ("P0_PullForward", new Vector3(LaneX + 0.3f, 0f, 5.5f)),
-                ("P1_UTurn", new Vector3(0.6f, 0f, 8.3f)),
-                ("P2_UTurn", new Vector3(-2.4f, 0f, 8.6f)),
-                ("P3_Outbound", new Vector3(-5.0f, 0f, 6f)),
-                ("P4_Outbound", new Vector3(-5.7f, 0f, 0f)),
-                ("P5_Despawn", new Vector3(-5.7f, 0f, -95f)),
-            });
+            // A wide left U-turn (radius 3.85 m) round the island's north end, clear of the kerb and the booth.
+            var turnBack = new System.Collections.Generic.List<(string, Vector3)> { ("P0_PullForward", new Vector3(LaneX, 0f, 4f)) };
+            turnBack.AddRange(ArcPoints("P_UTurn", -1.85f, 7.2f, 3.85f, 0f, 180f, 8));
+            turnBack.Add(("P_Outbound", new Vector3(-5.7f, 0f, 3f)));
+            turnBack.Add(("P_Despawn", new Vector3(-5.7f, 0f, -95f)));
+            qp.TurnBack = Path(parent, "Waypoints_TurnBack", turnBack.ToArray());
 
             // Refused from the pit: pull forward, swing across the inbound lane north of the stop (short of the exit
             // barrier) and leave by the same U-turn round the island.
