@@ -17,6 +17,9 @@ namespace BorderCheck.EditorTools
         private const string SettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
 
         /// <summary>Printable ASCII plus the typographic marks the papers and HUD use.</summary>
+        /// <summary>Atlas edge in pixels (approved 2026-12-17, APK size pass: four 1 MB atlases down to 256 KB each).</summary>
+        private const int AtlasSize = 512;
+
         private const string Charset =
             " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" +
             "·×–—‘’“”…•°";
@@ -65,16 +68,19 @@ namespace BorderCheck.EditorTools
         {
             string assetPath = $"{FontFolder}/TMP_{fontName}.asset";
             var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
-            if (existing != null) return existing;
+            if (existing != null && existing.atlasTexture != null && existing.atlasTexture.width == AtlasSize) return existing;
+            // An atlas baked at another size is baked again (the scene builder rewires every reference).
+            if (existing != null) AssetDatabase.DeleteAsset(assetPath);
 
             var font = AssetDatabase.LoadAssetAtPath<Font>($"{FontFolder}/{fontName}.ttf");
             if (font == null) throw new FileNotFoundException($"Font file missing: {FontFolder}/{fontName}.ttf");
 
-            var asset = TMP_FontAsset.CreateFontAsset(font, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024,
+            // 512 x 512 holds the whole character set at a 42 pt sample; SDF keeps large text crisp when scaled up.
+            var asset = TMP_FontAsset.CreateFontAsset(font, 42, 5, GlyphRenderMode.SDFAA, AtlasSize, AtlasSize,
                 AtlasPopulationMode.Dynamic, enableMultiAtlasSupport: false);
             asset.name = $"TMP_{fontName}";
             if (!asset.TryAddCharacters(Charset, out string missing))
-                Debug.LogWarning($"[BorderCheck] {fontName} lacks: {missing}");
+                Debug.LogError($"[BorderCheck] {fontName}: characters missing or not fitting the {AtlasSize} atlas: {missing}");
 
             AssetDatabase.CreateAsset(asset, assetPath);
             var atlas = asset.atlasTexture;

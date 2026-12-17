@@ -142,14 +142,49 @@ namespace BorderCheck.EditorTools
             return root;
         }
 
+        /// <summary>Spruce shapes shared by every tree in the scene (APK size pass, 2026-12-17: 4 instead of 160+).</summary>
+        private const int SpruceVariants = 4;
+        /// <summary>Height the shared spruce meshes are built at; each tree scales its copy to its own height.</summary>
+        private const float SpruceReferenceHeight = 12f;
+
         /// <summary>
-        /// Full-bodied Eastern-European Spruce/Pine tree: dark tapering trunk with 6–8 stacked radiating tiers of drooping
+        /// Full-bodied Eastern-European Spruce/Pine tree: dark tapering trunk with stacked radiating tiers of drooping
         /// conifer boughs (T_PineBough.png) tapering to a natural spire. ~220 triangles, mobile-friendly and lush.
+        /// One of four shared shapes picked by <paramref name="seed"/>, scaled to <paramref name="height"/>, turned
+        /// and tinted per tree so the forest still reads as varied.
         /// </summary>
         public static GameObject Spruce(Transform parent, Vector3 pos, float height, int seed)
         {
             EnsureFolders();
             var rng = new System.Random(seed);
+            int variant = (int)((uint)seed % SpruceVariants);
+            var (trunkMesh, foliageMesh) = SpruceMeshes(variant);
+
+            var root = new GameObject($"Spruce_{seed}");
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.rotation = Quaternion.Euler(0f, F(rng, 0f, 360f), 0f);
+            root.transform.localScale = Vector3.one * (height / SpruceReferenceHeight);
+
+            var trunkGo = MeshObject("Trunk", root.transform, trunkMesh, new[] { SpruceBarkMat() }, true, true);
+            var leafGo = MeshObject("Foliage", root.transform, foliageMesh, new[] { PineBoughMat() }, false, true);
+            var tint = new Color(F(rng, 0.78f, 1.04f), F(rng, 0.84f, 1.06f), F(rng, 0.78f, 1.02f), 1f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", tint);
+            leafGo.GetComponent<MeshRenderer>().SetPropertyBlock(block);
+            MarkStatic(trunkGo);
+            MarkStatic(leafGo);
+            return root;
+        }
+
+        private static readonly Dictionary<int, (Mesh trunk, Mesh foliage)> SpruceCache = new Dictionary<int, (Mesh, Mesh)>();
+
+        /// <summary>The trunk and foliage meshes of one shared spruce shape, built once per run.</summary>
+        private static (Mesh trunk, Mesh foliage) SpruceMeshes(int variant)
+        {
+            if (SpruceCache.TryGetValue(variant, out var cached) && cached.trunk != null && cached.foliage != null) return cached;
+            var rng = new System.Random(7001 + variant * 131);
+            float height = SpruceReferenceHeight;
 
             var trunk = new MeshBuilder(1);
             float lean = height * F(rng, 0.005f, 0.025f);
@@ -202,23 +237,11 @@ namespace BorderCheck.EditorTools
             foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f), 0f), height * 0.08f, height * 0.09f, Vector3.up);
             foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f) + 90f, 0f), height * 0.08f, height * 0.09f, Vector3.up);
 
-            string key = $"Spruce_s{seed}_h{Mathf.RoundToInt(height * 10f)}";
-            var trunkMesh = SaveMesh(trunk.ToMesh(key + "_Trunk", false), key + "_Trunk");
-            var foliageMesh = SaveMesh(foliage.ToMesh(key + "_Foliage", false), key + "_Foliage");
-
-            var root = new GameObject($"Spruce_{seed}");
-            root.transform.SetParent(parent, false);
-            root.transform.position = pos;
-
-            var trunkGo = MeshObject("Trunk", root.transform, trunkMesh, new[] { SpruceBarkMat() }, true, true);
-            var leafGo = MeshObject("Foliage", root.transform, foliageMesh, new[] { PineBoughMat() }, false, true);
-            var tint = new Color(F(rng, 0.78f, 1.04f), F(rng, 0.84f, 1.06f), F(rng, 0.78f, 1.02f), 1f);
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", tint);
-            leafGo.GetComponent<MeshRenderer>().SetPropertyBlock(block);
-            MarkStatic(trunkGo);
-            MarkStatic(leafGo);
-            return root;
+            string key = $"Spruce_v{variant}";
+            var meshes = (SaveMesh(trunk.ToMesh(key + "_Trunk", false), key + "_Trunk"),
+                SaveMesh(foliage.ToMesh(key + "_Foliage", false), key + "_Foliage"));
+            SpruceCache[variant] = meshes;
+            return meshes;
         }
 
         /// <summary>Scatters lush spruce/pine trees in a rectangle with natural spacing and varied heights.</summary>

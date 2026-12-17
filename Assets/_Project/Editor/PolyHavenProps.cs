@@ -91,13 +91,15 @@ namespace BorderCheck.EditorTools
             if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; changed = true; }
             if (!normal && ti.sRGBTexture == linear) { ti.sRGBTexture = !linear; changed = true; }
             if (foliageCutout && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
+            // Android: 512 px ASTC 8x8 keeps the APK small and 2 GB phones well inside texture memory; these props
+            // are seen at a few metres at most (approved 2026-12-17, APK size pass).
             var android = ti.GetPlatformTextureSettings("Android");
-            if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != 1024)
+            if (!android.overridden || android.format != TextureImporterFormat.ASTC_8x8 || android.maxTextureSize != 512)
             {
                 android.name = "Android";
                 android.overridden = true;
-                android.maxTextureSize = 1024;
-                android.format = TextureImporterFormat.ASTC_6x6;
+                android.maxTextureSize = 512;
+                android.format = TextureImporterFormat.ASTC_8x8;
                 ti.SetPlatformTextureSettings(android);
                 changed = true;
             }

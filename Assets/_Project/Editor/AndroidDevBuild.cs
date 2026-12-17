@@ -29,15 +29,16 @@ namespace BorderCheck.EditorTools
             PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            // Minimal managed stripping: the level every device run so far was verified with.
-            PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
+            // Size pass (2026-12-17): strip unused engine and managed code hard, and LZ4HC-compress the game data.
+            PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.High);
+            PlayerSettings.stripEngineCode = true;
 
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/_Project/Scenes/BorderPost.unity" },
                 locationPathName = ApkPath,
                 target = BuildTarget.Android,
-                options = buildOptions,
+                options = buildOptions | BuildOptions.CompressWithLz4HC,
             };
 
             var report = BuildPipeline.BuildPlayer(options);

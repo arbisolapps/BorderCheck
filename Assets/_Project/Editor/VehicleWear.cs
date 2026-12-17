@@ -472,13 +472,15 @@ namespace BorderCheck.EditorTools
                 if (ti.maxTextureSize != maxSize) { ti.maxTextureSize = maxSize; dirty = true; }
                 // Alpha-clipped speckles would thin out in the smaller mips without this.
                 if (alpha && !ti.mipMapsPreserveCoverage) { ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.45f; dirty = true; }
+                // Car textures on Android: at most 512 px, ASTC 8x8 (approved 2026-12-17, APK size pass).
+                int androidMax = Mathf.Min(maxSize, 512);
                 var android = ti.GetPlatformTextureSettings("Android");
-                if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != maxSize)
+                if (!android.overridden || android.format != TextureImporterFormat.ASTC_8x8 || android.maxTextureSize != androidMax)
                 {
                     android.name = "Android";
                     android.overridden = true;
-                    android.maxTextureSize = maxSize;
-                    android.format = TextureImporterFormat.ASTC_6x6;
+                    android.maxTextureSize = androidMax;
+                    android.format = TextureImporterFormat.ASTC_8x8;
                     ti.SetPlatformTextureSettings(android);
                     dirty = true;
                 }

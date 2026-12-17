@@ -103,13 +103,14 @@ namespace BorderCheck.EditorTools
                 if (ti.maxTextureSize != 1024) { ti.maxTextureSize = 1024; changed = true; }
                 if (normal && ti.textureType != TextureImporterType.NormalMap) { ti.textureType = TextureImporterType.NormalMap; changed = true; }
 
+                // Android: 512 px ASTC 8x8 (approved 2026-12-17, APK size pass); the editor keeps 1024.
                 var android = ti.GetPlatformTextureSettings("Android");
-                if (!android.overridden || android.format != TextureImporterFormat.ASTC_6x6 || android.maxTextureSize != 1024)
+                if (!android.overridden || android.format != TextureImporterFormat.ASTC_8x8 || android.maxTextureSize != 512)
                 {
                     android.name = "Android";
                     android.overridden = true;
-                    android.maxTextureSize = 1024;
-                    android.format = TextureImporterFormat.ASTC_6x6;
+                    android.maxTextureSize = 512;
+                    android.format = TextureImporterFormat.ASTC_8x8;
                     ti.SetPlatformTextureSettings(android);
                     changed = true;
                 }

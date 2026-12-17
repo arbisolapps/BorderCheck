@@ -216,13 +216,14 @@ namespace BorderCheck.EditorTools
             {
                 bool hdrChanged = false;
                 if (hdr.maxTextureSize != 2048) { hdr.maxTextureSize = 2048; hdrChanged = true; }
+                // Android sky: 512 px ASTC HDR 8x8 (approved 2026-12-17, APK size pass).
                 var hdrAndroid = hdr.GetPlatformTextureSettings("Android");
-                if (!hdrAndroid.overridden || hdrAndroid.maxTextureSize != 1024)
+                if (!hdrAndroid.overridden || hdrAndroid.maxTextureSize != 512 || hdrAndroid.format != TextureImporterFormat.ASTC_HDR_8x8)
                 {
                     hdrAndroid.name = "Android";
                     hdrAndroid.overridden = true;
-                    hdrAndroid.maxTextureSize = 1024;
-                    hdrAndroid.format = TextureImporterFormat.ASTC_HDR_6x6;
+                    hdrAndroid.maxTextureSize = 512;
+                    hdrAndroid.format = TextureImporterFormat.ASTC_HDR_8x8;
                     hdr.SetPlatformTextureSettings(hdrAndroid);
                     hdrChanged = true;
                 }
