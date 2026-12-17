@@ -758,7 +758,7 @@ namespace BorderCheck.EditorTools
             canopy.SetParent(parent);
 
             // The east columns stand on the shoulder, clear of the lane, so a stopped car has room on both sides.
-            const float x0 = -3.6f, x1 = 5.1f, z0 = -2.6f, z1 = 3.2f, h = 4.15f;
+            const float x0 = -3.6f, x1 = 5.6f, z0 = -2.6f, z1 = 3.2f, h = 4.15f;
             float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
             float w = x1 - x0, d = z1 - z0;
 
@@ -891,8 +891,8 @@ namespace BorderCheck.EditorTools
 
             var coneSpots = new[]
             {
-                new Vector3(5.05f, 0f, -3.4f),
-                new Vector3(5.05f, 0f, 3.8f),
+                new Vector3(5.55f, 0f, -3.4f),
+                new Vector3(5.55f, 0f, 3.8f),
                 new Vector3(5.3f, 0.06f, PitMin.y - 0.5f),
                 new Vector3(8.4f, 0.06f, PitMin.y - 0.5f),
                 new Vector3(8.4f, 0.06f, PitMax.y + 0.5f),
@@ -1762,7 +1762,8 @@ namespace BorderCheck.EditorTools
             root.SetParent(parent);
 
             // New state flag beside the barrier.
-            FlagPole(root, "NewStateFlag", new Vector3(6.2f, 0f, 5.2f), 25f, m);
+            // Clear of the S-bend cars take from the stop to the pit.
+            FlagPole(root, "NewStateFlag", new Vector3(9.0f, 0f, 4.0f), 25f, m);
 
             // Old-regime enamel entry sign facing incoming traffic, painted into a texture so it never shows through the board.
             var sign = new GameObject("Sign_CustomsControl").transform;
@@ -1907,20 +1908,21 @@ namespace BorderCheck.EditorTools
             qp.Enter = Path(parent, "Waypoints_Enter", new[] { ("P0_InspectionStop", new Vector3(LaneX, 0f, 0.3f)) });
             qp.LetIn = Path(parent, "Waypoints_LetIn", new[] { ("P0_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)) });
             Vector2 pit = (PitMin + PitMax) * 0.5f;
-            qp.Pit = Path(parent, "Waypoints_ToPit", new[]
-            {
-                ("P0_PullOut", new Vector3(LaneX + 0.4f, 0f, 6f)),
-                ("P1_TurnIn", new Vector3(pit.x - 1.8f, 0f, pit.y - 4.3f)),
-                ("P2_LineUp", new Vector3(pit.x - 0.1f, 0f, pit.y - 2.3f)),
-                ("P3_OverPit", new Vector3(pit.x, 0f, pit.y)),
-            });
-            qp.PitExit = Path(parent, "Waypoints_PitExit", new[]
-            {
-                ("P0_PullForward", new Vector3(pit.x, 0f, pit.y + 5.5f)),
-                ("P1_Merge", new Vector3(LaneX + 2.6f, 0f, pit.y + 8.5f)),
-                ("P2_Lane", new Vector3(LaneX + 0.2f, 0f, pit.y + 11.5f)),
-                ("P3_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)),
-            });
+            // To the pit and back: S-bends of two equal arcs, so a car leaves the stop and lines up over the pit, then
+            // leaves the pit and rejoins the lane before the exit barrier, without pivoting (radius ~4.4 m).
+            float side = pit.x - LaneX, run = pit.y - 0.3f;
+            float turn = 2f * Mathf.Atan2(side, run) * Mathf.Rad2Deg;
+            float r = run / (2f * Mathf.Sin(turn * Mathf.Deg2Rad));
+            var toPit = new System.Collections.Generic.List<(string, Vector3)>();
+            toPit.AddRange(ArcPoints("P_PullOut", LaneX + r, 0.3f, r, 180f, 180f - turn, 6, skipFirst: true));
+            toPit.AddRange(ArcPoints("P_LineUp", pit.x - r, pit.y, r, -turn, 0f, 6, skipFirst: true));
+            qp.Pit = Path(parent, "Waypoints_ToPit", toPit.ToArray());
+            float mergeZ = pit.y + run;
+            var pitExit = new System.Collections.Generic.List<(string, Vector3)>();
+            pitExit.AddRange(ArcPoints("P_PullOut", pit.x - r, pit.y, r, 0f, turn, 6, skipFirst: true));
+            pitExit.AddRange(ArcPoints("P_Merge", LaneX + r, mergeZ, r, 180f + turn, 180f, 6, skipFirst: true));
+            pitExit.Add(("P_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)));
+            qp.PitExit = Path(parent, "Waypoints_PitExit", pitExit.ToArray());
             qp.Depart = Path(parent, "Waypoints_Depart", new[] { ("P0_Despawn", new Vector3(LaneX, 0f, 95f)) });
             // Refused cars pull forward, U-turn round the north end of the island and leave down the outbound lane,
             // so they never reverse into the queue at the entry barrier.
@@ -2123,7 +2125,7 @@ namespace BorderCheck.EditorTools
             Wall("Booth", new Vector3(-1.65f + BoothShift, 1f, 0.3f), new Vector3(3.0f, 2f, 4.2f));
             Vector2 pitMid = (PitMin + PitMax) * 0.5f, pitSize = PitMax - PitMin;
             Wall("Pit", new Vector3(pitMid.x, 1f, pitMid.y), new Vector3(pitSize.x + 0.3f, 2f, pitSize.y + 0.3f));
-            foreach (var (x, z) in new[] { (-3.35f, -2.25f), (-3.35f, 2.85f), (4.85f, -2.25f), (4.85f, 2.85f) })
+            foreach (var (x, z) in new[] { (-3.35f, -2.25f), (-3.35f, 2.85f), (5.35f, -2.25f), (5.35f, 2.85f) })
                 Wall("CanopyColumn", new Vector3(x, 1f, z), new Vector3(0.56f, 2f, 0.56f));
             Wall("ImpoundLot", new Vector3(16f + EastShift, 1f, -12.5f), new Vector3(8.2f, 2f, 9.2f));
 

@@ -55,22 +55,24 @@ def arc(cx, cz, r, a0, a1, n):
              round(cz + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)), 2)) for k in range(n + 1)]
 
 LEG_X = 13.0
+# S-bend from the stop (x 2, z 0.3) to the pit (x 7, z 8.2): two arcs of radius R turning through T degrees each.
+PIT_T = math.degrees(2 * math.atan2(5.0, 7.9)); PIT_R = 7.9 / (2 * math.sin(math.radians(PIT_T)))
 SOUTH_LEG = [(LEG_X, 4.0), (LEG_X, -5.0)] + arc(LEG_X + 5.5, -5.0, 5.5, 180, 240, 3)[1:]
 OBSTACLES = {  # x0, z0, x1, z1 (from the generated scene's officer bounds)
     "Booth": (-3.75, -1.8, -0.75, 2.4), "Pit": (6.4, 6.05, 7.6, 10.35),
-    "ColSE": (4.57, -2.53, 5.13, -1.97), "ColNE": (4.57, 2.57, 5.13, 3.13),
+    "ColSE": (5.07, -2.53, 5.63, -1.97), "ColNE": (5.07, 2.57, 5.63, 3.13),
     "Hangar": (16.54, -7.19, 29.06, 2.19), "Office": (17.9, 0.8, 26.4, 18.2),
     "Trailer": (16.2, 10.6, 19.0, 18.4), "Pole0": (15.05, -0.15, 15.35, 0.15), "ConeB": (8.0, 9.85, 8.4, 10.25), "Kiosk": (8.0, -22.5, 11.6, -17.5),
     "Drums": (17.0, -6.9, 18.5, -5.5), "ImpoundN": (18, -8.1, 26, -7.9),
-    "ExitHousing": (4.3, 15.2, 4.9, 15.8), "OfficeFlags": (15.6, 10.9, 15.8, 16.1), "StateFlag": (6.1, 5.1, 6.3, 5.3),
+    "ExitHousing": (4.3, 15.2, 4.9, 15.8), "OfficeFlags": (15.6, 10.9, 15.8, 16.1), "StateFlag": (8.9, 3.9, 9.1, 4.1),
     "CoverCar": (20.1, -10.05, 24.5, -8.15), "HandTruck": (18.7, -9.3, 19.3, -8.7), "Drums2": (15.2, 11.2, 16.1, 12.1),
     "ImpoundS": (18, -17.1, 26, -16.9), "ImpoundE": (25.9, -17, 26.1, -8), "Crates": (24.7, -16.7, 25.9, -12.0),
 }
 MOVED = {}
 PATHS = {  # name: (start, heading deg, waypoints)
     "Arrest(old)": ((2, 0.3), 0, [(2.5, 4.4), (5.2, 4.0), (8.4, 0.6), (6.7, -2.0), (8.09, -2.5)]),
-    "ToPit": ((2, 0.3), 0, [(2.4, 6), (5.2, 3.9), (6.9, 5.9), (7.0, 8.2)]),
-    "PitExit": ((7.0, 8.2), 0, [(7.0, 13.7), (4.6, 16.7), (2.2, 19.7), (2, 19.0)]),
+    "ToPit": ((2, 0.3), 0, arc(2 + PIT_R, 0.3, PIT_R, 180, 180 - PIT_T, 6)[1:] + arc(7 - PIT_R, 8.2, PIT_R, -PIT_T, 0, 6)[1:]),
+    "PitExit": ((7.0, 8.2), 0, arc(7 - PIT_R, 8.2, PIT_R, 0, PIT_T, 6)[1:] + arc(2 + PIT_R, 16.1, PIT_R, 180 + PIT_T, 180, 6)[1:] + [(2, 19.0)]),
     "Arrest": ((2, 0.3), 0, [(2, 4.0)] + arc(7.5, 8.5, 5.5, 180, 0, 6) + SOUTH_LEG),
     "PitArrest": ((7, 8.2), 0, [(7, 9.5)] + arc(10.0, 11.0, 3.0, 180, 0, 4) + SOUTH_LEG),
     "Bay0": (SOUTH_LEG[-1], 120, [(22.8, -12.8)]),
