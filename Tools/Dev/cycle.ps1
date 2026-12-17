@@ -1,4 +1,4 @@
-param([switch]$NoShots, [string]$Extra = "", [string]$ExtraDone = "\[BorderCheck\] (.*written|.*complete|.*finished)")
+param([switch]$NoShots, [switch]$ShotsOnly, [string]$Extra = "", [string]$ExtraDone = "\[BorderCheck\] (.*written|.*complete|.*finished)")
 # Focus Unity, wait for script compile, rebuild the scene, capture review shots, print brightness.
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $cmd = "$root\Temp\BorderCheckCommand.txt"; $log = "$root\Logs\Editor.log"
@@ -42,7 +42,8 @@ $errs = ($t -split "`n" | Select-String "error CS" | Select-Object -Last 5 | For
 "compile: " + $(if ($ok) { "up to date" } else { "NOT COMPILED" }) + " $errs"
 if (-not $ok) { return }
 Start-Sleep 8
-Send "BorderCheck/Build BorderPost Scene (Milestone 1)" "BorderPost scene built" 400
+# -ShotsOnly re-captures the review shots on the scene as it is (after an edit to runtime or shot code only).
+if (-not $ShotsOnly) { Send "BorderCheck/Build BorderPost Scene (Milestone 1)" "BorderPost scene built" 400 }
 if ($Extra) { Start-Sleep 3; Send $Extra $ExtraDone 900 }
 if (-not $NoShots) {
     Start-Sleep 3
