@@ -139,7 +139,7 @@ namespace BorderCheck.Vehicle
                 if (IsMuddy && mudLayer.TryGetComponent<Renderer>(out var mudRenderer))
                 {
                     mudRenderer.GetPropertyBlock(_block);
-                    _block.SetFloat(CutoffId, Mathf.Lerp(0.62f, 0.28f, look.MudAmount));
+                    _block.SetFloat(CutoffId, Mathf.Lerp(0.45f, 0.25f, look.MudAmount));
                     _block.SetColor(BaseColorId, Color.Lerp(MudDry, MudWet, look.MudWetness));
                     _block.SetFloat(SmoothnessId, Mathf.Lerp(0.12f, 0.45f, look.MudWetness));
                     mudRenderer.SetPropertyBlock(_block);

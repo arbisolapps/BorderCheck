@@ -84,27 +84,24 @@ namespace BorderCheck.EditorTools
             var spawned = new System.Collections.Generic.List<GameObject>();
             // Edit mode never runs Awake, so each car gets a fixed look here: shots stay comparable between runs
             // and still show the spread of paint, wear, primer panels and mud.
-            void SpawnCar(string prefab, Vector3 p, VehicleAppearance.Look look)
+            VehicleAppearance SpawnCar(string prefab, Vector3 p, VehicleAppearance.Look? look)
             {
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Vehicles/{prefab}.prefab");
-                if (asset == null) return;
+                if (asset == null) return null;
                 var inst = (GameObject)Object.Instantiate(asset, p, Quaternion.identity);
                 inst.hideFlags = HideFlags.HideAndDontSave;
-                if (inst.TryGetComponent<VehicleAppearance>(out var appearance)) appearance.Apply(look);
                 spawned.Add(inst);
-                var mud = inst.transform.Find("MudLayer");
-                if (mud != null && mud.TryGetComponent<MeshRenderer>(out var mr) && mud.TryGetComponent<MeshFilter>(out var mf))
-                    Debug.Log($"[BorderCheck] {prefab}: mud active {mud.gameObject.activeInHierarchy}, renderer {mr.enabled}, " +
-                              $"verts {(mf.sharedMesh != null ? mf.sharedMesh.vertexCount : -1)}, bounds {mr.bounds.center:F2} {mr.bounds.size:F2}, " +
-                              $"material {(mr.sharedMaterial != null ? mr.sharedMaterial.name : "none")}");
+                if (!inst.TryGetComponent<VehicleAppearance>(out var appearance)) return null;
+                if (look.HasValue) appearance.Apply(look.Value);
+                return appearance;
             }
             VehicleAppearance.Look L(int paint, float condition, float metallic, bool muddy = false, float mud = 0f, float wet = 0f, int primer = -1) =>
                 new VehicleAppearance.Look { PaintIndex = paint, Condition = condition, Metallic = metallic, Muddy = muddy, MudAmount = mud, MudWetness = wet, PrimerPanel = primer };
-            SpawnCar("Veh_Ukrainer79", new Vector3(2f, 0f, 0.3f), L(1, 0.25f, 0.12f, muddy: true, mud: 0.85f, wet: 0.8f, primer: 0));
+            var stopCar = SpawnCar("Veh_Ukrainer79", new Vector3(2f, 0f, 0.3f), L(1, 0.25f, 0.12f, muddy: true, mud: 0.85f, wet: 0.8f, primer: 0));
             SpawnCar("Veh_Gaz53", new Vector3(2f, 0f, -13.0f), L(3, 0.12f, 0.06f, muddy: true, mud: 0.6f, wet: 0.15f));
-            SpawnCar("Veh_FairheavenLT80", new Vector3(2f, 0f, -21.0f), L(2, 0.75f, 0.24f));
+            SpawnCar("Veh_FairheavenLT80", new Vector3(2f, 0f, -21.0f), L(0, 0.15f, 0.08f, muddy: true, mud: 0.7f, wet: 0.3f, primer: 1));
             SpawnCar("Veh_Shvan92", new Vector3(2f, 0f, -29.0f), L(6, 0.45f, 0.15f));
-            SpawnCar("Veh_Riverside88", new Vector3(2f, 0f, -37.0f), L(0, 0.08f, 0.1f, muddy: true, mud: 0.4f, wet: 0.5f, primer: 1));
+            SpawnCar("Veh_Riverside88", new Vector3(2f, 0f, -37.0f), L(2, 0.75f, 0.24f));
 
             // Hide walk-point ground rings during visual review shots so we inspect pure scenery.
             var hiddenMarkers = new System.Collections.Generic.List<GameObject>();
@@ -114,6 +111,16 @@ namespace BorderCheck.EditorTools
             var rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             cam.targetTexture = rt;
+            void Snap(string file, Vector3 p, Vector3 l)
+            {
+                go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(l - p));
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes($"{OutDir}/{file}.png", tex.EncodeToPNG());
+            }
+
             try
             {
                 foreach (var (name, pos, look) in Shots())
@@ -155,19 +162,8 @@ namespace BorderCheck.EditorTools
                         {
                             // Vehicle wear in the default hero light: the queue from the outbound lane (paint and
                             // condition spread) and a low side view of the muddy car at the stop.
-                            foreach (var (shot, p, l) in new[]
-                            {
-                                ("13_queue_variety", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f)),
-                                ("14_mud_closeup", new Vector3(4.9f, 0.95f, 1.6f), new Vector3(2.0f, 0.45f, -0.2f)),
-                            })
-                            {
-                                go.transform.SetPositionAndRotation(p, Quaternion.LookRotation(l - p));
-                                cam.Render();
-                                RenderTexture.active = rt;
-                                tex.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
-                                tex.Apply();
-                                File.WriteAllBytes($"{OutDir}/{shot}.png", tex.EncodeToPNG());
-                            }
+                            Snap("13_queue_variety", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f));
+                            Snap("14_mud_closeup", new Vector3(4.9f, 0.95f, 1.6f), new Vector3(2.0f, 0.45f, -0.2f));
 
                             go.transform.SetPositionAndRotation(boothPos, Quaternion.LookRotation(boothLook - boothPos));
                             cam.Render();
@@ -177,6 +173,29 @@ namespace BorderCheck.EditorTools
                             File.WriteAllBytes($"{OutDir}/mood_02_golden_booth.png", tex.EncodeToPNG());
                         }
                     }
+                    // Neutral morning light, where mud must still read apart from the grime's rust specks:
+                    // the lightest mud a car can roll (amount 0) beside a clean car, at walking distance.
+                    atmo.ApplyMood(ShiftMood.Morning, updateWeather: false);
+                    if (stopCar != null) stopCar.Apply(L(1, 0.6f, 0.12f, muddy: true, mud: 0f, wet: 0.5f));
+                    SpawnCar("Veh_FairheavenSW84", new Vector3(2f, 0f, -6.2f), L(7, 0.5f, 0.15f));
+                    Snap("15_mud_floor_morning", new Vector3(7.5f, 1.6f, -1.2f), new Vector3(2f, 0.6f, -2.4f));
+
+                    // The runtime path: every prefab rolls its own look, as Awake does on spawn.
+                    foreach (var c in spawned) if (c != null) Object.DestroyImmediate(c);
+                    spawned.Clear();
+                    var rolled = new System.Text.StringBuilder("[BorderCheck] Rolled queue:");
+                    string[] prefabs = { "Veh_Ukrainer79", "Veh_FairheavenLT80", "Veh_Shvan92", "Veh_Riverside88", "Veh_Gaz53", "Veh_FairheavenSW84", "Veh_LightbodyFlatbed90" };
+                    for (int i = 0; i < prefabs.Length; i++)
+                    {
+                        var car = SpawnCar(prefabs[i], new Vector3(2f, 0f, -12.5f - i * 7.5f), null);
+                        if (car == null) continue;
+                        var look = car.Roll(new System.Random(2024 + i));
+                        car.Apply(look);
+                        rolled.Append($" {prefabs[i]}(paint {look.PaintIndex}, cond {look.Condition:F2}, mud {(look.Muddy ? look.MudAmount.ToString("F2") : "no")}, primer {look.PrimerPanel})");
+                    }
+                    Debug.Log(rolled.ToString());
+                    Snap("16_rolled_queue", new Vector3(-2.6f, 2.0f, -9.5f), new Vector3(2.4f, 0.7f, -32f));
+
                     // Restore GoldenHour as default visual state in the editor.
                     atmo.ApplyMood(ShiftMood.GoldenHour, updateWeather: false);
                 }
