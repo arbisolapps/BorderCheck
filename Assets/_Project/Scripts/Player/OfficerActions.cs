@@ -94,7 +94,7 @@ namespace BorderCheck.Player
         }
 
         /// <summary>The car's solid bounds (its colliders), which a walk steers round.</summary>
-        private static Bounds? BodyBounds(VehiclePathMover car)
+        public static Bounds? BodyBounds(VehiclePathMover car)
         {
             Bounds? b = null;
             foreach (var c in car.GetComponentsInChildren<Collider>())

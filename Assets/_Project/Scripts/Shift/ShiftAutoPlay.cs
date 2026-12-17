@@ -330,7 +330,9 @@ namespace BorderCheck.Shift
             if (!_taken.Contains("stamp_pit")) yield return Shot("stamp_pit");
             yield return Until(() => shift.TravellerAt(CarSpot.Pit) != null, "the car in the pit bay");
             yield return Leave();
-            yield return Walk(pitSpot.position, queue.PitVehicle.transform.position + Vector3.up * 0.6f, "the pit bay");
+            // Round the car over the pit (and so the pit itself), as a player would walk.
+            yield return Walk(pitSpot.position, queue.PitVehicle.transform.position + Vector3.up * 0.6f, "the pit bay",
+                OfficerActions.BodyBounds(queue.PitVehicle));
             yield return Shot("pit_side");
             director.EnterInspect(InspectionCameraPreset.Pit);
             // Too dark under the car without the torch.
@@ -355,9 +357,9 @@ namespace BorderCheck.Shift
         }
 
         /// <summary>Walks the officer to <paramref name="to"/>; if blocked for too long, places them there instead.</summary>
-        private IEnumerator Walk(Vector3 to, Vector3 lookAt, string where)
+        private IEnumerator Walk(Vector3 to, Vector3 lookAt, string where, Bounds? avoid = null)
         {
-            officer.WalkTo(to, lookAt);
+            officer.WalkTo(to, lookAt, avoid);
             float waited = 0f;
             while (officer.Walking && waited < WalkTimeout)
             {
