@@ -10,6 +10,9 @@ namespace BorderCheck.EditorTools
         [MenuItem("BorderCheck/Dev/Autoplay In Editor")]
         public static void Run()
         {
+            // The autoplay resumes from these keys when it is not a fresh launch, which an editor session never is.
+            UnityEngine.PlayerPrefs.DeleteKey("bc_autoplay_shifts");
+            UnityEngine.PlayerPrefs.DeleteKey("bc_autoplay_shots");
             SessionState.SetString(LaunchArgs.EditorArgsKey, "-autoplay");
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/BorderPost.unity");
             EditorApplication.playModeStateChanged += OnState;

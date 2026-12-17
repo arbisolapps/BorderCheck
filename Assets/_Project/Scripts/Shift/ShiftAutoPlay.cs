@@ -217,6 +217,10 @@ namespace BorderCheck.Shift
                 if (!found) missing.Add(r);
             }
             Log(missing.Count == 0 ? "done: all shifts played" : $"FAILED: no shot of {string.Join(", ", missing)}");
+#if UNITY_EDITOR
+            // Back to Edit Mode, so the editor's command runner can take the next scene build or capture.
+            UnityEditor.EditorApplication.ExitPlaymode();
+#endif
         }
 
         /// <summary>Rings the fields that show this traveller's faults, as a player would with the red pen.</summary>

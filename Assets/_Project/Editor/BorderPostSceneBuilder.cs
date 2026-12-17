@@ -44,6 +44,9 @@ namespace BorderCheck.EditorTools
         private static readonly Color BarrierWhite = Hex("#C4BDAE");
 
         private const float LaneX = 2f;
+        // The booth sits this far west of its first position so the officer has about 2 m of walkway between the
+        // booth and a stopped car (island edge to car side), instead of about 0.5 m.
+        private const float BoothShift = -0.6f;
 
         /// <summary>
         /// Tight ~24 m two-barrier layout along the inbound lane (z): cars wait south of the entry barrier, pull directly
@@ -750,7 +753,8 @@ namespace BorderCheck.EditorTools
             var canopy = new GameObject("OverheadCanopy_Customs").transform;
             canopy.SetParent(parent);
 
-            const float x0 = -3.6f, x1 = 4.6f, z0 = -2.6f, z1 = 3.2f, h = 4.15f;
+            // The east columns stand on the shoulder, clear of the lane, so a stopped car has room on both sides.
+            const float x0 = -3.6f, x1 = 5.1f, z0 = -2.6f, z1 = 3.2f, h = 4.15f;
             float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
             float w = x1 - x0, d = z1 - z0;
 
@@ -883,8 +887,8 @@ namespace BorderCheck.EditorTools
 
             var coneSpots = new[]
             {
-                new Vector3(4.55f, 0f, -3.4f),
-                new Vector3(4.55f, 0f, 3.8f),
+                new Vector3(5.05f, 0f, -3.4f),
+                new Vector3(5.05f, 0f, 3.8f),
                 new Vector3(5.3f, 0.06f, PitMin.y - 0.5f),
                 new Vector3(8.4f, 0.06f, PitMin.y - 0.5f),
                 new Vector3(8.4f, 0.06f, PitMax.y + 0.5f),
@@ -1265,7 +1269,7 @@ namespace BorderCheck.EditorTools
         {
             var booth = new GameObject("CheckpointBooth_Concrete").transform;
             booth.SetParent(parent);
-            booth.SetPositionAndRotation(new Vector3(-1.65f, 0f, 0.3f), Quaternion.identity);
+            booth.SetPositionAndRotation(new Vector3(-1.65f + BoothShift, 0f, 0.3f), Quaternion.identity);
 
             Box("Plinth", booth, new Vector3(0f, 0.1f, 0f), new Vector3(3.0f, 0.2f, 4.2f), m.ConcreteDark, tiling: new Vector2(1f, 1.5f));
 
@@ -1946,7 +1950,7 @@ namespace BorderCheck.EditorTools
             var anchorsRoot = new GameObject("CameraAnchors").transform;
             anchorsRoot.SetParent(parent);
             // The officer's standing spot on the island beside the stop, looking down the lane at the queue.
-            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.35f, 1.65f, -0.15f), new Vector3(2.3f, 1.2f, 1.4f));
+            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.35f + BoothShift, 1.65f, -0.15f), new Vector3(2.3f, 1.2f, 1.4f));
             var window = Anchor(anchorsRoot, "DriverWindow", new Vector3(-0.3f, 1.45f, 0.2f), new Vector3(LaneX - 0.5f, 1.15f, 0.4f));
             var hood = Anchor(anchorsRoot, "Hood", new Vector3(LaneX, 2.3f, 5f), new Vector3(LaneX, 0.8f, 2.1f));
             var trunk = Anchor(anchorsRoot, "Trunk", new Vector3(LaneX, 2.1f, -4.6f), new Vector3(LaneX, 0.8f, -1.6f));
@@ -2008,7 +2012,7 @@ namespace BorderCheck.EditorTools
                 // On the lane side of the barrier housing and a step back from it, so facing the queue the beacon
                 // sits at the right edge of the view instead of in the lower middle.
                 EntryLever = Point(spots, "Hotspot_EntryLever", new Vector3(3.95f, 0f, EntryZ + 1.6f)),
-                Desk = Point(spots, "Hotspot_BoothDesk", new Vector3(-1.2f, 0f, -2.55f)),
+                Desk = Point(spots, "Hotspot_BoothDesk", new Vector3(-1.2f + BoothShift, 0f, -2.55f)),
                 PitSide = Point(spots, "Hotspot_PitSide", new Vector3(pit.x + 1.5f, 0f, pit.y)),
             };
 
@@ -2089,10 +2093,10 @@ namespace BorderCheck.EditorTools
             Wall("Edge_South", new Vector3((west + east) * 0.5f, 1f, south), new Vector3(east - west, 2f, 0.4f));
             Wall("Edge_North", new Vector3((west + east) * 0.5f, 1f, north), new Vector3(east - west, 2f, 0.4f));
 
-            Wall("Booth", new Vector3(-1.65f, 1f, 0.3f), new Vector3(3.0f, 2f, 4.2f));
+            Wall("Booth", new Vector3(-1.65f + BoothShift, 1f, 0.3f), new Vector3(3.0f, 2f, 4.2f));
             Vector2 pitMid = (PitMin + PitMax) * 0.5f, pitSize = PitMax - PitMin;
             Wall("Pit", new Vector3(pitMid.x, 1f, pitMid.y), new Vector3(pitSize.x + 0.3f, 2f, pitSize.y + 0.3f));
-            foreach (var (x, z) in new[] { (-3.35f, -2.25f), (-3.35f, 2.85f), (4.35f, -2.25f), (4.35f, 2.85f) })
+            foreach (var (x, z) in new[] { (-3.35f, -2.25f), (-3.35f, 2.85f), (4.85f, -2.25f), (4.85f, 2.85f) })
                 Wall("CanopyColumn", new Vector3(x, 1f, z), new Vector3(0.56f, 2f, 0.56f));
             Wall("ImpoundLot", new Vector3(16f, 1f, -12.5f), new Vector3(8.2f, 2f, 9.2f));
 
