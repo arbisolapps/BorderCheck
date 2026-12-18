@@ -40,3 +40,14 @@ PC original: Contraband Police sold 836K copies and passed $10M net revenue on S
 3. **The "boring" complaints are about pacing, not the camera:** waiting with nothing to do, the same drivers, no events, no endgame.
 4. **Ads are the single biggest rating killer** in this genre. Rewarded-only ads are a competitive advantage by themselves.
 5. **Do not use "Contraband Police" in store text or keywords** (trademark of the PC game's publisher).
+
+## 4. Hands-on notes (2026-12-18, Pixel 7)
+
+Screenshots: `docs/competitors/` (PlayWay checkpoint view, Shockwave menu, mode select and first minutes of career mode).
+
+- **PlayWay grade:** flat overcast light, desaturated greens, dusty browns, low contrast. Closest reference for our early-1990s look.
+- **PlayWay HUD:** in-game date card ("1983 DEC 18"), level and XP bar, cash and gems; three large action buttons (Infrastructure, Queue, Raise the barrier); queue counter with "Next car in 21s" (a wait timer, which we do not use).
+- **Shockwave onboarding:** objective panel with an officer portrait ("Call the next vehicle"), yellow chevrons and a distance readout over the next interaction, a glowing ring on the target. Effective, but arcade in tone.
+- **Shockwave:** sniffer dog follows the player; raid mode and mini-games unlock after a few career days; weapons shop.
+- **Shockwave:** bright midday sun and saturated colour; banner ads, in-world billboard ads and a pop-up offer at launch.
+- **Take for the game-UI phase:** PlayWay's grade, a date card, an objective panel for the first shift, subtle guidance to the next step. Avoid: wait timers, ad clutter, arcade colour.
