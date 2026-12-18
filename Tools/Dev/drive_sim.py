@@ -40,8 +40,11 @@ def resample(c):
 def body_clear(o, h, car):
     fz, rz, hw, fo, ro = car
     f = (math.sin(h), math.cos(h)); r = (f[1], -f[0]); best = (1e9, None)
-    for along in [rz - ro + k * (fz + fo - rz + ro) / 10 for k in range(11)]:
-        for side in (-hw, hw):
+    back, front = rz - ro, fz + fo
+    # Both long sides plus the bumpers: a thin pole can sit mid-face between the corners.
+    pts = [(back + k * (front - back) / 10, s) for k in range(11) for s in (-hw, hw)]
+    pts += [(a, -hw + k * 2 * hw / 6) for a in (back, front) for k in range(1, 6)]
+    for along, side in pts:
             p = (o[0] + f[0] * along + r[0] * side, o[1] + f[1] * along + r[1] * side)
             for name, (x0, z0, x1, z1) in OBS.items():
                 d = math.hypot(max(x0 - p[0], 0, p[0] - x1), max(z0 - p[1], 0, p[1] - z1))
