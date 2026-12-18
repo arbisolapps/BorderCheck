@@ -24,6 +24,9 @@ namespace BorderCheck.Player
         [SerializeField] private OfficerMotor officer;
         [SerializeField] private InspectionCameraRig rig;
 
+        /// <summary>Height of a car's body above the ground, where the view settles after climbing out of the pit.</summary>
+        private const float CarBodyHeight = 0.8f;
+
         public CameraMode Mode { get; private set; } = CameraMode.Walk;
         public InspectionCameraPreset InspectPreset { get; private set; }
 
@@ -57,8 +60,18 @@ namespace BorderCheck.Player
         {
             if (Mode != CameraMode.Inspect) return;
             rig.enabled = false;
-            // Step back facing the way the close-up looked, so the view carries on instead of snapping round.
-            officer.FaceAlong(rig.transform.rotation);
+            if (InspectPreset == InspectionCameraPreset.Pit)
+            {
+                // The pit view looks straight up at the underside: carried on, it leaves the officer facing the sky
+                // with an arbitrary heading. Climb out facing the car that stands over the pit instead.
+                var p = rig.transform.position;
+                officer.Face(new Vector3(p.x, CarBodyHeight, p.z));
+            }
+            else
+            {
+                // Step back facing the way the close-up looked, so the view carries on instead of snapping round.
+                officer.FaceAlong(rig.transform.rotation);
+            }
             officer.enabled = true;
             SetMode(CameraMode.Walk);
         }

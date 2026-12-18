@@ -69,11 +69,10 @@ namespace BorderCheck.EditorTools
             string n = description.materialName.ToLowerInvariant();
             if (n.Contains("hair") || n.Contains("eyelash") || n.Contains("lash"))
             {
-                material.SetFloat("_AlphaClip", 1f);
-                material.SetFloat("_Cutoff", 0.45f);
-                material.EnableKeyword("_ALPHATEST_ON");
+                // Opaque cutout, never transparent: Mixamo hair carries an opacity map, which would otherwise make
+                // the imported material transparent and sorted without depth.
+                UrpSurface.Opaque(material, alphaClip: true, cutoff: 0.45f);
                 material.SetFloat("_Cull", (float)CullMode.Off);
-                material.renderQueue = (int)RenderQueue.AlphaTest;
             }
         }
 
@@ -123,12 +122,7 @@ namespace BorderCheck.EditorTools
                 if (normal != null) { mat.SetTexture("_BumpMap", normal); mat.EnableKeyword("_NORMALMAP"); }
                 else { mat.SetTexture("_BumpMap", null); mat.DisableKeyword("_NORMALMAP"); }
                 // Hair painted on the body sheet is solid; only separate hair cards need alpha testing.
-                if (hair && sheet == "1001")
-                {
-                    mat.SetFloat("_AlphaClip", 0f);
-                    mat.DisableKeyword("_ALPHATEST_ON");
-                    mat.renderQueue = (int)RenderQueue.Geometry;
-                }
+                if (hair) UrpSurface.Opaque(mat, alphaClip: sheet == "1002", cutoff: 0.45f);
                 EditorUtility.SetDirty(mat);
             }
             AssetDatabase.SaveAssets();

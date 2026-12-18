@@ -79,28 +79,32 @@ namespace BorderCheck.EditorTools
 
             var group = new GameObject("EnvDetail").transform;
             group.SetParent(env, false);
-            var grime = new DecalSet("Grime", Decal("M_Env_Grime", tex.Grime, Color.white), group, touched);
-            var streaks = new DecalSet("Streaks", Decal("M_Env_RainStreaks", tex.Streaks, Color.white), group, touched);
-            var wear = new DecalSet("EdgeWear", Decal("M_Env_EdgeWear", tex.EdgeWear, Color.white), group, touched);
+            // Queue offsets fix the layering (bottom to top: seam mud, grime, kerb wear, litter, wall streaks), so
+            // overlapping decals never swap order as the camera moves.
+            var grime = new DecalSet("Grime", Decal("M_Env_Grime", tex.Grime, Color.white, -24), group, touched);
+            var streaks = new DecalSet("Streaks", Decal("M_Env_RainStreaks", tex.Streaks, Color.white, -21), group, touched);
+            var wear = new DecalSet("EdgeWear", Decal("M_Env_EdgeWear", tex.EdgeWear, Color.white, -23), group, touched);
             // Seam bands run the length of the road; 24 m cells keep their chunk count down (they are ground-level mud,
             // so a lamp dropped by the per-object light limit is barely visible on them).
-            var blend = new DecalSet("Blend", Decal("M_Env_EdgeBlend", tex.EdgeBlend, Color.white), group, touched, 24f);
+            var blend = new DecalSet("Blend", Decal("M_Env_EdgeBlend", tex.EdgeBlend, Color.white, -25), group, touched, 24f);
             var litterGroup = new GameObject("EnvDetail_Litter").transform;
             litterGroup.SetParent(group, false);
             litterGroup.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
-            var litter = new DecalSet("Litter", Decal("M_Env_Litter", tex.Litter, Color.white), litterGroup, touched);
+            var litter = new DecalSet("Litter", Decal("M_Env_Litter", tex.Litter, Color.white, -22), litterGroup, touched);
 
+            // Measured before any decal exists, so only real ground pieces count.
+            var surface = new Ground(env);
             var targets = CollectTargets(env, groundTouching);
             var colliders = AddTempColliders(targets);
             Physics.SyncTransforms();
 
             int grimeSides = 0;
             foreach (var t in targets)
-                grimeSides += WallDecals(t, grime, streaks, litter, rng);
+                grimeSides += WallDecals(t, grime, streaks, litter, surface, rng);
 
             foreach (var kerb in FindKerbs(env)) KerbWear(kerb, wear);
-            SeamBands(blend, rng);
-            FenceLitter(litter, rng);
+            SeamBands(blend, surface, rng);
+            FenceLitter(litter, surface, rng);
 
             foreach (var c in colliders) if (c != null) Object.DestroyImmediate(c);
 
@@ -212,7 +216,7 @@ namespace BorderCheck.EditorTools
         // ---------------------------------------------------------------- wall decals
 
         /// <summary>Casts rays at the four sides of a target; returns how many sides produced decals.</summary>
-        private static int WallDecals(Target t, DecalSet grime, DecalSet streaks, DecalSet litter, System.Random rng)
+        private static int WallDecals(Target t, DecalSet grime, DecalSet streaks, DecalSet litter, Ground surface, System.Random rng)
         {
             int sides = 0;
             var b = t.Bounds;
@@ -256,7 +260,10 @@ namespace BorderCheck.EditorTools
                     // Ground halo: dense at the wall, fading outwards.
                     float d = 0.5f + 0.35f * (float)rng.NextDouble();
                     var ground = hit.point + nrm * (d * 0.5f - 0.02f);
-                    grime.Ground(new Vector3(ground.x, t.BaseY + 0.016f, ground.z), nrm, step * 1.25f + 0.25f, d, rng.NextDouble() < 0.5);
+                    float haloW = step * 1.25f + 0.25f, reach = Mathf.Max(haloW, d) * 0.5f;
+                    // On the pit floor the base is the floor; elsewhere sit above whatever slab the object stands on.
+                    float haloY = t.Sunken ? t.BaseY + 0.016f : Mathf.Max(t.BaseY + 0.016f, surface.Top(ground, reach, reach) + Ground.Lift);
+                    grime.Ground(new Vector3(ground.x, haloY, ground.z), nrm, haloW, d, rng.NextDouble() < 0.5);
 
                     if (t.Streaks && i % 2 == (int)(rng.NextDouble() * 2) && !t.Curved)
                     {
@@ -272,7 +279,9 @@ namespace BorderCheck.EditorTools
                     if (!t.Sunken && rng.NextDouble() < (t.Building ? 0.35 : 0.12))
                     {
                         var p = hit.point + nrm * (0.35f + 0.5f * (float)rng.NextDouble());
-                        litter.Ground(new Vector3(p.x + (float)(rng.NextDouble() - 0.5) * step, 0.022f, p.z), Vector3.forward, 1.1f, 1.1f, rng.NextDouble() < 0.5, spin: true, rng: rng);
+                        float px = p.x + (float)(rng.NextDouble() - 0.5) * step;
+                        float py = Mathf.Max(0.022f, surface.Top(new Vector3(px, 0f, p.z), 0.85f, 0.85f) + Ground.Lift);
+                        litter.Ground(new Vector3(px, py, p.z), Vector3.forward, 1.1f, 1.1f, rng.NextDouble() < 0.5, spin: true, rng: rng);
                     }
                 }
                 if (any) sides++;
@@ -333,29 +342,75 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>Mud and dust bands over the hard seams between asphalt, gravel and mud.</summary>
-        private static void SeamBands(DecalSet blend, System.Random rng)
+        private static void SeamBands(DecalSet blend, Ground ground, System.Random rng)
         {
             float[] xs = { -7.5f, 4.0f, 9.0f, -12.5f };
+            const float Width = 1.7f, Piece = 2f, UPerMetre = 1f / 5.5f;
             foreach (float x in xs)
             for (float z = -100f; z < 100f; z += 10f)
             {
                 float u0 = (float)rng.NextDouble();
-                blend.Strip(new Vector3(x + (float)(rng.NextDouble() - 0.5) * 0.2f, 0.02f, z + 5f), Vector3.forward, 10f, 1.7f, u0, 10f / 5.5f);
+                float cx = x + (float)(rng.NextDouble() - 0.5) * 0.2f;
+                // Laid in 2 m pieces, each just above whatever is under it: a band drawn level with a slab top
+                // (the apron beside the stop) depth-fights with it and flickers on phones.
+                for (float p = 0f; p < 10f; p += Piece)
+                {
+                    var c = new Vector3(cx, 0f, z + p + Piece * 0.5f);
+                    float top = ground.Top(c, Width * 0.5f, Piece * 0.5f);
+                    if (top > Ground.SlabTop) continue;   // under a raised slab the band would be hidden anyway
+                    c.y = Mathf.Max(0.02f, top + Ground.Lift);
+                    blend.Strip(c, Vector3.forward, Piece, Width, u0 + p * UPerMetre, Piece * UPerMetre);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Tops of the flat ground pieces (road tiles, gravel shoulders, aprons), so ground decals sit just above what is
+        /// really under them instead of at a fixed height that a later layout change can put level with a surface.
+        /// </summary>
+        private sealed class Ground
+        {
+            /// <summary>Gap between a ground decal and the surface under it.</summary>
+            public const float Lift = 0.01f;
+            /// <summary>Surfaces higher than this are raised slabs, not ground a seam band runs over.</summary>
+            public const float SlabTop = 0.035f;
+            private readonly List<Bounds> _pieces = new List<Bounds>();
+
+            public Ground(Transform env)
+            {
+                foreach (var r in env.GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    var b = r.bounds;
+                    if (b.size.y < 0.12f && b.max.y < 0.12f && b.max.y > -0.1f && b.size.x > 0.5f && b.size.z > 0.5f)
+                        _pieces.Add(b);
+                }
+            }
+
+            /// <summary>Highest ground top under the footprint centred on <paramref name="c"/> (0 when none).</summary>
+            public float Top(Vector3 c, float halfX, float halfZ)
+            {
+                float top = 0f;
+                foreach (var b in _pieces)
+                    if (b.min.x < c.x + halfX && b.max.x > c.x - halfX && b.min.z < c.z + halfZ && b.max.z > c.z - halfZ)
+                        top = Mathf.Max(top, b.max.y);
+                return top;
             }
         }
 
         /// <summary>Dry leaves and twigs drifted against the foot of the border fence and the inside of the road verge.</summary>
-        private static void FenceLitter(DecalSet litter, System.Random rng)
+        private static void FenceLitter(DecalSet litter, Ground ground, System.Random rng)
         {
+            // Spun patches reach about 0.75 x their size from the centre in any direction.
+            Vector3 At(float x, float z, float size) => new Vector3(x, Mathf.Max(0.022f, ground.Top(new Vector3(x, 0f, z), size * 0.75f, size * 0.75f) + Ground.Lift), z);
             for (float x = 5f; x < 46f; x += 2.6f)
             {
                 float z = 18.8f - 0.55f - (float)rng.NextDouble() * 0.5f;
-                litter.Ground(new Vector3(x + (float)(rng.NextDouble() - 0.5), 0.022f, z), Vector3.forward, 1.5f, 1.5f, rng.NextDouble() < 0.5, spin: true, rng: rng);
+                litter.Ground(At(x + (float)(rng.NextDouble() - 0.5), z, 1.5f), Vector3.forward, 1.5f, 1.5f, rng.NextDouble() < 0.5, spin: true, rng: rng);
             }
             for (float z = -40f; z < 40f; z += 3.4f)
             {
-                litter.Ground(new Vector3(4.6f + (float)rng.NextDouble() * 0.8f, 0.022f, z), Vector3.forward, 1.3f, 1.3f, rng.NextDouble() < 0.5, spin: true, rng: rng);
-                litter.Ground(new Vector3(-8.1f - (float)rng.NextDouble() * 0.8f, 0.022f, z + 1.2f), Vector3.forward, 1.3f, 1.3f, rng.NextDouble() < 0.5, spin: true, rng: rng);
+                litter.Ground(At(4.6f + (float)rng.NextDouble() * 0.8f, z, 1.3f), Vector3.forward, 1.3f, 1.3f, rng.NextDouble() < 0.5, spin: true, rng: rng);
+                litter.Ground(At(-8.1f - (float)rng.NextDouble() * 0.8f, z + 1.2f, 1.3f), Vector3.forward, 1.3f, 1.3f, rng.NextDouble() < 0.5, spin: true, rng: rng);
             }
         }
 
@@ -520,7 +575,8 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>Soft alpha-blended Lit decal material: no specular, no reflections, no depth write.</summary>
-        private static Material Decal(string name, Texture2D tex, Color tint)
+        /// <param name="queueOffset">Order among the decal sets (they overlap with no depth write), all under rain and light shafts.</param>
+        private static Material Decal(string name, Texture2D tex, Color tint, int queueOffset)
         {
             string path = $"{MatDir}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -529,23 +585,15 @@ namespace BorderCheck.EditorTools
                 m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
             m.SetFloat("_Cull", 0f);
             m.SetFloat("_Smoothness", 0.1f);
             m.SetFloat("_Metallic", 0f);
             m.SetFloat("_SpecularHighlights", 0f);
             m.SetFloat("_EnvironmentReflections", 0f);
-            SetKeyword(m, "_SURFACE_TYPE_TRANSPARENT", true);
             SetKeyword(m, "_SPECULARHIGHLIGHTS_OFF", true);
             SetKeyword(m, "_ENVIRONMENTREFLECTIONS_OFF", true);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.renderQueue = (int)RenderQueue.Transparent - 20;   // under rain, smoke and light shafts
+            // Preserve specular on: the alpha-premultiplied state the phone builds were checked with.
+            UrpSurface.Transparent(m, UrpSurface.Blend.Alpha, preserveSpecular: true, queueOffset);
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", tint);
             EditorUtility.SetDirty(m);

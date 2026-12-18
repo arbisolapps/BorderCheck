@@ -345,6 +345,11 @@ namespace BorderCheck.Shift
             ui.Documents.Slam(t.Expected);
             yield return new WaitForSeconds(MotionTokens.StampDrop + MotionTokens.StampHold + 0.4f);
             yield return Shot("pit_verdict");
+            // Climb out as the player would and check the view comes back level, not left staring at the sky.
+            yield return Leave();
+            yield return Shot("pit_exit");
+            var eye = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            if (eye.y > 0.35f) Log($"FAILED: view pitched up after leaving the pit (forward y {eye.y:F2})");
             yield return new WaitForSeconds(Beat);
         }
 

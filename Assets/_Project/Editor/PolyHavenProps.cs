@@ -230,16 +230,7 @@ namespace BorderCheck.EditorTools
         public static Material Glass()
         {
             var m = GetOrCreate("M_PH_Glass");
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
+            UrpSurface.Transparent(m, UrpSurface.Blend.Alpha, preserveSpecular: true, queueOffset: 0);
             m.SetColor("_BaseColor", new Color(0.55f, 0.6f, 0.58f, 0.28f));
             m.SetFloat("_Smoothness", 0.95f);
             EditorUtility.SetDirty(m);

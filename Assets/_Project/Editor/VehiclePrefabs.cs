@@ -452,17 +452,8 @@ namespace BorderCheck.EditorTools
             m.SetColor("_BaseColor", new Color(0.12f, 0.15f, 0.17f, 0.35f));
             m.SetFloat("_Smoothness", 0.9f);
             m.SetFloat("_Metallic", 0f);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.SetOverrideTag("RenderType", "Transparent");
+            UrpSurface.Transparent(m, UrpSurface.Blend.Alpha, preserveSpecular: true, queueOffset: 0);
             m.SetShaderPassEnabled("ShadowCaster", false);
-            m.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -1408,15 +1399,8 @@ namespace BorderCheck.EditorTools
             }
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", Color.white);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.renderQueue = (int)RenderQueue.Transparent - 10;
-            EditorUtility.SetDirty(m);
+            // Over the ground decals, under the car glass.
+            UrpSurface.Transparent(m, UrpSurface.Blend.Alpha, preserveSpecular: false, queueOffset: -10);
             return m;
         }
 
@@ -1457,15 +1441,7 @@ namespace BorderCheck.EditorTools
             }
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", Color.white);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.renderQueue = (int)RenderQueue.Transparent;
-            EditorUtility.SetDirty(m);
+            UrpSurface.Transparent(m, UrpSurface.Blend.Alpha, preserveSpecular: false, queueOffset: 0);
             return m;
         }
 

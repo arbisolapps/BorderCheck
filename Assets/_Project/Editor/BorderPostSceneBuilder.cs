@@ -405,17 +405,8 @@ namespace BorderCheck.EditorTools
                 m = new Material(Shader.Find(shader));
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 2f);
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.One);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_ZWrite", 0f);
+            UrpSurface.Transparent(m, UrpSurface.Blend.Additive, preserveSpecular: false, queueOffset: 0);
             m.SetFloat("_Cull", 0f);
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = (int)RenderQueue.Transparent;
             m.SetColor("_BaseColor", color);
             m.SetTexture("_BaseMap", tex);
             EditorUtility.SetDirty(m);
