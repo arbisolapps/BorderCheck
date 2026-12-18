@@ -3,7 +3,7 @@ fences, rust, kiosk signs, window notices, booth mural, asphalt cracks).
 
 Usage: python -I -X utf8 Tools/TextureGen/generate_vibe_textures.py <output dir>
 Output goes to Assets/_Project/Art/Textures/Generated/Vibe. Re-running overwrites the PNGs with the same
-result (fixed seed). Needs Pillow + numpy and the Windows Bahnschrift font (Latin + Cyrillic).
+result (fixed seed). Needs Pillow + numpy and the Windows Bahnschrift font.
 Tiling textures (bark, corrugated metal, rust, asphalt cracks) are built from wrap-around noise and
 wrap-around drawing, so they repeat without seams.
 """
@@ -553,9 +553,9 @@ def make_kiosk_a():
     # paint: cream, uneven
     f = lambda s: font(s, b"Bold Condensed")
     size = 205
-    total = sum(f(size).getlength(c) for c in "СИГАРЕТЫ · ВОДКА") + 15 * 6
+    total = sum(f(size).getlength(c) for c in "TABAKI · BRENNA") + 15 * 6
     size = int(size * min(1.0, 930 / total))
-    m = letters_mask(W, H, "СИГАРЕТЫ · ВОДКА", f, size, W / 2, H / 2, -0.8, 6, 3.2, 9, 0.06)
+    m = letters_mask(W, H, "TABAKI · BRENNA", f, size, W / 2, H / 2, -0.8, 6, 3.2, 9, 0.06)
     mask = paint_mask(m, W, H, 0.55)
     paint = np.array([226, 219, 190], np.float32) * (0.85 + 0.2 * tnoise(W, H, 40, 3))[..., None]
     col = col * (1 - mask[..., None]) + paint * mask[..., None]
@@ -649,7 +649,7 @@ def notice_wanted():
     im = paper(w, h)
     d = ImageDraw.Draw(im)
     ink = (60, 56, 52)
-    d.text((w / 2, 18), "РОЗЫСК", font=font(70), fill=(138, 30, 24), anchor="mt")
+    d.text((w / 2, 18), "WANTED", font=font(70), fill=(138, 30, 24), anchor="mt")
     d.rectangle([14, 100, w - 14, 104], fill=ink)
     # mugshot: grey rectangle with a head and shoulders silhouette
     d.rectangle([20, 118, 150, 270], fill=(128, 128, 124), outline=ink, width=3)
@@ -657,11 +657,11 @@ def notice_wanted():
     d.pieslice([30, 200, 140, 300], 180, 360, fill=(86, 86, 84))
     d.rectangle([20, 262, 150, 270], fill=(128, 128, 124))
     d.line([(20, 150), (150, 150)], fill=(150, 150, 146), width=1)
-    d.text((160, 118), "ФАМИЛИЯ", font=font(17, b"Condensed"), fill=ink)
+    d.text((160, 118), "NAME", font=font(17, b"Condensed"), fill=ink)
     bar_text(d, 160, 142, 108, 2, (100, 96, 90), 16, 7)
-    d.text((160, 182), "РОСТ", font=font(17, b"Condensed"), fill=ink)
+    d.text((160, 182), "HEIGHT", font=font(17, b"Condensed"), fill=ink)
     bar_text(d, 160, 206, 70, 1, (100, 96, 90), 16, 7)
-    d.text((160, 228), "ПРИМЕТЫ", font=font(17, b"Condensed"), fill=ink)
+    d.text((160, 228), "MARKS", font=font(17, b"Condensed"), fill=ink)
     bar_text(d, 160, 252, 108, 1, (100, 96, 90), 16, 7)
     # grid table
     x0, y0, cw, rh = 20, 292, 62, 24
@@ -673,7 +673,7 @@ def notice_wanted():
         for c in range(4):
             if rng.random() < 0.7:
                 d.rectangle([x0 + c * cw + 6, y0 + r * rh + 9, x0 + c * cw + 6 + rng.uniform(14, 44), y0 + r * rh + 13], fill=(104, 100, 94))
-    d.text((w / 2, h - 22), "СООБЩАТЬ В МИЛИЦИЮ", font=font(15, b"Condensed"), fill=ink, anchor="mm")
+    d.text((w / 2, h - 22), "REPORT TO THE POST", font=font(15, b"Condensed"), fill=ink, anchor="mm")
     return im
 
 
@@ -682,8 +682,8 @@ def notice_rules():
     im = paper(w, h)
     d = ImageDraw.Draw(im)
     ink = (70, 66, 62)
-    d.text((w / 2, 26), "ПРАВИЛА ПЕРЕСЕЧЕНИЯ", font=font(30, b"SemiBold Condensed"), fill=(52, 50, 48), anchor="mm")
-    d.text((w / 2, 52), "ГРАНИЦЫ  ·  ПОРЯДОК ОФОРМЛЕНИЯ", font=font(14, b"Condensed"), fill=ink, anchor="mm")
+    d.text((w / 2, 26), "CROSSING RULES", font=font(30, b"SemiBold Condensed"), fill=(52, 50, 48), anchor="mm")
+    d.text((w / 2, 52), "BORDER  ·  PROCEDURE", font=font(14, b"Condensed"), fill=ink, anchor="mm")
     d.line([(20, 68), (w - 20, 68)], fill=ink, width=2)
     y = 84
     for sec in range(4):
@@ -695,7 +695,7 @@ def notice_rules():
     sd = ImageDraw.Draw(st)
     sd.ellipse([6, 6, 124, 124], outline=(150, 40, 36, 200), width=5)
     sd.ellipse([20, 20, 110, 110], outline=(150, 40, 36, 170), width=2)
-    sd.text((65, 65), "КПП-3", font=font(30), fill=(150, 40, 36, 210), anchor="mm")
+    sd.text((65, 65), "PST-3", font=font(30), fill=(150, 40, 36, 210), anchor="mm")
     st = st.rotate(18, resample=Image.BICUBIC)
     im.paste(st, (170, 262), st)
     return im
@@ -708,10 +708,10 @@ def notice_calendar():
     ink = (64, 60, 56)
     d.rectangle([0, 0, w, 54], fill=(58, 72, 96))
     d.text((w / 2, 28), "1992", font=font(46), fill=(224, 218, 196), anchor="mm")
-    d.text((w / 2, 72), "ЯНВАРЬ", font=font(19, b"SemiBold Condensed"), fill=ink, anchor="mm")
+    d.text((w / 2, 72), "JANUARY", font=font(19, b"SemiBold Condensed"), fill=ink, anchor="mm")
     cw, ch = 30, 27
     x0, y0 = 10, 88
-    for i, dn in enumerate(("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")):
+    for i, dn in enumerate(("MO", "TU", "WE", "TH", "FR", "SA", "SU")):
         d.text((x0 + i * cw + cw / 2, y0), dn, font=font(12, b"Condensed"), fill=(138, 36, 30) if i > 4 else ink, anchor="mm")
     for day in range(1, 32):
         idx = day + 1                                   # 1 January 1992 was a Wednesday
@@ -759,7 +759,7 @@ def make_notices():
     # a small scrap note
     scrap = paper(150, 90)
     sd = ImageDraw.Draw(scrap)
-    sd.text((75, 24), "ПЕРЕРЫВ", font=font(30), fill=(70, 66, 62), anchor="mm")
+    sd.text((75, 24), "BREAK", font=font(30), fill=(70, 66, 62), anchor="mm")
     sd.text((75, 60), "13:00 - 14:00", font=font(20, b"Condensed"), fill=(70, 66, 62), anchor="mm")
     place_paper(canvas, scrap, (780, 366), -4.0)
     for cx, cy, r in ((38, 52, 35), (310, 46, -40), (380, 42, 38), (672, 40, -35), (760, 84, 40), (960, 80, -38),

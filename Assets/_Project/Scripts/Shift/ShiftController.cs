@@ -352,9 +352,22 @@ namespace BorderCheck.Shift
             }
         }
 
+        /// <summary>
+        /// Names shown on the papers for models whose file name hints at a real maker or country; the game's countries
+        /// and makers are all fictional.
+        /// </summary>
+        private static readonly System.Collections.Generic.Dictionary<string, string> ShownModelNames =
+            new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "Gaz53", "Tarvan 53" },
+                { "Ukrainer79", "Brosk 79" },
+            };
+
         private static string ModelName(string objectName)
         {
             string n = objectName.Replace("(Clone)", "").Replace("Veh_", "").Trim();
+            int space = n.IndexOf(' ');
+            if (ShownModelNames.TryGetValue(space < 0 ? n : n.Substring(0, space), out var shown)) return shown;
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < n.Length; i++)
             {

@@ -2,7 +2,7 @@
 
 Usage: python -I Tools/TextureGen/generate_post_textures.py <output dir>
 Output goes to Assets/_Project/Art/Textures/Generated. Re-running overwrites the PNGs with the same result (fixed seed).
-Needs Pillow + numpy and the Windows Bahnschrift font (Latin + Cyrillic).
+Needs Pillow + numpy and the Windows Bahnschrift font.
 """
 import os
 import sys
@@ -70,8 +70,8 @@ img *= (0.82 + 0.25 * noise(W, H, 256))[..., None]
 text_layer = Image.new("L", (W, H), 0)
 d = ImageDraw.Draw(text_layer)
 f_old = font(132)
-bbox = d.textbbox((0, 0), "ТАМОЖНЯ", font=f_old)
-d.text(((W - (bbox[2] - bbox[0])) // 2, 18 - bbox[1]), "ТАМОЖНЯ", font=f_old, fill=255)
+bbox = d.textbbox((0, 0), "VAMORSK", font=f_old)
+d.text(((W - (bbox[2] - bbox[0])) // 2, 18 - bbox[1]), "VAMORSK", font=f_old, fill=255)
 old = np.asarray(text_layer, np.float32) / 255.0
 img = img * (1 - old[..., None] * 0.85) + np.array([150, 36, 28], np.float32) * old[..., None] * 0.85
 
@@ -114,8 +114,8 @@ layer = Image.new("L", (W, H), 0)
 d = ImageDraw.Draw(layer)
 d.rounded_rectangle([10, 10, W - 11, H - 11], radius=18, outline=255, width=8)
 f = font(128)
-b = d.textbbox((0, 0), "КПП-3", font=f)
-d.text(((W - (b[2] - b[0])) // 2, (H - (b[3] - b[1])) // 2 - b[1]), "КПП-3", font=f, fill=255)
+b = d.textbbox((0, 0), "PST-3", font=f)
+d.text(((W - (b[2] - b[0])) // 2, (H - (b[3] - b[1])) // 2 - b[1]), "PST-3", font=f, fill=255)
 t = np.asarray(layer, np.float32) / 255.0
 img = img * (1 - t[..., None]) + np.array([226, 224, 214], np.float32) * t[..., None]
 chips = (noise(W, H, 32, 3) > 0.66).astype(np.float32)  # chipped enamel showing rust
@@ -161,7 +161,7 @@ img *= (0.85 + 0.25 * noise(W, H, 128))[..., None]
 layer = Image.new("L", (W, H), 0)
 d = ImageDraw.Draw(layer)
 d.rectangle([14, 14, W - 15, H - 15], outline=255, width=9)
-for text, y, size in (("ПОГРАНИЧНЫЙ", 70, 132), ("КОНТРОЛЬ", 225, 132)):
+for text, y, size in (("KERNEDA", 70, 132), ("STRAVIL", 225, 132)):
     f = font(size)
     b = d.textbbox((0, 0), text, font=f)
     d.text(((W - (b[2] - b[0])) // 2 - b[0], y - b[1]), text, font=f, fill=255)

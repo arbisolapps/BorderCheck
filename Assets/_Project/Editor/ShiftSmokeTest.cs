@@ -14,9 +14,9 @@ namespace BorderCheck.EditorTools
     {
         private static readonly CarInfo[] Cars =
         {
-            new CarInfo { model = "Ukrainer 79", muddy = false, stashIds = new[] { "Hood", "Trunk" } },
+            new CarInfo { model = "Brosk 79", muddy = false, stashIds = new[] { "Hood", "Trunk" } },
             new CarInfo { model = "Fairheaven LT80", muddy = true, stashIds = new[] { "Hood", "Trunk" } },
-            new CarInfo { model = "Gaz 53", muddy = true, stashIds = new[] { "Hood" } },
+            new CarInfo { model = "Tarvan 53", muddy = true, stashIds = new[] { "Hood" } },
             new CarInfo { model = "Shvan 92", muddy = false, stashIds = new string[0] },
         };
 

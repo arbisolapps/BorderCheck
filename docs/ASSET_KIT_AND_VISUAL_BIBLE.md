@@ -248,7 +248,7 @@ The v2 canopy design was dropped. The target is now the approved concept render 
 3. **Booth** (island centre x -1.8): squat concrete box with a thick overhanging slab roof, stovepipe and cable run. Service window faces the inbound lane; the south wall (facing arriving cars) has a barred window with taped notices and the painted-over red star under the new teal/white/ochre stripes. Interior unchanged (desk, radio, phone, binoculars).
 4. **Barrier**: rusty motor housing, red-white arm with the STOP disc bolted to it, striped fork post at the far kerb.
 5. **Street lamps**: four curved concrete lamps with sodium heads and faint light shafts.
-6. **Kiosk** (right verge, x 10): corrugated shack, sloped roof, rusty awning, hand-painted "СИГАРЕТЫ · ВОДКА" board and a "CIGARETTES / VODKA / SNACKS" card, crates and a barrel.
+6. **Kiosk** (right verge, x 10): corrugated shack, sloped roof, rusty awning, hand-painted "TABAKI · BRENNA" board and a "CIGARETTES / VODKA / SNACKS" card, crates and a barrel.
 7. **Impound lot** behind chain-link and razor wire: covered cars, crates, barrels.
 8. **Watchtower** (left, x -17 z 22): rusted lattice legs with bracing, railing platform, corrugated cabin, sweeping searchlight.
 9. **Landscape**: procedural birch groves both sides, two lines of lattice pylons in the distance, wooden poles along the right verge, weed patches, asphalt crack decals.

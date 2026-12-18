@@ -1,12 +1,12 @@
 """Border signage textures for BorderCheck.
 
 Writes into the output directory given as the first argument:
-  T_Sign_StateBorder.png   Old enamel "ГОСУДАРСТВЕННАЯ ГРАНИЦА" board with a newer English "STATE BORDER" strip.
-  T_Sign_Customs.png       Enamel "ТАМОЖНЯ / CUSTOMS" fascia sign for the customs office.
-  T_Sign_Inspection.png    Small "ДОСМОТР / INSPECTION" lane sign for the pit bay.
-  T_BorderPost.png         Red and green bands of an old Soviet border post, chipped to bare concrete.
+  T_Sign_StateBorder.png   Old enamel "ORVÁSKA KERNEDA" (invented local language) board with a newer English "STATE BORDER" strip.
+  T_Sign_Customs.png       Enamel "VAMORSK / CUSTOMS" fascia sign for the customs office.
+  T_Sign_Inspection.png    Small "PREZVOD / INSPECTION" lane sign for the pit bay.
+  T_BorderPost.png         Red and green bands of an old border post, chipped to bare concrete.
 
-Needs Pillow, numpy and the Windows Bahnschrift font (Latin + Cyrillic). Fixed seed, so re-runs are identical.
+Needs Pillow, numpy and the Windows Bahnschrift font. Fixed seed, so re-runs are identical.
 Run: python -I -X utf8 generate_border_signs.py <out_dir>
 """
 import os
@@ -101,8 +101,8 @@ def state_border(out):
     frame[18:26, 18:-18] = frame[-26:-18, 18:-18] = 1
     frame[18:-18, 18:26] = frame[18:-18, -26:-18] = 1
     rgb = paint(rgb, frame, (226, 220, 204), chips)
-    rgb = paint(rgb, text_mask(w, h, "ГОСУДАРСТВЕННАЯ", 104, 92), (232, 226, 210), chips)
-    rgb = paint(rgb, text_mask(w, h, "ГРАНИЦА", 112, 196), (232, 226, 210), chips)
+    rgb = paint(rgb, text_mask(w, h, "ORVÁSKA", 104, 92), (232, 226, 210), chips)
+    rgb = paint(rgb, text_mask(w, h, "KERNEDA", 112, 196), (232, 226, 210), chips)
     # Newer English strip screwed on below, cleaner than the old enamel.
     strip = np.zeros((h, w), np.float32)
     strip[262:350, 120:904] = 1
@@ -118,7 +118,7 @@ def state_border(out):
 def customs(out):
     w, h = 2048, 320
     rgb, chips = enamel(w, h, (30, 54, 96), 0.05)
-    rgb = paint(rgb, text_mask(w, h, "ТАМОЖНЯ", 190, 128, tracking=28), (230, 228, 218), chips)
+    rgb = paint(rgb, text_mask(w, h, "VAMORSK", 190, 128, tracking=28), (230, 228, 218), chips)
     rgb = paint(rgb, text_mask(w, h, "CUSTOMS", 74, 262, b"Bold", tracking=22), (210, 206, 192), chips)
     save(out, "T_Sign_Customs.png", finish(rgb, w, h, 0.4))
 
@@ -130,7 +130,7 @@ def inspection(out):
     border[12:20, 12:-12] = border[-20:-12, 12:-12] = 1
     border[12:-12, 12:20] = border[12:-12, -20:-12] = 1
     rgb = paint(rgb, border, (226, 224, 214), chips)
-    rgb = paint(rgb, text_mask(w, h, "ДОСМОТР", 96, 98), (232, 230, 220), chips)
+    rgb = paint(rgb, text_mask(w, h, "PREZVOD", 96, 98), (232, 230, 220), chips)
     rgb = paint(rgb, text_mask(w, h, "INSPECTION", 46, 184, b"Bold", tracking=4), (232, 230, 220), chips)
     save(out, "T_Sign_Inspection.png", finish(rgb, w, h, 0.3))
 
