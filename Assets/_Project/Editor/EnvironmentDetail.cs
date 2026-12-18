@@ -346,6 +346,7 @@ namespace BorderCheck.EditorTools
         {
             float[] xs = { -7.5f, 4.0f, 9.0f, -12.5f };
             const float Width = 1.7f, Piece = 2f, UPerMetre = 1f / 5.5f;
+            int laid = 0, lifted = 0;
             foreach (float x in xs)
             for (float z = -100f; z < 100f; z += 10f)
             {
@@ -356,12 +357,15 @@ namespace BorderCheck.EditorTools
                 for (float p = 0f; p < 10f; p += Piece)
                 {
                     var c = new Vector3(cx, 0f, z + p + Piece * 0.5f);
-                    float top = ground.Top(c, Width * 0.5f, Piece * 0.5f);
-                    if (top > Ground.SlabTop) continue;   // under a raised slab the band would be hidden anyway
-                    c.y = Mathf.Max(0.02f, top + Ground.Lift);
+                    // Raised slabs (tops above Ground.SlabTop) are ignored: where a band runs under one, the slab
+                    // covers that part of it, as it always has.
+                    c.y = Mathf.Max(0.02f, ground.Top(c, Width * 0.5f, Piece * 0.5f) + Ground.Lift);
+                    laid++;
+                    if (c.y > 0.02f) lifted++;
                     blend.Strip(c, Vector3.forward, Piece, Width, u0 + p * UPerMetre, Piece * UPerMetre);
                 }
             }
+            Debug.Log($"[BorderCheck] Seam bands: {laid} pieces laid ({lifted} lifted above the ground under them)");
         }
 
         /// <summary>
@@ -372,7 +376,7 @@ namespace BorderCheck.EditorTools
         {
             /// <summary>Gap between a ground decal and the surface under it.</summary>
             public const float Lift = 0.01f;
-            /// <summary>Surfaces higher than this are raised slabs, not ground a seam band runs over.</summary>
+            /// <summary>Surfaces higher than this are raised slabs or bumps that cover a ground decal rather than carry it.</summary>
             public const float SlabTop = 0.035f;
             private readonly List<Bounds> _pieces = new List<Bounds>();
 
@@ -386,12 +390,16 @@ namespace BorderCheck.EditorTools
                 }
             }
 
-            /// <summary>Highest ground top under the footprint centred on <paramref name="c"/> (0 when none).</summary>
-            public float Top(Vector3 c, float halfX, float halfZ)
+            /// <summary>
+            /// Highest ground top under the footprint centred on <paramref name="c"/> (0 when none), ignoring pieces
+            /// above <paramref name="maxTop"/> (by default raised slabs, speed bumps and the like, which cover a decal
+            /// rather than carry it).
+            /// </summary>
+            public float Top(Vector3 c, float halfX, float halfZ, float maxTop = SlabTop)
             {
                 float top = 0f;
                 foreach (var b in _pieces)
-                    if (b.min.x < c.x + halfX && b.max.x > c.x - halfX && b.min.z < c.z + halfZ && b.max.z > c.z - halfZ)
+                    if (b.max.y <= maxTop && b.min.x < c.x + halfX && b.max.x > c.x - halfX && b.min.z < c.z + halfZ && b.max.z > c.z - halfZ)
                         top = Mathf.Max(top, b.max.y);
                 return top;
             }
