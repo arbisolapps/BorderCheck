@@ -87,7 +87,7 @@ namespace BorderCheck.World
                         nightVisualsOn: false,
                         windowEmissionScale: 0.08f
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Dry);
+                    if (updateWeather && weather != null) weather.SetWeather(Weather.Dry, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.GoldenHour:
@@ -109,7 +109,7 @@ namespace BorderCheck.World
                         nightVisualsOn: false,
                         windowEmissionScale: 0.72f
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle);
+                    if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.Dusk:
@@ -129,7 +129,7 @@ namespace BorderCheck.World
                         nightVisualsOn: true,
                         windowEmissionScale: 1.15f
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle);
+                    if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.NightStorm:
@@ -154,7 +154,7 @@ namespace BorderCheck.World
                         // like the Lighting window's gradient colours; Unity linearises them in a linear-space project.
                         nightAmbient: new[] { new Color(0.5f, 0.63f, 0.88f), new Color(0.32f, 0.38f, 0.5f), new Color(0.1f, 0.11f, 0.13f) }
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Rain);
+                    if (updateWeather && weather != null) weather.SetWeather(Weather.Rain, RenderSettings.fogDensity);
                     if (Application.isPlaying) _lightningRoutine = StartCoroutine(StormLightningLoop());
                     break;
             }

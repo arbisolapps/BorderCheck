@@ -361,7 +361,7 @@ namespace BorderCheck.EditorTools
                     // covers that part of it, as it always has.
                     c.y = Mathf.Max(0.02f, ground.Top(c, Width * 0.5f, Piece * 0.5f) + Ground.Lift);
                     laid++;
-                    if (c.y > 0.02f) lifted++;
+                    if (c.y > 0.0205f) lifted++;   // above the default height by more than float noise
                     blend.Strip(c, Vector3.forward, Piece, Width, u0 + p * UPerMetre, Piece * UPerMetre);
                 }
             }

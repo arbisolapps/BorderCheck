@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using BorderCheck.Core;
 using BorderCheck.Player;
 using BorderCheck.Shift;
@@ -158,6 +160,7 @@ namespace BorderCheck.EditorTools
             weather.transform.SetParent(managers.transform);
             var weatherSo = new SerializedObject(weather);
             weatherSo.FindProperty("rain").objectReferenceValue = rain;
+            WireWetGround(weatherSo, environment.transform);
             weatherSo.ApplyModifiedPropertiesWithoutUndo();
 
             BuildShiftAtmosphere(managers.transform, lighting.transform, environment.transform, weather, mats);
@@ -608,7 +611,35 @@ namespace BorderCheck.EditorTools
             return m;
         }
 
-                private static Material GetOrCreateMaterial(string name)
+        /// <summary>
+        /// Hands the weather the ground that gets wet in the rain (road tiles, aprons, island) and a wet twin of each of
+        /// their materials. A twin is a copy with a constant smoothness: the road takes its smoothness from its texture's
+        /// alpha, which is already at full strength, so only a twin can make it glossier. The weather tunes runtime
+        /// copies of the twins, so these assets never change while playing.
+        /// </summary>
+        private static void WireWetGround(SerializedObject weatherSo, Transform environment)
+        {
+            var ground = environment.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.name.StartsWith("Road_WetAsphalt_") || r.name.StartsWith("Apron_Concrete") || r.name == "Apron" || r.name == "Island_Kerb")
+                .ToArray();
+            var pairs = new List<Material>();
+            foreach (var dry in ground.SelectMany(r => r.sharedMaterials).Where(m => m != null).Distinct())
+            {
+                var wet = GetOrCreateMaterial(dry.name + "_Wet");
+                wet.shader = dry.shader;
+                wet.CopyPropertiesFromMaterial(dry);
+                wet.SetFloat("_SmoothnessTextureChannel", 0f);
+                SetKeyword(wet, "_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A", false);
+                EditorUtility.SetDirty(wet);
+                pairs.Add(dry);
+                pairs.Add(wet);
+            }
+            SetArray(weatherSo.FindProperty("wetGround"), ground);
+            SetArray(weatherSo.FindProperty("wetPairs"), pairs.ToArray());
+            Debug.Log($"[BorderCheck] Wet ground: {ground.Length} renderers, {pairs.Count / 2} materials");
+        }
+
+        private static Material GetOrCreateMaterial(string name)
         {
             string path = $"{MatRoot}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
