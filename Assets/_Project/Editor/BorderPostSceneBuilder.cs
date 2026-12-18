@@ -30,12 +30,17 @@ namespace BorderCheck.EditorTools
         // Flat overcast meadow: low, open horizon. dam_road_2k was dropped: half of it is a close roadside mound whose
         // weeds read as giant bushes once projected onto the infinite sky.
         private const string HdriPath = Root + "/Art/HDRI/hausdorf_meadow_2k.hdr";
-        // Turns the HDRI so the approach road (-Z) runs towards its dark forest hill and its distant houses sit
-        // behind the west spruce belt (Skybox/Panoramic samples u = 0.5 - atan2(z, x) / 2pi after this rotation).
+        // The HDRI's horizon band (0-30 degrees: bare trees, a forest hill, houses) is painted out to plain overcast
+        // haze, because blurred on the sky it read as smoke above the spruce belts; the scene's own forest and hills
+        // make the horizon. Below the horizon it keeps the meadow, which gives the ambient its green ground bounce.
+        // Skybox/Panoramic samples u = 0.5 - atan2(z, x) / 2pi after this rotation.
         private const float SkyRotation = 90f;
 
         // Visual bible palette — high-contrast rainy twilight dusk
         private static readonly Color Amber = Hex("#FF9E3D");
+        // Metal-halide floodlights over the stop: near-white, so the car keeps its paint colour and the warm booth
+        // lamps still read as warm against it.
+        private static readonly Color FloodWhite = Hex("#FFE9CF");
         private static readonly Color FogColor = Hex("#1F2D3F");
         private static readonly Color MoonDusk = Hex("#7E9EC9");
         private static readonly Color SovietGreen = Hex("#5A6B58");
@@ -55,31 +60,12 @@ namespace BorderCheck.EditorTools
         // Open light-concrete inspection apron on the east side of the stop (x0, z0, x1, z1).
         private static readonly Vector4 Apron = new Vector4(4f, -5.5f, 9.4f, 5f);
 
-        // Layout candidate (scene rework 2026-12-18), switched from the Dev menu until the user picks one.
-        // A: a tall canopy over the island, the inbound lane and the apron. B: a canopy over the booth only; the car
-        // stops under open sky, lit by two floodlight masts on the apron.
-        private const string CanopyPrefKey = "bc_layout_canopy_over_lane";
-        private static bool CanopyOverLane => EditorPrefs.GetBool(CanopyPrefKey, true);
+        // Scene rework 2026-12-18: the canopy covers the booth only, so a stopped car sits under open sky with room
+        // on every side; two floodlight masts on the apron light the stop. Mast positions (x, z).
+        private static readonly Vector2[] FloodMasts = { new Vector2(6.8f, -2.6f), new Vector2(6.8f, 2.2f) };
 
-        [MenuItem("BorderCheck/Dev/Layout Candidate A (canopy over lane)")]
-        private static void UseCandidateA() { EditorPrefs.SetBool(CanopyPrefKey, true); Debug.Log("[BorderCheck] Layout candidate A"); }
-
-        [MenuItem("BorderCheck/Dev/Layout Candidate B (booth canopy, masts)")]
-        private static void UseCandidateB() { EditorPrefs.SetBool(CanopyPrefKey, false); Debug.Log("[BorderCheck] Layout candidate B"); }
-
-        // Tonemapper A/B for the grade pass (ACES compresses midtones and saturates darks; Neutral keeps them).
-        private const string NeutralTonemapPrefKey = "bc_tonemap_neutral";
-
-        [MenuItem("BorderCheck/Dev/Tonemap ACES")]
-        private static void UseAces() { EditorPrefs.SetBool(NeutralTonemapPrefKey, false); Debug.Log("[BorderCheck] Tonemap ACES"); }
-
-        [MenuItem("BorderCheck/Dev/Tonemap Neutral")]
-        private static void UseNeutral() { EditorPrefs.SetBool(NeutralTonemapPrefKey, true); Debug.Log("[BorderCheck] Tonemap Neutral"); }
-
-        /// <summary>Canopy footprint and height for the active layout candidate.</summary>
-        private static (float x0, float x1, float z0, float z1, float h) CanopyRect() => CanopyOverLane
-            ? (IslandX0, 8.6f, -2.6f, 3.2f, 5.0f)
-            : (IslandX0, -2.0f, -2.6f, 3.2f, 4.0f);
+        /// <summary>Booth canopy footprint and height.</summary>
+        private static (float x0, float x1, float z0, float z1, float h) CanopyRect() => (IslandX0, -2.0f, -2.6f, 3.2f, 4.0f);
 
         private static Vector3[] CanopyColumns()
         {
@@ -306,7 +292,8 @@ namespace BorderCheck.EditorTools
                 Plaster = Lit("M_Plaster_Peeling", "PaintedPlaster017", new Color(0.66f, 0.7f, 0.65f), 0.16f),
                 // Gravel043 is orange-sandy; the per-channel tint pulls it back to the grey road-shoulder chippings.
                 Gravel = Lit("M_Gravel_Shoulder", "Gravel043", new Color(0.6f, 0.7f, 0.82f), 0.3f),
-                Mud = Lit("M_Ground_Mud", "Ground109", Color.white * 0.68f, 0.42f),
+                // Ground109 is warm brown (R/B 1.4); the per-channel tint pulls it to grey-olive trodden earth.
+                Mud = Lit("M_Ground_Mud", "Ground109", new Color(0.88f, 0.92f, 0.92f), 0.42f),
                 BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.28f),
                 BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.28f),
                 LinePaint = Flat("M_Road_LinePaint", new Color(0.7f, 0.68f, 0.6f), 0.3f),
@@ -322,7 +309,7 @@ namespace BorderCheck.EditorTools
                 PlasterFresh = Flat("M_Plaster_FreshPaintOver", Hex("#8E9689"), 0.12f),
                 FlagTeal = Flat("M_Flag_Teal", Hex("#2E6E6A"), 0.15f),
                 FlagOchre = Flat("M_Flag_Ochre", Hex("#C08A2E"), 0.15f),
-                MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.45f, 0.36f, 0.27f), 0.35f),
+                MudCake = Lit("M_Mud_Caked", "Ground109", new Color(0.42f, 0.38f, 0.33f), 0.35f),
                 PineHills = Lit("M_Hills_PineRidge", "Ground109", Hex("#465941"), 0.08f),
                 SignalRedOn = Emissive("M_Signal_RedOn", Hex("#B81D18"), new Color(1.0f, 0.08f, 0.05f) * 2.6f),
                 SignalGreenOn = Emissive("M_Signal_GreenOn", Hex("#1E9E4A"), new Color(0.12f, 1.0f, 0.35f) * 2.4f),
@@ -654,7 +641,7 @@ namespace BorderCheck.EditorTools
             var tone = GetOrAdd<Tonemapping>(profile);
             // Neutral, not ACES: ACES pushed midtones down and saturated the darks (Dusk at half the brightness of the
             // no-post render that Low tier phones see). Neutral keeps both tiers alike.
-            tone.mode.Override(EditorPrefs.GetBool(NeutralTonemapPrefKey, true) ? TonemappingMode.Neutral : TonemappingMode.ACES);
+            tone.mode.Override(TonemappingMode.Neutral);
 
             // Bloom only on real highlights (lamps, lit windows), quarter-resolution and five passes: cheap on the phone.
             var bloom = GetOrAdd<Bloom>(profile);
@@ -799,10 +786,9 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>
-        /// Customs canopy for the active layout candidate (see <see cref="CanopyOverLane"/>): painted steel columns on
-        /// concrete plinths, a fascia carrying T_Fascia_Customs, a corrugated deck and a light concrete soffit.
-        /// A spans the island, the inbound lane and the apron with the stop under hanging cage lamps; B covers the
-        /// booth only, and two floodlight masts on the apron light the stop.
+        /// Booth canopy: painted steel columns on concrete plinths, a fascia carrying T_Fascia_Customs, a corrugated
+        /// deck and a light concrete soffit over the booth. The stopped car stands under open sky; two floodlight masts
+        /// on the apron light it, and red/green lane signals on posts at the island ends face both lanes.
         /// </summary>
         private static void BuildOverheadCanopy(Transform parent, Mats m, BarrierArm entryBarrier, BarrierArm exitBarrier)
         {
@@ -812,7 +798,6 @@ namespace BorderCheck.EditorTools
             var (x0, x1, z0, z1, h) = CanopyRect();
             float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
             float w = x1 - x0, d = z1 - z0;
-            bool overLane = CanopyOverLane;
 
             var cols = CanopyColumns();
             for (int i = 0; i < cols.Length; i++)
@@ -831,50 +816,38 @@ namespace BorderCheck.EditorTools
             Box("Roof_Deck", canopy, new Vector3(cx, h + 0.56f, cz), new Vector3(w + 0.3f, 0.12f, d + 0.3f), m.Corrugated, tiling: new Vector2(w / 2.3f, 3f));
             Box("Ceiling_Soffit", canopy, new Vector3(cx, h - 0.04f, cz), new Vector3(w - 0.1f, 0.06f, d - 0.1f), m.Concrete, tiling: new Vector2(w / 3f, 2f), castShadows: false);
 
-            // CUSTOMS fascia signs facing arriving cars (-Z) and the compound (+Z), and the road side (+X) on A.
+            // CUSTOMS fascia signs facing arriving cars (-Z) and the compound (+Z).
             float signW = Mathf.Min(4.6f, w - 0.6f);
-            float signX = overLane ? LaneX : cx;
-            Quad("Sign_Customs_South", canopy, new Vector3(signX, h + 0.28f, z0 - 0.08f), new Vector2(signW, 0.62f), 0f, m.FasciaCustoms);
-            Quad("Sign_Customs_North", canopy, new Vector3(signX, h + 0.28f, z1 + 0.08f), new Vector2(signW, 0.62f), 180f, m.FasciaCustoms);
-            if (overLane)
-                Quad("Sign_Customs_East", canopy, new Vector3(x1 + 0.08f, h + 0.28f, cz), new Vector2(3.8f, 0.62f), -90f, m.FasciaCustoms);
+            Quad("Sign_Customs_South", canopy, new Vector3(cx, h + 0.28f, z0 - 0.08f), new Vector2(signW, 0.62f), 0f, m.FasciaCustoms);
+            Quad("Sign_Customs_North", canopy, new Vector3(cx, h + 0.28f, z1 + 0.08f), new Vector2(signW, 0.62f), 180f, m.FasciaCustoms);
 
-            // Hanging Poly Haven industrial cage lamps: over the stop on A, along the booth front on B.
-            var lampPositions = overLane
-                ? new[] { new Vector3(0.5f, h - 0.08f, 0.3f), new Vector3(2.3f, h - 0.08f, -1.1f), new Vector3(2.3f, h - 0.08f, 1.7f), new Vector3(6.2f, h - 0.08f, 0.3f) }
-                : new[] { new Vector3(x1 - 0.45f, h - 0.08f, -1.4f), new Vector3(x1 - 0.45f, h - 0.08f, 2.0f) };
+            // Hanging Poly Haven industrial cage lamps along the booth front.
+            var lampPositions = new[] { new Vector3(x1 - 0.45f, h - 0.08f, -1.4f), new Vector3(x1 - 0.45f, h - 0.08f, 2.0f) };
             for (int i = 0; i < lampPositions.Length; i++)
             {
                 PolyHavenProps.Place("hanging_industrial_lamp", canopy, lampPositions[i], 0f, 0f,
                     PolyHavenProps.Align.Top, castShadows: false, scale: 1.15f, name: $"CanopyLamp_{i}");
             }
 
-            // Two warm spotlights make the pool that keeps the stopped car readable: from the canopy on A, from the
-            // floodlight masts on B (further away, so brighter). Intensities scale with distance squared.
+            // Two floodlight masts on the apron make the warm pool that keeps the stopped car readable. Intensities
+            // scale with distance squared; the south mast is a little further from the stop.
             Vector3 stop = new Vector3(LaneX, 0f, 0.3f);
-            var spots = new System.Collections.Generic.List<(Vector3 pos, Quaternion rot, float intensity, float angle)>();
-            if (overLane)
+            var spots = new System.Collections.Generic.List<(Vector3 pos, Quaternion rot, float intensity)>();
+            for (int i = 0; i < FloodMasts.Length; i++)
             {
-                spots.Add((new Vector3(1.6f, h - 0.6f, 0.3f), Quaternion.Euler(90f, 0f, 0f), 52f, 86f));
-                spots.Add((new Vector3(2.2f, h - 0.6f, -1.3f), Quaternion.Euler(90f, 0f, 0f), 34f, 86f));
-            }
-            else
-            {
-                foreach (var (mz, intensity) in new[] { (-2.6f, 150f), (2.2f, 110f) })
-                {
-                    var mast = new GameObject($"FloodMast_{(mz < 0 ? "S" : "N")}").transform;
-                    mast.SetParent(canopy);
-                    mast.position = new Vector3(6.8f, 0f, mz);
-                    const float mastH = 7f;
-                    Box("Footing", mast, new Vector3(0f, 0.15f, 0f), new Vector3(0.6f, 0.3f, 0.6f), m.ConcreteDark);
-                    Box("Pole", mast, new Vector3(0f, mastH * 0.5f, 0f), new Vector3(0.2f, mastH, 0.2f), m.PaintedMetal);
-                    Box("Arm", mast, new Vector3(-0.35f, mastH - 0.1f, 0f), new Vector3(0.8f, 0.1f, 0.1f), m.PaintedMetal);
-                    var head = new Vector3(6.8f - 0.7f, mastH - 0.3f, mz);
-                    var aim = Quaternion.LookRotation(stop + new Vector3(0f, 0.6f, 0f) - head);
-                    var lamp = Box("FloodHead", mast, Vector3.zero, new Vector3(0.55f, 0.32f, 0.22f), m.Rust);
-                    lamp.transform.SetPositionAndRotation(head, aim);
-                    spots.Add((head + aim * new Vector3(0f, 0f, 0.15f), aim, intensity, 64f));
-                }
+                var mp = FloodMasts[i];
+                var mast = new GameObject($"FloodMast_{(mp.y < 0 ? "S" : "N")}").transform;
+                mast.SetParent(canopy);
+                mast.position = new Vector3(mp.x, 0f, mp.y);
+                const float mastH = 7f;
+                Box("Footing", mast, new Vector3(0f, 0.15f, 0f), new Vector3(0.6f, 0.3f, 0.6f), m.ConcreteDark);
+                Box("Pole", mast, new Vector3(0f, mastH * 0.5f, 0f), new Vector3(0.2f, mastH, 0.2f), m.PaintedMetal);
+                Box("Arm", mast, new Vector3(-0.35f, mastH - 0.1f, 0f), new Vector3(0.8f, 0.1f, 0.1f), m.PaintedMetal);
+                var head = new Vector3(mp.x - 0.7f, mastH - 0.3f, mp.y);
+                var aim = Quaternion.LookRotation(stop + new Vector3(0f, 0.6f, 0f) - head);
+                var lamp = Box("FloodHead", mast, Vector3.zero, new Vector3(0.55f, 0.32f, 0.22f), m.Rust);
+                lamp.transform.SetPositionAndRotation(head, aim);
+                spots.Add((head + aim * new Vector3(0f, 0f, 0.15f), aim, mp.y < 0 ? 150f : 110f));
             }
             for (int i = 0; i < spots.Count; i++)
             {
@@ -882,30 +855,25 @@ namespace BorderCheck.EditorTools
                 spot.transform.SetParent(canopy, false);
                 spot.transform.SetPositionAndRotation(spots[i].pos, spots[i].rot);
                 spot.type = LightType.Spot;
-                spot.color = Amber;
+                spot.color = FloodWhite;
                 spot.intensity = spots[i].intensity;
-                spot.range = overLane ? 13f : 16f;
-                spot.spotAngle = spots[i].angle;
-                spot.innerSpotAngle = spots[i].angle * 0.5f;
+                spot.range = 16f;
+                spot.spotAngle = 64f;
+                spot.innerSpotAngle = 32f;
                 spot.shadows = LightShadows.None;
-                // Priority on the phone (4 additional lights per object): the large road tiles under the canopy are
-                // reached by many lights, and these two make the lamp pool that keeps the stopped car readable.
+                // Priority on the phone (4 additional lights per object): the large road tiles are reached by many
+                // lights, and these two make the lamp pool that keeps the stopped car readable.
                 spot.renderMode = LightRenderMode.ForcePixel;
             }
 
-            // Live red/green lane signals facing arriving cars (south) and the exit lane (north): on the canopy fascia
-            // on A; on B, on posts at the island's two ends, ahead of and behind a stopped car and clear of the pit route.
-            float sigX = LaneX + 1.85f;
-            float sigY = overLane ? h + 0.15f : 4.0f;
-            float sigZ0 = overLane ? z0 - 0.14f : -3.6f, sigZ1 = overLane ? z1 + 0.14f : 4.2f;
-            if (!overLane)
+            // Live red/green lane signals on posts at the island's two ends, facing arriving cars (south) and the
+            // exit lane (north), ahead of and behind a stopped car and clear of the pit route.
+            const float sigY = 4.0f, sigZ0 = -3.6f, sigZ1 = 4.2f;
+            float sigX = IslandX1 - 0.25f;
+            foreach (var z in new[] { sigZ0, sigZ1 })
             {
-                sigX = IslandX1 - 0.25f;
-                foreach (var z in new[] { sigZ0, sigZ1 })
-                {
-                    Box("SignalPost", canopy, new Vector3(sigX, sigY * 0.5f, z), new Vector3(0.12f, sigY, 0.12f), m.PaintedMetal);
-                    Box("SignalPost_Footing", canopy, new Vector3(sigX, 0.1f, z), new Vector3(0.36f, 0.2f, 0.36f), m.ConcreteDark);
-                }
+                Box("SignalPost", canopy, new Vector3(sigX, sigY * 0.5f, z), new Vector3(0.12f, sigY, 0.12f), m.PaintedMetal);
+                Box("SignalPost_Footing", canopy, new Vector3(sigX, 0.1f, z), new Vector3(0.36f, 0.2f, 0.36f), m.ConcreteDark);
             }
             BuildLaneSignal(canopy, "Signal_Entry", new Vector3(sigX, sigY, sigZ0), 0f, entryBarrier, m);
             BuildLaneSignal(canopy, "Signal_Exit", new Vector3(sigX, sigY, sigZ1), 180f, exitBarrier, m);
@@ -1224,6 +1192,21 @@ namespace BorderCheck.EditorTools
                 var (id, pos, yaw, sc) = clusters[i];
                 PolyHavenProps.Place(id, flora, pos, yaw, 0f, PolyHavenProps.Align.Bottom, castShadows: false, scale: sc, name: $"{id}_{i}");
             }
+
+            // Rough grass along the fence bases and verges, where nothing drives or walks: one merged mesh per strip.
+            var grassStrips = new (Vector3 centre, Vector2 size, int clumps)[]
+            {
+                (new Vector3(-13.3f, 0f, -30f), new Vector2(1.4f, 18f), 70),
+                (new Vector3(-13.3f, 0f, -10f), new Vector2(1.4f, 18f), 70),
+                (new Vector3(-13.3f, 0f, 10f), new Vector2(1.4f, 14f), 55),
+                (new Vector3(-13.3f, 0f, 30f), new Vector2(1.4f, 18f), 70),
+                (new Vector3(10.4f, 0f, -24f), new Vector2(1.8f, 14f), 60),
+                (new Vector3(10.4f, 0f, -42f), new Vector2(2.2f, 16f), 70),
+                (new Vector3(-12.5f, 0f, -50f), new Vector2(3f, 16f), 80),
+                (new Vector3(12.5f, 0f, -58f), new Vector2(3f, 16f), 80),
+            };
+            for (int i = 0; i < grassStrips.Length; i++)
+                PostDressing.GrassPatch(flora, grassStrips[i].centre, grassStrips[i].size, grassStrips[i].clumps, 401 + i);
         }
 
         /// <summary>One realtime probe rendered once at startup, box-projected under the canopy so wet asphalt and cars reflect the warm lamps.</summary>
@@ -2206,9 +2189,8 @@ namespace BorderCheck.EditorTools
             Wall("Pit", new Vector3(pitMid.x, 1f, pitMid.y), new Vector3(pitSize.x + 0.3f, 2f, pitSize.y + 0.3f));
             foreach (var c in CanopyColumns())
                 Wall("CanopyColumn", new Vector3(c.x, 1f, c.z), new Vector3(0.56f, 2f, 0.56f));
-            if (!CanopyOverLane)
-                foreach (var z in new[] { -2.6f, 2.2f })
-                    Wall("FloodMast", new Vector3(6.8f, 1f, z), new Vector3(0.6f, 2f, 0.6f));
+            foreach (var mast in FloodMasts)
+                Wall("FloodMast", new Vector3(mast.x, 1f, mast.y), new Vector3(0.6f, 2f, 0.6f));
             Wall("ImpoundLot", new Vector3(16f + EastShift, 1f, -12.5f), new Vector3(8.2f, 2f, 9.2f));
 
             foreach (var name in new[] { "CustomsOffice", "SearchHangar", "DetentionBlock", "StaffTrailer", "Kiosk" })

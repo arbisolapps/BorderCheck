@@ -77,7 +77,7 @@ namespace BorderCheck.World
                         sunIntensity: 2.1f,
                         sunEuler: new Vector3(34f, -48f, 0f),
                         shadowStrength: 0.82f,
-                        skyExposure: 1.05f,
+                        skyExposure: 0.85f,
                         skyTint: new Color(0.76f, 0.84f, 0.94f),
                         ambientIntensity: 0.62f,
                         reflectionIntensity: 0.6f,
@@ -92,17 +92,20 @@ namespace BorderCheck.World
 
                 case ShiftMood.GoldenHour:
                     ApplyLighting(
-                        sunColor: Hex("#FFB774"),
-                        sunIntensity: 1.6f,
+                        // Low warm sun under a grey sky: the warmth sits in the sunlit faces only. An orange sky tint
+                        // turned the HDRI clouds into brown smoke and, through the ambient, tinted every surface.
+                        sunColor: Hex("#FFC283"),
+                        sunIntensity: 2.0f,
                         sunEuler: new Vector3(13f, -62f, 0f),
                         shadowStrength: 0.8f,
-                        skyExposure: 0.86f,
-                        skyTint: new Color(0.92f, 0.70f, 0.56f),
-                        ambientIntensity: 0.72f,
+                        skyExposure: 0.62f,
+                        skyTint: new Color(0.9f, 0.87f, 0.84f),
+                        ambientIntensity: 0.78f,
                         reflectionIntensity: 0.78f,
-                        fogColor: Hex("#6C6266"),
+                        fogColor: Hex("#8A8987"),
                         fogDensity: 0.0082f,
-                        lampScale: 0.62f,
+                        // Daylight: practicals barely on, so their pools do not paint the ground orange.
+                        lampScale: 0.3f,
                         nightVisualsOn: false,
                         windowEmissionScale: 0.72f
                     );
@@ -178,14 +181,14 @@ namespace BorderCheck.World
             }
         }
 
-        // Restrained, filmic grades on the Neutral tonemapper: saturation at or below neutral, a small black lift so
+        // Restrained, filmic grades on the Neutral tonemapper: saturation near neutral, a small black lift so
         // shadows never crush, cool shadows against warm practicals, and white balance doing the mood work instead of
         // saturation. All of it bakes into the colour-grading LUT, so it costs nothing per pixel on the phone.
         private static Grade GradeFor(ShiftMood mood) => mood switch
         {
-            ShiftMood.Morning => new Grade(-10f, 14f, 0f, -3f, 0f, new Color(1f, 0.975f, 0.94f),
+            ShiftMood.Morning => new Grade(-6f, 16f, -0.15f, -3f, 0f, new Color(1f, 0.975f, 0.94f),
                 new Vector4(1f, 1f, 1f, 0.0015f), new Vector4(1f, 1f, 1f, 0f)),
-            ShiftMood.GoldenHour => new Grade(-4f, 22f, -0.12f, -8f, 2f, Color.white,
+            ShiftMood.GoldenHour => new Grade(4f, 26f, -0.25f, -4f, 2f, Color.white,
                 new Vector4(0.99f, 1f, 1.012f, 0.002f), new Vector4(1.015f, 1f, 0.985f, 0f)),
             ShiftMood.Dusk => new Grade(-8f, 10f, 0.28f, -2f, 0f, Color.white,
                 new Vector4(0.99f, 1f, 1.012f, 0.003f), new Vector4(1.01f, 1f, 0.99f, 0f)),

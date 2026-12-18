@@ -629,7 +629,8 @@ namespace BorderCheck.EditorTools
             SetLit(m, null, Hex("#2C221B"), 0.08f, 0f, null));
 
         private static Material PineBoughMat() => Mat("M_Vibe_PineBough", m =>
-            SetCutout(m, VibeTexture("T_PineBough.png", true, false), 0.12f, new Color(0.88f, 0.94f, 0.86f)));
+            // Dark, slightly blue spruce green: brighter tints read as plastic Christmas trees under the overcast sky.
+            SetCutout(m, VibeTexture("T_PineBough.png", true, false), 0.12f, new Color(0.74f, 0.7f, 0.76f)));
 
         private static Material BarkMat() => Mat("M_Vibe_BirchBark", m =>
             // Mid grey tint: at full white the trunks glow like sticks against the dark crowns at dusk.
@@ -643,7 +644,8 @@ namespace BorderCheck.EditorTools
             SetCutout(m, VibeTexture("T_BirchLeaves.png", true, false), 0.1f, new Color(0.62f, 0.6f, 0.45f)));
 
         private static Material GrassMat() => Mat("M_Vibe_GrassCard", m =>
-            SetCutout(m, VibeTexture("T_GrassCard.png", true, false), 0.05f, new Color(0.62f, 0.6f, 0.48f)));
+            // Olive rather than straw yellow: late-season verge grass, still green at the base.
+            SetCutout(m, VibeTexture("T_GrassCard.png", true, false), 0.05f, new Color(0.5f, 0.57f, 0.4f)));
 
         private static Material RustMat() => Mat("M_Vibe_RustMetal", m =>
             SetLit(m, VibeTexture("T_RustMetal.png", false, true), Color.white, 0.2f, 0.2f, null));

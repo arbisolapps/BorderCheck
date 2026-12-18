@@ -153,7 +153,8 @@ def make_variant(name, seed, out):
     left = smooth(0.85 + (edge_noise - 0.5) * 1.1 - (X - X0), 0.0, 0.55)
     right = smooth(0.85 + (edge_noise - 0.5) * 1.1 - (4.0 - X), 0.0, 0.55)
     edge = np.maximum(left, right)
-    dust = np.array([0.30, 0.25, 0.20], np.float32) * (0.85 + 0.30 * micro[..., None])
+    # Grey-brown trodden grit: a warmer brown read as an orange stripe along the apron under low sun.
+    dust = np.array([0.29, 0.27, 0.24], np.float32) * (0.85 + 0.30 * micro[..., None])
     col = col * (1 - edge[..., None] * 0.82) + dust * (edge[..., None] * 0.82)
     height -= 0.20 * edge * (edge_noise > 0.45)
     smooth_a = smooth_a * (1 - 0.72 * edge)
