@@ -72,7 +72,9 @@ OBSTACLES = {  # x0, z0, x1, z1 (renderer bounds in the generated scene; re-meas
     "CoverCar": (20.0, -10.6, 24.6, -8.2), "HandTruck": (18.7, -9.3, 19.3, -8.7), "Drums2": (16.24, 8.64, 17.4, 9.8), "Shrub": (16.67, 3.25, 17.93, 8.55),
     "Pole1": (9.18, 16.68, 9.42, 16.92), "Detention": (13.3, -26.25, 26.9, -20.15),
     "ImpoundS": (18, -19.1, 26, -18.9), "ImpoundE": (25.9, -19.0, 26.1, -8), "RoadS": (17.9, -19.0, 18.1, -18.2), "RoadN": (17.9, -8.6, 18.1, -8.0),
-    "MilCrate": (24.81, -13.51, 25.79, -11.69), "Crates": (24.7, -18.7, 25.9, -17.5), "Barrels": (24.8, -10.3, 25.5, -8.8), "BarrelTipped": (24.8, -11.56, 25.9, -10.64),
+    "MilCrate": (24.81, -13.51, 25.79, -11.69), "Crates": (24.7, -18.7, 25.9, -17.5),
+    # Outbound barrier (stands open): motor housing on the west shoulder, rest post short of the island kerb.
+    "OutHousing": (-10.45, -9.75, -9.95, -9.25), "OutRest": (-5.8, -9.55, -5.7, -9.45), "Barrels": (24.8, -10.3, 25.5, -8.8), "BarrelTipped": (24.8, -11.56, 25.9, -10.64),
 }
 MOVED = {}
 PATHS = {  # name: (start, heading deg, waypoints)

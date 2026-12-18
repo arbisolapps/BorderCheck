@@ -13,7 +13,7 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
 1. `git pull` on `main` before opening Unity 6000.7.0f1. The first open imports new assets: `RainLit.shader`, `RainSheet.shader`, `T_VehDroplets_N.png`, `T_RainStreak`, `M_RainCylinder.asset`, new sign textures. Allow a few minutes.
 2. Run `Tools/Dev/cycle.ps1` (Unity in Edit Mode) to rebuild `BorderPost.unity` and the vehicle prefabs. It is normal for the rebuild to leave noise in the working tree (see "Rebuild noise" below). Do not commit that noise.
 3. Build the APK with `BorderCheck/Build Android APK`. Pixel 7 only: `adb -s 29211FDH200FT8`. If the install is refused, the debug key differs from the last PC's: run `adb uninstall com.arbisolapps.bordercheck` first (this wipes the save; the user has OK'd it).
-4. **The first job is waiting on the user: the pit-arrest U-turn (below).** Ask the user and wait for an answer. Do not change the yard until they reply.
+4. The pit-arrest U-turn below is settled (night run, batch 1). Continue from "Night run results" further down.
 
 ### OPEN — pit-arrest U-turn (needs the user's decision)
 - **State in the repo (`046dab4`).** The path is: pull forward to (7, 10.2), then a radius-2.8 arc centred at (9.8, 10.2) with 10 points, then `P_Down` (12.6, 7.2), then the yard leg at x 13. `VehiclePathMover.maxSteer` is 52 (was 40) so the wheels follow the turn, and the new `-pitverdict approve|deny|arrest` autoplay switch is in place. On the Pixel, all three exits from the pit drove with 0 exceptions, but only the FairheavenSW84 was arrested. The turn itself was not filmed.
@@ -39,7 +39,11 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   - Use it only when something is truly urgent, for example a risk to the repo or data. Do not use it when a batch fails: park that batch instead.
 - The usage limit resets at about 06:20 local, and a wake-up is scheduled just after that. The run stops if the laptop sleeps (lid closed), Unity closes, or this app quits.
 
-### Night run results (2026-12-19, laptop; all editor-checked with shots, nothing tested on the Pixel)
+### Night run results (2026-12-19, laptop; nothing tested on the Pixel)
+- How each item was checked:
+  - Scene changes were rebuilt and looked at in shots.
+  - Runtime code was written and compiled, but never run in play mode: the close-up exit, the torch drag, UV-in-cone and `LampFlicker`.
+  - The shift fairness check passed after batch 4's first slice.
 - **The OPEN pit-arrest question above is settled by batch 1** (props moved as the plan decided). Treat the OPEN section as history.
 - **Batch 1 (`4064a31`), yard layout.**
   - The detention block is south of the impound. The staff trailer and a new guard house (Rural_HouseOld_1) are on the west verge. The hangar is at 0.8 scale.
@@ -49,16 +53,20 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   - Name boards on the buildings, with invented words over English.
   - The guard house has a stove pipe with smoke, a lit window and a bench. The fence gap now opens on the alley.
   - The outbound barrier stands open.
-  - Spruce belts and screens close both road ends; before this the road ran to a bare horizon.
+  - Spruce screens close both road ends (all tiers), and belts flank them (Medium tier). Before this the road ran on to a bare horizon.
+    - **Cause not confirmed:** this is my reading of "far road looks different". Pictures are in `docs/scene/`; ask the user to point at what they meant.
   - Rain has an inner sheet at 8 m and a wider near box, and both sheets thin in daylight.
 - **Batch 3 (`9f00b18`).**
   - A close-up ends the moment its car is released.
+    - **Differs from plan decision 8:** no delay was added before the car moves, because the car covers only about 0.2 m during the 0.38 s camera glide. Show this to the user.
   - The pit view stands under the car's rear third.
   - Added: oil stains, worn line paint, a sandbag nest, a pallet stack, a fire drum with a flickering light, two bills on the west fence, and a faulty outbound lamp (`LampFlicker`).
 - **Batch 4 (in progress).**
   - Plan written: `docs/PLAN_SEARCH_GAMEPLAY.md`. It maps what exists against what is missing.
   - Built: free-aim torch. In a close-up, a drag swings the beam (`InspectionTorch.AimBy`), and chalk marks glow only inside the UV cone (`InspectionTorch.UvLights`).
   - **Next:** lanes A and B in that plan (interior close-up, then cabin covers: door card, seat, mat).
+    - First, for each model, check that a separable driver-door mesh exists. If one does not, frame the cabin through the window.
+    - Prefab diffs that carry the new `StashSpot_Cabin` / `CloseUp_Cabin` are real changes. Commit them; do not revert them as noise.
 - **Pixel checks owed:**
   - `-pitverdict arrest`, plus arrests on two days so both bays fill;
   - the window close-up exit after each verdict;

@@ -64,6 +64,10 @@ Each batch is checked with shots and committed before the next starts.
 5. Morning summary at the top of `AGENT_HANDOFF.md` §0.
 
 ## Decided for you, not yet shown
+- Window close-up exit: the view leaves the moment the car is released, with no delay added to the car (its pull-away covers about 0.2 m in the 0.38 s glide).
+- Far road: read as the bare horizon at both road ends and closed with spruce. The cause is not confirmed with you.
+- Pit view: you now stand under the car's rear third instead of at the end wall (`docs/scene/2026-12-19_pit_view.jpg`).
+- Board words: ZAVORNIK (detention), ODVAREN (impound), SLUVNIK (staff), STRAVIL (guard post), PREZVOD AUTO (inspection hangar).
 - The shrub's new spot and the new building footprints. Pictures will be in `docs/scene/`.
 - The guard-hut model and where it stands.
 - The order in which contraband hides: easy spots in early days, door panels and UV-only spots from about day 4.

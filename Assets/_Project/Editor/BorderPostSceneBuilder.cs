@@ -1190,11 +1190,15 @@ namespace BorderCheck.EditorTools
             // Both road ends: the road ran on through open ground to a bare horizon, so it read as the edge of the
             // world. Belts now flank it out to the ends and a screen of spruce closes each end past the spawn and
             // despawn points (z -95 / 95), offset to one side so the road seems to bend away into the forest.
-            PostDressing.SpruceGrove(woods, new Vector3(-20f, 0f, 77f), new Vector2(16f, 44f), 14, 281, 10f, 16.5f);
-            PostDressing.SpruceGrove(woods, new Vector3(18f, 0f, 77f), new Vector2(14f, 44f), 13, 283, 10f, 16.5f);
+            // The flanks are decoration (Medium tier and up); the two end screens stay on every tier.
+            var flanks = new GameObject("RoadEndFlanks").transform;
+            flanks.SetParent(woods, false);
+            flanks.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+            PostDressing.SpruceGrove(flanks, new Vector3(-20f, 0f, 77f), new Vector2(16f, 44f), 14, 281, 10f, 16.5f);
+            PostDressing.SpruceGrove(flanks, new Vector3(18f, 0f, 77f), new Vector2(14f, 44f), 13, 283, 10f, 16.5f);
             PostDressing.SpruceGrove(woods, new Vector3(5f, 0f, 106f), new Vector2(34f, 7f), 13, 285, 11f, 17f);
-            PostDressing.SpruceGrove(woods, new Vector3(-20f, 0f, -88f), new Vector2(16f, 24f), 9, 287, 10f, 16.5f);
-            PostDressing.SpruceGrove(woods, new Vector3(18f, 0f, -88f), new Vector2(14f, 24f), 9, 289, 10f, 16.5f);
+            PostDressing.SpruceGrove(flanks, new Vector3(-20f, 0f, -88f), new Vector2(16f, 24f), 9, 287, 10f, 16.5f);
+            PostDressing.SpruceGrove(flanks, new Vector3(18f, 0f, -88f), new Vector2(14f, 24f), 9, 289, 10f, 16.5f);
             PostDressing.SpruceGrove(woods, new Vector3(-7f, 0f, -106f), new Vector2(34f, 7f), 13, 291, 11f, 17f);
             // Hero close-range pines framing the watchtower, customs office and approach road.
             PostDressing.Spruce(woods, new Vector3(-16.5f, 0f, 5.5f), 12.5f, 301);
