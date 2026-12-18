@@ -1,4 +1,4 @@
-# BorderCheck — Agent Handoff & Context Briefing (Updated 2026-12-17)
+# BorderCheck — Agent Handoff & Context Briefing (Updated 2026-12-18)
 
 > **Read this file first** when continuing **BorderCheck** in Claude or on the second PC.
 > **Status:** Milestones A and B (playable shift loop, inspection, contraband, TMP UI) are done and verified on the Pixel 7. Realistic drivers are nearly done, the environment texture pass is in progress, and Milestone C (upgrades) is next. **Read §0 first.**
@@ -6,16 +6,41 @@
 
 ---
 
-## 0. START HERE — state at the PC move (2026-12-17, evening)
+## 0. START HERE — state at the PC move (2026-12-18, midday, from the laptop)
 
-Everything from the desktop PC is pushed to `main` (plus one parked branch, below). On the other PC:
+Everything is pushed to `main`. On the desktop PC (`C:\Users\workw\UnityProjects\BorderCheck`):
 
-1. `git pull` on `main` **before** opening Unity. Open with Unity **6000.7.0f1** exactly (Android Build Support installed).
-2. The first open re-imports everything, including six ~55 MB driver FBX files; allow several minutes.
-3. In the editor run **BorderCheck → Build BorderPost Scene (Milestone 1)**, then **BorderCheck → Capture Close-up Shots**, and look at `Builds/Shots/closeups/*_window.png` and `photo_*.png`. They should show seated, textured drivers and six passport photos. If that is right, the machine is ready.
-4. Pick the work up from "Now" below.
+1. `git pull` on `main` **before** opening Unity. Open with Unity **6000.7.0f1** exactly.
+2. The first open re-imports the changed HDRI (`Art/HDRI/hausdorf_meadow_2k.hdr`, horizon band painted out) and the road textures. Allow a few minutes.
+3. Run **BorderCheck → Build BorderPost Scene (Milestone 1)** (or `Tools/Dev/cycle.ps1`, Unity in Edit Mode), then look at `Builds/Shots/mood_*_lane.png`, `20..24_eye_*.png` and `24_wide_post.png`. They should match `docs/scene/scene_pass_2.jpg` (the "Now" tiles; `Builds/` is git-ignored, so regenerate the shots there): grey overcast sky with no smoke-like masses, a car with true paint colour, a booth canopy with **no front columns**.
+4. The phone build from this PC will not install over a desktop build (different debug keys): `adb uninstall com.arbisolapps.bordercheck` first (wipes the save; the user OK'd this before).
+5. Continue from "Next" below.
 
-### Now
+### Now — scene rework (2026-12-18, laptop). Plan, measurements and decisions: `docs/PLAN_SCENE_REWORK.md`
+User's words: "both games had plenty of room for playing unlike ours ... realign things and fix colour grading and texture ... impress me". Restore point before the rework: `1e8cf71`.
+
+Done and pushed:
+- **Layout (final: candidate B, the user left the pick to Claude).** West side (island, booth, outbound lane, verge) moved 2 m west (`WestShift`); booth ~3.8 m from a stopped car (`BoothShift -2.2`); open light-concrete apron east of the stop (`Apron`). The canopy covers the booth only and is **cantilevered from two rear columns**: the front columns stood 0.1 m off the booth's east face and blocked the officer's walk (Pixel log: `Walk gave up ... bumped into 'CanopyColumn'`). The stop is lit by two metal-halide (near-white) floodlight masts on the apron (`FloodMasts`); lane signals on posts at the island ends. Wider U-turn for refused cars (radius 4.22 m). The layout and tonemapper EditorPref switches are removed.
+- **Colour.** Neutral tonemapping (ACES halved Dusk against the no-post Low tier). GoldenHour orange was **light, not albedo** (road texture is neutral grey: R/B 0.96 in Morning, 1.71 in GoldenHour): grey sky tint, softer warm sun, daytime practicals at 0.3, white floodlights. The HDRI's bare trees and forest hill read as smoke above the spruce belts, so its 0-30 degree band is painted out to overcast haze (the meadow below the horizon stays for green ambient bounce). Daytime skies dimmed (GoldenHour 0.62, Morning 0.85). Mud tinted grey-olive, road-edge grit grey, spruce darker, olive grass strips along fence bases (TierOptional Medium).
+- **Measured (editor):** GoldenHour lane median luma 82, saturation 0.17, R/B 1.05 (PlayWay reference: 75 / 0.18-0.26 / 1.22). Dusk and NightStorm clearly differ.
+- **Pixel 7 run 1** (layout B with the front columns, GoldenHour, days 9-10): 0 exceptions, FPS median 54 (p10 30), skin 20.7 -> 26.3 C, thermal status 0. Faults: 4 walks blocked (column; fixed after). One 57 s pause was a swipe to Recents on the phone, not the game.
+- **Pixel run 2** (column fix, Dusk) was started and cut short because the phone was taken away: day 10 began, no `Walk gave up`, no exceptions in what ran; **"walk to the pit bay blocked after 14 s" still appears** (an older, parked issue: the autoplay pit walk takes longer than its 14 s budget).
+
+### Next (in order)
+1. On the desktop: rebuild the scene, build the APK, run `pixel_autoplay.ps1` in GoldenHour and `-Extra "-mood Dusk"` / `"-mood nightstorm"`. Pass: `[AutoPlay] done`, no `Exception`, no `Walk gave up`. Look at the screenshots (booth desk view should no longer have a column in front of it; compare `docs/scene/pixel_run1_goldenhour.jpg`, top right, from before the fix).
+2. Pit walk > 14 s: find the cause (route round the island/apron or the 14 s budget in the autoplay `Walk`) before changing anything.
+3. Texture pass items still open from the plan: decals where the eye rests (stop line, oil, cracks), weather the flat booth walls and the glossy canopy/mast paint, break the 20 m ground tile; spruce trees still read low-poly/cartoon at the canopy-top band.
+4. Contraband props are plain boxes (seen on the phone) — "not now" until the user says.
+5. Then the user's next phase: proper gamification and game UI (competitor notes in `docs/MARKET_RESEARCH.md` §4).
+
+### Tools added today (all in `Tools/Dev`, portable)
+- `quick_compile.py <project root> Assembly-CSharp [Assembly-CSharp-Editor]`: compiles with the editor's bundled Roslyn without opening Unity. Set `UNITY_EDITOR_DIR` if the editor is not in `D:\Unity\Editors\6000.7.0f1\Editor`.
+- `lum.py <shot dir> <shot names...>`: median luma, p10/p90, dark share, saturation, R/B per shot.
+- `path_check.py`: Python replica of the spline mover; prints tightest radius and clearance per vehicle path against the layout obstacles.
+- Gotcha (2026-12-18): one `cycle.ps1 -NoShots` rebuild flipped `M_Env_*` decal materials and `M_PH_Glass` to `_SrcBlend 1` / queue 3000 (committed and phone-checked: `_SrcBlend 5` / 2980). Not caused by a code change; it was reverted. If it shows up in a diff again, find out why before committing it.
+- After editor runs, revert the noise files before committing: `ProjectSettings/QualitySettings.asset`, `AC_DriverSeated.controller`, TMP font assets. Never commit `Assets/_Recovery/` or `ProjectSettings/UnityConnectSettings.asset`.
+
+### Earlier notes (2026-12-17 / 18 morning, kept for reference; the scene rework above supersedes layout and colour details here)
 **Realistic drivers (Mixamo) are integrated, the two seat-clipping faults are fixed, and the drivers work on the Pixel 7** (2026-12-17, laptop APK; the app was uninstalled first with the user's OK because the PCs sign with different debug keys). Autoplay, two shifts, no exceptions: textured drivers seated with hands on the wheel, head turned to the officer with the window down, passport photo of the same person. That run, started on a warm phone, averaged about 35 FPS and ended at thermal status 3 (severe); the user reported the phone heating.
 
 **Same evening, at the user's request (laptop):**

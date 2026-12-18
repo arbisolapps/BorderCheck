@@ -67,14 +67,12 @@ namespace BorderCheck.EditorTools
         /// <summary>Booth canopy footprint and height.</summary>
         private static (float x0, float x1, float z0, float z1, float h) CanopyRect() => (IslandX0, -2.0f, -2.6f, 3.2f, 4.0f);
 
+        /// <summary>The canopy stands on two columns behind the booth and cantilevers over its front: columns at the
+        /// front corners stood 0.1 m off the booth's east face and blocked the walkway round it.</summary>
         private static Vector3[] CanopyColumns()
         {
-            var (x0, x1, z0, z1, _) = CanopyRect();
-            return new[]
-            {
-                new Vector3(x0 + 0.25f, 0f, z0 + 0.35f), new Vector3(x0 + 0.25f, 0f, z1 - 0.35f),
-                new Vector3(x1 - 0.25f, 0f, z0 + 0.35f), new Vector3(x1 - 0.25f, 0f, z1 - 0.35f),
-            };
+            var (x0, _, z0, z1, _) = CanopyRect();
+            return new[] { new Vector3(x0 + 0.25f, 0f, z0 + 0.35f), new Vector3(x0 + 0.25f, 0f, z1 - 0.35f) };
         }
         // The office, hangar, detention block, staff trailer and impound stand this far east of their first
         // positions, so arrested cars have a yard wide enough to turn round the pit and drive to the impound.

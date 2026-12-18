@@ -60,8 +60,8 @@ PIT_T = math.degrees(2 * math.atan2(5.0, 7.9)); PIT_R = 7.9 / (2 * math.sin(math
 SOUTH_LEG = [(LEG_X, 4.0), (LEG_X, -5.0)] + arc(LEG_X + 5.5, -5.0, 5.5, 180, 240, 3)[1:]
 OBSTACLES = {  # x0, z0, x1, z1 (from the generated scene's officer bounds)
     "Booth": (-5.35, -1.8, -2.35, 2.4), "Island": (-5.6, -4.1, 0.0, 4.7), "ColNW": (-5.63, 2.57, -5.07, 3.13), "Pit": (6.4, 6.05, 7.6, 10.35),
-    # Booth canopy columns (canopy x -5.6..-2.0), the apron floodlight masts and the lane signal posts.
-    "ColSW": (-5.63, -2.53, -5.07, -1.97), "ColSE": (-2.53, -2.53, -1.97, -1.97), "ColNE": (-2.53, 2.57, -1.97, 3.13),
+    # Booth canopy rear columns (canopy x -5.6..-2.0, cantilevered), the apron floodlight masts and the lane signal posts.
+    "ColSW": (-5.63, -2.53, -5.07, -1.97),
     "MastS": (6.5, -2.9, 7.1, -2.3), "MastN": (6.5, 1.9, 7.1, 2.5), "SigS": (-0.43, -3.78, -0.07, -3.42), "SigN": (-0.43, 4.02, -0.07, 4.38),
     "Hedgehog": (10.1, 0.3, 11.1, 1.3), "ConeApronS": (8.8, -5.2, 9.2, -4.8), "ConeApronN": (8.8, 4.3, 9.2, 4.7), "LampBooth": (9.75, -5.35, 10.05, -5.05),
     "Hangar": (16.54, -7.19, 29.06, 2.19), "Office": (17.9, 0.8, 26.4, 18.2),
