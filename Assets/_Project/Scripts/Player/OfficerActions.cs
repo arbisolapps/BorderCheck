@@ -58,6 +58,7 @@ namespace BorderCheck.Player
         private bool _pressed, _pressOnUi;
         private Vector2 _pressAt;
         private float _pressTime;
+        private bool _wasAtBooth, _wasAtPit;
         private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
 
         /// <summary>Beyond this distance from the stopped car the view is not turned to it.</summary>
@@ -125,6 +126,7 @@ namespace BorderCheck.Player
 
         private void Update()
         {
+            LeaveCloseUpWhenCarLeaves();
             ReadTap();
             // Refresh ten times a second, or at once when the camera mode flips.
             bool flipped = director.Mode != _lastMode;
@@ -448,6 +450,24 @@ namespace BorderCheck.Player
                 yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
             }
             return screen.x >= xMin - padding && screen.x <= xMax + padding && screen.y >= yMin - padding && screen.y <= yMax + padding;
+        }
+
+        /// <summary>
+        /// A close-up on a car ends the moment that car is released (stamped, or waved to the pit), so the camera is
+        /// already gliding back as the car pulls away instead of staring at the empty stop. Only the release edge counts:
+        /// a close-up opened with no car there is left alone.
+        /// </summary>
+        private void LeaveCloseUpWhenCarLeaves()
+        {
+            bool atBooth = queue.VehicleAtBooth, atPit = queue.VehicleAtPit;
+            bool boothLeft = _wasAtBooth && !atBooth, pitLeft = _wasAtPit && !atPit;
+            _wasAtBooth = atBooth;
+            _wasAtPit = atPit;
+            if (director.Mode != CameraMode.Inspect) return;
+            var preset = director.InspectPreset;
+            bool onStopCar = preset == InspectionCameraPreset.DriverWindow || preset == InspectionCameraPreset.Hood ||
+                             preset == InspectionCameraPreset.Trunk || preset == InspectionCameraPreset.CargoBay;
+            if ((onStopCar && boothLeft) || (preset == InspectionCameraPreset.Pit && pitLeft)) director.ExitInspect();
         }
 
         private void StepAway()

@@ -5,7 +5,7 @@ Writes into the output directory given as the first argument:
   T_Sign_Customs.png       Enamel "VAMORSK / CUSTOMS" fascia sign for the customs office.
   T_Sign_Inspection.png    Small "PREZVOD / INSPECTION" lane sign for the pit bay.
   T_BorderPost.png         Red and green bands of an old border post, chipped to bare concrete.
-  T_Board_*.png            Enamel name boards for the compound buildings (local word over English), added 2026-12-19.
+  T_Board_*.png            Enamel name boards for the compound buildings (invented local word over English), added 2026-12-19.
 
 Needs Pillow, numpy and the Windows Bahnschrift font. Fixed seed, so re-runs are identical.
 Run: python -I -X utf8 generate_border_signs.py <out_dir>
@@ -163,11 +163,11 @@ def name_board(out, file, word, english, colour, text=(232, 228, 216), w=1024, h
 
 
 def name_boards(out):
-    name_board(out, "T_Board_Detention.png", "ZATVORNA", "DETENTION", (34, 66, 48))
+    name_board(out, "T_Board_Detention.png", "ZAVORNIK", "DETENTION", (34, 66, 48))
     name_board(out, "T_Board_Hangar.png", "PREZVOD AUTO", "VEHICLE INSPECTION", (32, 62, 112))
-    name_board(out, "T_Board_Impound.png", "ZAPRAVA", "IMPOUND LOT", (128, 98, 28), text=(24, 22, 20))
+    name_board(out, "T_Board_Impound.png", "ODVAREN", "IMPOUND LOT", (128, 98, 28), text=(24, 22, 20))
     name_board(out, "T_Board_GuardPost.png", "STRAVIL", "GUARD POST", (34, 66, 48))
-    name_board(out, "T_Board_Staff.png", "SLUZHBA", "STAFF ONLY", (214, 210, 198), text=(140, 30, 26), w=768)
+    name_board(out, "T_Board_Staff.png", "SLUVNIK", "STAFF ONLY", (214, 210, 198), text=(140, 30, 26), w=768)
 
 
 if __name__ == "__main__":

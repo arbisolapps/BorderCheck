@@ -130,6 +130,7 @@ namespace BorderCheck.EditorTools
             BuildParkedVehicles(environment.transform, vehicles);
             BuildCompound(environment.transform, mats);
             BuildGuardPost(environment.transform, mats);
+            BuildWearAndClutter(environment.transform, mats);
             EnvironmentDetail.Apply(environment.transform, new[] { mats.Concrete, mats.ConcreteDark, mats.Plaster, mats.PaintedMetal, mats.Rust, mats.Corrugated, mats.Wood });
             var qp = BuildPathsAndCamera(paths.transform);
 
@@ -252,7 +253,7 @@ namespace BorderCheck.EditorTools
                     bool tiles = ContainsAny(path, "HazardStripes", "ChainLink", "Bark", "Corrugated", "Rust", "Cracks", "AsphaltDetail", "EnvTile");
                     var wrap = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                     if (ti.wrapMode != wrap) { ti.wrapMode = wrap; changed = true; }
-                    bool cutout = ContainsAny(path, "StopSign", "ChainLink", "Leaves", "Grass", "Notices", "Mural", "Cracks");
+                    bool cutout = ContainsAny(path, "StopSign", "ChainLink", "Leaves", "Grass", "Notices", "Mural", "Cracks", "OilStains", "Poster");
                     if (cutout && !ti.alphaIsTransparency) { ti.alphaIsTransparency = true; changed = true; }
                 }
                 // Enforce ASTC 6x6 on Android so 2 GB RAM devices keep total texture VRAM well within budget.
@@ -314,7 +315,8 @@ namespace BorderCheck.EditorTools
                 Mud = Lit("M_Ground_Mud", "Ground109", new Color(0.88f, 0.92f, 0.92f), 0.42f),
                 BarrierRed = Flat("M_Barrier_Red", BarrierRed, 0.28f),
                 BarrierWhite = Flat("M_Barrier_White", BarrierWhite, 0.28f),
-                LinePaint = Flat("M_Road_LinePaint", new Color(0.7f, 0.68f, 0.6f), 0.3f),
+                // Old paint, worn grey-cream rather than fresh white.
+                LinePaint = Flat("M_Road_LinePaint", new Color(0.6f, 0.58f, 0.51f), 0.3f),
                 BoothGlow = Emissive("M_Booth_InteriorGlow", new Color(0.32f, 0.22f, 0.12f), Amber * 1.15f),
                 WindowLitWarm = LitWindowMaterial(),
                 ButtonRedGlow = Emissive("M_Desk_BarrierButton", new Color(0.65f, 0.06f, 0.05f), new Color(0.95f, 0.06f, 0.04f) * 1.35f),
@@ -1156,6 +1158,14 @@ namespace BorderCheck.EditorTools
                 var lamp = PostDressing.StreetLamp(root, pos, yaw);
                 lamp.name = name;
                 foreach (var l in lamp.GetComponentsInChildren<Light>(true)) l.range = range;
+                // One lamp on the outbound side has a failing starter and drops out now and then.
+                if (name == "Lamp_Outbound")
+                {
+                    var flicker = lamp.GetComponentInChildren<Light>(true).gameObject.AddComponent<LampFlicker>();
+                    var fso = new SerializedObject(flicker);
+                    fso.FindProperty("style").enumValueIndex = (int)LampFlicker.Style.FaultyLamp;
+                    fso.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
         }
 
@@ -1596,6 +1606,13 @@ namespace BorderCheck.EditorTools
                 if (i == 4 || i == 5 || i == -4) continue;
                 var panel = Box($"Fence_{i}", root, new Vector3(-14f, 1f, i * 3.05f), new Vector3(0.15f, 2f, 3f), m.Concrete);
                 panel.transform.rotation = Quaternion.Euler(Mathf.Sin(i * 1.7f) * 3f, 0f, Mathf.Cos(i * 2.3f) * 4f);
+                // Bills pasted on the road face of two panels, following the panel's lean.
+                if (i == 1 || i == -1)
+                {
+                    var bill = Quad($"FenceBill_{i}", root, Vector3.zero, new Vector2(0.62f, 0.93f), 0f, i == 1 ? PosterA() : PosterB());
+                    bill.transform.SetPositionAndRotation(panel.transform.TransformPoint(new Vector3(0.5f, 0.14f, i * 0.07f)) + panel.transform.right * 0.006f,
+                        panel.transform.rotation * Quaternion.Euler(0f, -90f, 0f));
+                }
             }
 
             // No foreground trees: the HDRI's real tree line reads better than primitive cones.
@@ -2226,8 +2243,10 @@ namespace BorderCheck.EditorTools
             var hood = Anchor(anchorsRoot, "Hood", new Vector3(LaneX, 2.3f, 5f), new Vector3(LaneX, 0.8f, 2.1f));
             var trunk = Anchor(anchorsRoot, "Trunk", new Vector3(LaneX, 2.1f, -4.6f), new Vector3(LaneX, 0.8f, -1.6f));
             var cargo = Anchor(anchorsRoot, "CargoBay", new Vector3(LaneX + 3f, 2.6f, -2.4f), new Vector3(LaneX, 1.0f, 0.3f));
-            // Down in the pit at its entry end, low, looking up about 32 degrees along the car's underside.
-            var pitView = Anchor(anchorsRoot, "PitUnderside", new Vector3(pit.x, -0.9f, PitMin.y + 0.15f), new Vector3(pit.x, 0.35f, pit.y - 0.2f));
+            // Standing in the pit under the car's rear third, stooped (eyes 0.75 m above the floor, head below the
+            // sill), looking up about 30 degrees along the underside towards the front: the officer is under the car
+            // rather than peering in from the end wall, and still sees the axles, tank and engine in one frame.
+            var pitView = Anchor(anchorsRoot, "PitUnderside", new Vector3(pit.x, -0.55f, PitMin.y + 1.0f), new Vector3(pit.x, 0.35f, PitMin.y + 2.55f));
 
             var camGo = new GameObject("MainCamera");
             camGo.tag = "MainCamera";
@@ -2632,6 +2651,109 @@ namespace BorderCheck.EditorTools
             Box("Back", bench, new Vector3(0f, 0.75f, 0.17f), new Vector3(1.5f, 0.3f, 0.04f), m.Wood);
             foreach (float lx in new[] { -0.65f, 0.65f })
                 Box("Leg", bench, new Vector3(lx, 0.22f, 0f), new Vector3(0.06f, 0.44f, 0.34f), m.Rust);
+        }
+
+        private static Material PosterA() => Tex("M_Bill_Customs", "Env/T_Poster_A", Color.white, 0.15f, alphaClip: true);
+        private static Material PosterB() => Tex("M_Bill_Border", "Env/T_Poster_B", Color.white, 0.15f, alphaClip: true);
+
+        /// <summary>
+        /// Wear and clutter of a post that has stood for years: oil stains where cars wait and stand, a sandbag nest on
+        /// the approach verge, a pallet stack behind the impound, and a fire drum the guards keep going by the guard house.
+        /// </summary>
+        private static void BuildWearAndClutter(Transform parent, Mats m)
+        {
+            var root = new GameObject("WearAndClutter").transform;
+            root.SetParent(parent);
+
+            // Oil stains: one atlas, four cells, a material per cell. Under engines and gearboxes where cars stand
+            // (the stop, every queue slot, the pit pad, the impound bays) and a few strays along the lane.
+            var oil = new Material[4];
+            var oilTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/Generated/Env/T_OilStains.png");
+            for (int c = 0; c < 4; c++)
+            {
+                var mat = GetOrCreateMaterial($"M_Ground_Oil_{c}");
+                mat.SetTexture("_BaseMap", oilTex);
+                mat.SetTextureScale("_BaseMap", new Vector2(0.5f, 0.5f));
+                mat.SetTextureOffset("_BaseMap", new Vector2((c % 2) * 0.5f, (c / 2) * 0.5f));
+                mat.SetColor("_BaseColor", Color.white);
+                mat.SetFloat("_Smoothness", 0.62f);
+                mat.SetFloat("_Metallic", 0f);
+                UrpSurface.Transparent(mat, UrpSurface.Blend.Alpha, preserveSpecular: true, -20);
+                EditorUtility.SetDirty(mat);
+                oil[c] = mat;
+            }
+            var stains = new List<(Vector3 pos, float size, float yaw)>
+            {
+                (new Vector3(LaneX + 0.1f, 0.016f, 1.6f), 1.7f, 10f),
+                (new Vector3(LaneX - 0.2f, 0.016f, -0.6f), 1.1f, 75f),
+                (new Vector3((PitMin.x + PitMax.x) * 0.5f + 1.2f, 0.07f, PitMax.y + 0.4f), 1.2f, 140f),
+                (new Vector3(21.8f + 2.0f, 0.02f, -12.2f), 1.4f, 30f),
+                (new Vector3(21.8f + 2.0f, 0.02f, -15.5f), 1.2f, 200f),
+                (new Vector3(LaneX + 0.6f, 0.016f, -30.5f), 0.9f, 300f),
+                (new Vector3(-7.4f, 0.016f, -24f), 1.0f, 60f),
+            };
+            for (int i = 0; i < QueueSlots; i++)
+                stains.Add((new Vector3(LaneX + (i % 2 == 0 ? 0.15f : -0.2f), 0.016f, EntryZ - 3.5f - i * QueueSpacing + 1.3f), 1.3f + (i % 3) * 0.2f, i * 67f));
+            for (int i = 0; i < stains.Count; i++)
+            {
+                var (pos, size, yaw) = stains[i];
+                var q = Quad($"OilStain_{i}", root, pos, new Vector2(size, size), 0f, oil[i % 4]);
+                q.transform.rotation = Quaternion.Euler(90f, yaw, 0f);
+            }
+
+            // Sandbag nest on the east verge of the approach, open to the north, facing arriving traffic.
+            var sandbag = Flat("M_Sandbag_Burlap", Hex("#6A604E"), 0.08f);
+            var nest = new GameObject("SandbagNest").transform;
+            nest.SetParent(root, false);
+            var rng = new System.Random(4411);
+            void Bag(Vector3 at, float yaw)
+            {
+                var b = Cylinder("Sandbag", nest, at, new Vector3(0.2f, 0.3f, 0.36f), sandbag);
+                b.transform.rotation = Quaternion.Euler(0f, yaw + (float)(rng.NextDouble() * 10 - 5), 90f);
+            }
+            for (int layer = 0; layer < 3; layer++)
+            {
+                float y = 0.1f + layer * 0.18f, shift = layer % 2 == 0 ? 0f : 0.28f;
+                int front = layer == 2 ? 3 : 4;
+                for (int k = 0; k < front; k++) Bag(new Vector3(6.35f + shift + k * 0.56f, y, -14.0f), 0f);
+                for (int k = 0; k < 2; k++)
+                {
+                    Bag(new Vector3(6.05f, y, -13.55f + shift * 0.5f + k * 0.56f), 90f);
+                    Bag(new Vector3(8.55f, y, -13.55f + shift * 0.5f + k * 0.56f), 90f);
+                }
+            }
+
+            // Pallets stacked behind the impound, against the detention block.
+            var palletWood = Flat("M_PalletWood", Hex("#7A6A52"), 0.12f);
+            for (int p = 0; p < 4; p++)
+            {
+                var pallet = new GameObject($"Pallet_{p}").transform;
+                pallet.SetParent(root, false);
+                pallet.SetPositionAndRotation(new Vector3(14.6f, p * 0.145f, -19.6f), Quaternion.Euler(0f, (p % 2) * 4f - 2f, 0f));
+                Box("Deck", pallet, new Vector3(0f, 0.13f, 0f), new Vector3(1.2f, 0.022f, 0.8f), palletWood);
+                Box("Base", pallet, new Vector3(0f, 0.011f, 0f), new Vector3(1.2f, 0.022f, 0.8f), palletWood);
+                foreach (float rz in new[] { -0.34f, 0f, 0.34f })
+                    Box("Runner", pallet, new Vector3(0f, 0.07f, rz), new Vector3(1.2f, 0.1f, 0.1f), palletWood);
+            }
+
+            // Fire drum in the guard house alley: a rusted drum with a glowing bed of coals, smoke, and a warm light
+            // that flickers (the mood dims it by day; the drum's light is one of the post's night lights).
+            var drumAt = new Vector3(-18.7f, 0f, -11.25f);
+            var drum = new GameObject("FireDrum").transform;
+            drum.SetParent(root, false);
+            drum.position = drumAt;
+            Cylinder("Drum", drum, Vector3.up * 0.45f, new Vector3(0.58f, 0.45f, 0.58f), m.Rust);
+            Cylinder("Coals", drum, Vector3.up * 0.84f, new Vector3(0.5f, 0.01f, 0.5f), m.BoothGlow);
+            BuildChimneySmoke(drum, Vector3.up * 0.95f);
+            var fire = new GameObject("FireLight").AddComponent<Light>();
+            fire.transform.SetParent(drum, false);
+            fire.transform.position = drumAt + Vector3.up * 1.3f;
+            fire.type = LightType.Point;
+            fire.color = new Color(1f, 0.55f, 0.24f);
+            fire.intensity = 2.2f;
+            fire.range = 4.5f;
+            fire.shadows = LightShadows.None;
+            fire.gameObject.AddComponent<LampFlicker>();
         }
 
         /// <summary>
