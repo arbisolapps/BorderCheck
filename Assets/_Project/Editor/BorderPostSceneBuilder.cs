@@ -334,7 +334,7 @@ namespace BorderCheck.EditorTools
                 DrumBlue = Flat("M_Drum_Blue", Hex("#2C5775"), 0.35f),
                 DrumRed = Flat("M_Drum_Red", Hex("#8C322A"), 0.35f),
                 DrumYellow = Flat("M_Drum_Yellow", Hex("#B88928"), 0.35f),
-                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.68f, 0.74f, 0.84f, 0.2f), RainLook.StreakTexture()),
+                Rain = RainLook.RainMaterial(MatRoot),
                 Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
                 BoothPlate = Tex("M_Sign_BoothPlate", "T_BoothPlate", Color.white, 0.6f),
                 StopSign = Tex("M_Sign_Stop", "T_StopSign", Color.white, 0.45f, alphaClip: true),

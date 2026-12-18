@@ -111,6 +111,31 @@ namespace BorderCheck.EditorTools
             return mesh;
         }
 
+        /// <summary>
+        /// The near rain's material: streak texture on the lit rain shader, so drops glow in headlight beams and under
+        /// lamps. Created if missing, otherwise brought back to these settings.
+        /// </summary>
+        public static Material RainMaterial(string matRoot)
+        {
+            var path = $"{matRoot}/M_Rain.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("BorderCheck/RainLit"));
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shader = Shader.Find("BorderCheck/RainLit");
+            m.SetTexture("_BaseMap", StreakTexture());
+            m.SetColor("_BaseColor", new Color(0.68f, 0.74f, 0.84f, 0.2f));
+            m.SetFloat("_AmbientScale", 1f);
+            m.SetFloat("_LightGain", 1.5f);
+            m.SetFloat("_ForwardScatter", 2f);
+            m.renderQueue = 3000;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         private static byte To8(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);
 
         private static Texture2D Write(string path, int w, int h, Color32[] px, TextureWrapMode wrap)
