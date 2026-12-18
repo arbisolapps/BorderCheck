@@ -2139,8 +2139,15 @@ namespace BorderCheck.EditorTools
             arrest.AddRange(ArcPoints("P_ToImpound", yardX + 5.5f, -5f, 5.5f, 180f, 240f, 3, skipFirst: true));
             qp.Arrest = Path(parent, "Waypoints_Arrest", arrest.ToArray());
 
-            var pitArrest = new System.Collections.Generic.List<(string, Vector3)> { ("P0_PullForward", new Vector3(pit.x, 0f, pit.y + 1.3f)) };
-            pitArrest.AddRange(ArcPoints("P_UTurn", pit.x + 3f, pit.y + 2.8f, 3f, 180f, 0f, 4));
+            // Pull forward off the pit, U-turn right (radius 2.8, low enough that a long nose clears the power pole at
+            // (9.3, 16); 10 arc points so the spline keeps a true circle), then drop to the yard leg.
+            var pitArrest = new System.Collections.Generic.List<(string, Vector3)>
+            {
+                ("P0_PullForward", new Vector3(pit.x, 0f, pit.y + 1.3f)),
+                ("P1_TurnIn", new Vector3(pit.x, 0f, pit.y + 2f)),
+            };
+            pitArrest.AddRange(ArcPoints("P_UTurn", pit.x + 2.8f, pit.y + 2f, 2.8f, 180f, 0f, 10, skipFirst: true));
+            pitArrest.Add(("P_Down", new Vector3(pit.x + 5.6f, 0f, pit.y - 1f)));
             pitArrest.AddRange(southLeg);
             pitArrest.AddRange(ArcPoints("P_ToImpound", yardX + 5.5f, -5f, 5.5f, 180f, 240f, 3, skipFirst: true));
             qp.PitArrest = Path(parent, "Waypoints_PitArrest", pitArrest.ToArray());

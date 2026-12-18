@@ -5047,7 +5047,7 @@ MonoBehaviour:
   - {fileID: 6530231662066766644}
   - {fileID: 1334297358110165944}
   wheelRadius: 0.44128156
-  maxSteer: 40
+  maxSteer: 52
 --- !u!1 &7362342826672401696
 GameObject:
   m_ObjectHideFlags: 0

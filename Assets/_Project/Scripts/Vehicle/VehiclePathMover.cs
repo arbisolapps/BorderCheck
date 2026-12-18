@@ -38,8 +38,10 @@ namespace BorderCheck.Vehicle
         [Header("Wheels (Optional)")]
         [SerializeField] private Transform[] wheelMeshes;
         [SerializeField] private float wheelRadius = 0.35f;
-        [Tooltip("Largest front-wheel angle shown, degrees. The yard's tight pit manoeuvres need about 40 on a saloon.")]
-        [SerializeField] private float maxSteer = 40f;
+        [Tooltip("Largest front-wheel angle shown, degrees. The U-turn out of the pit to the impound needs about 45 on a " +
+                 "saloon and 52 on the GAZ (the yard is boxed in by the staff trailer and a power pole); below that the " +
+                 "wheels would lag the turn and the front would look to slide.")]
+        [SerializeField] private float maxSteer = 52f;
 
         public float CurrentSpeed { get; private set; }
         public bool IsMoving { get; private set; }

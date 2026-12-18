@@ -342,7 +342,11 @@ namespace BorderCheck.Shift
             InspectionTorch.Instance?.Set(TorchMode.Off);
             ui.OpenPapers(DocumentsView.Page.Registration, CarSpot.Pit);
             yield return new WaitForSeconds(0.4f);
-            ui.Documents.Slam(t.Expected);
+            // Test switch -pitverdict approve|deny|arrest drives a chosen way out of the pit (exit, turn back, impound).
+            var verdict = LaunchArgs.TryGet("-pitverdict", out var forced) && Enum.TryParse(forced, true, out InspectionDecision chosen)
+                ? chosen : t.Expected;
+            if (verdict != t.Expected) Log($"pit verdict forced to {verdict} (expected {t.Expected})");
+            ui.Documents.Slam(verdict);
             yield return new WaitForSeconds(MotionTokens.StampDrop + MotionTokens.StampHold + 0.4f);
             yield return Shot("pit_verdict");
             // Climb out as the player would and check the view comes back level, not left staring at the sky.
