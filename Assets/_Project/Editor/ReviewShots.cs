@@ -79,6 +79,14 @@ namespace BorderCheck.EditorTools
             Debug.Log(sb.ToString());
         }
 
+        /// <summary>Edit mode runs no OnEnable, so the cars re-apply their look by hand after the wetness changes.</summary>
+        private static void SetCarWetness(System.Collections.Generic.List<GameObject> cars, float wetness)
+        {
+            VehicleAppearance.SetWetness(wetness);
+            foreach (var car in cars)
+                if (car != null && car.TryGetComponent<VehicleAppearance>(out var look)) look.Apply(look.Current);
+        }
+
         [MenuItem("BorderCheck/Capture Review Shots")]
         public static void Capture()
         {
@@ -185,6 +193,31 @@ namespace BorderCheck.EditorTools
                         Snap($"{file}_officer", boothPos, boothLook);
                         Snap($"{file}_lane", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-1.0f, 2.0f, 2f));
                         Snap($"{file}_queue", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f));
+                        if (mood == ShiftMood.GoldenHour || mood == ShiftMood.NightStorm)
+                        {
+                            // Rain on the cars, dry then wet from the same spots: the stop car's bonnet and driver's
+                            // window, and the GAZ cab in the queue.
+                            foreach (float wet in new[] { 0f, 1f })
+                            {
+                                SetCarWetness(spawned, wet);
+                                string tag = wet > 0f ? "wet" : "dry";
+                                Snap($"{file}_{tag}_bonnet", new Vector3(3.3f, 1.55f, 3.4f), new Vector3(2.0f, 0.85f, 1.4f));
+                                Snap($"{file}_{tag}_window", new Vector3(0.6f, 1.4f, 0.6f), new Vector3(1.25f, 1.15f, 0.05f));
+                                Snap($"{file}_{tag}_gaz", new Vector3(4.2f, 1.7f, -11.0f), new Vector3(2.0f, 1.1f, -13.0f));
+                            }
+                            SetCarWetness(spawned, 0f);
+
+                            // The rain round the camera (distant sheet and ripples; the near drops follow the game
+                            // camera and are not simulated here), from the road looking at the booth and up the lane.
+                            var weather = Object.FindAnyObjectByType<WeatherController>();
+                            if (weather != null)
+                            {
+                                var from = new Vector3(4.6f, 1.65f, 5.5f);
+                                weather.PreviewRain(mood == ShiftMood.NightStorm ? Weather.Rain : Weather.Drizzle, from);
+                                Snap($"{file}_rain_lane", from, new Vector3(1.0f, 0.6f, -6f));
+                                weather.PreviewRain(Weather.Dry, from);
+                            }
+                        }
                         if (mood == ShiftMood.Dusk || mood == ShiftMood.NightStorm)
                         {
                             // Low tier phones render without post-processing: the lighting alone must keep cars readable.

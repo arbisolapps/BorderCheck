@@ -160,6 +160,20 @@ namespace BorderCheck.EditorTools
             weather.transform.SetParent(managers.transform);
             var weatherSo = new SerializedObject(weather);
             weatherSo.FindProperty("rain").objectReferenceValue = rain;
+            var follow = new GameObject("RainAroundCamera").transform;
+            follow.SetParent(weather.transform, false);
+            weatherSo.FindProperty("followCamera").objectReferenceValue = follow;
+            weatherSo.FindProperty("rainSheet").objectReferenceValue = BuildRainSheet(follow);
+            weatherSo.FindProperty("sheetIntensity").vector2Value = new Vector2(0.5f, 0.7f);
+            weatherSo.FindProperty("rippleRate").vector2Value = new Vector2(110f, 300f);
+            weatherSo.FindProperty("rippleReach").floatValue = 5f;
+            weatherSo.FindProperty("ripples").objectReferenceValue = BuildRipples(follow);
+            // No ripples over the open pit (they would float over the hole, seen from below) or under the booth canopy.
+            var exclusions = weatherSo.FindProperty("rippleExclusions");
+            var (cx0, cx1, cz0, cz1, _) = CanopyRect();
+            exclusions.arraySize = 2;
+            exclusions.GetArrayElementAtIndex(0).vector4Value = new Vector4(PitMin.x - 0.4f, PitMin.y - 0.4f, PitMax.x + 0.4f, PitMax.y + 0.4f);
+            exclusions.GetArrayElementAtIndex(1).vector4Value = new Vector4(cx0, cz0, cx1, cz1);
             WireWetGround(weatherSo, environment.transform);
             weatherSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -320,7 +334,7 @@ namespace BorderCheck.EditorTools
                 DrumBlue = Flat("M_Drum_Blue", Hex("#2C5775"), 0.35f),
                 DrumRed = Flat("M_Drum_Red", Hex("#8C322A"), 0.35f),
                 DrumYellow = Flat("M_Drum_Yellow", Hex("#B88928"), 0.35f),
-                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.68f, 0.74f, 0.84f, 0.2f), null),
+                Rain = Transparent("M_Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.68f, 0.74f, 0.84f, 0.2f), RainLook.StreakTexture()),
                 Hazard = Tex("M_HazardStripes", "T_HazardStripes", Color.white, 0.3f),
                 BoothPlate = Tex("M_Sign_BoothPlate", "T_BoothPlate", Color.white, 0.6f),
                 StopSign = Tex("M_Sign_Stop", "T_StopSign", Color.white, 0.45f, alphaClip: true),
@@ -1873,10 +1887,11 @@ namespace BorderCheck.EditorTools
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.8f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.011f);
+            // Varied width and strength, so the drops read as rain at different distances, not a grid of lines.
+            main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f);
             main.maxParticles = 900;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 1f, 1f, 0.55f), Color.white);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 1f, 1f, 0.3f), new Color(1f, 1f, 1f, 0.85f));
             var emission = ps.emission;
             emission.rateOverTime = 1100f;
             var shape = ps.shape;
@@ -1895,6 +1910,80 @@ namespace BorderCheck.EditorTools
             r.sharedMaterial = m.Rain;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+            return ps;
+        }
+
+        /// <summary>
+        /// The distant rain: a 14 m-radius, 18 m-tall cylinder of scrolling streaks round the camera (the weather keeps
+        /// it there and sets its strength). Medium tier and up.
+        /// </summary>
+        private static Renderer BuildRainSheet(Transform follow)
+        {
+            var go = new GameObject("RainSheet", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(follow, false);
+            go.transform.localPosition = new Vector3(0f, -4f, 0f);
+            go.transform.localScale = new Vector3(14f, 18f, 14f);
+            go.GetComponent<MeshFilter>().sharedMesh = RainLook.CylinderMesh();
+            var path = $"{MatRoot}/M_RainSheet.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("BorderCheck/RainSheet"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.shader = Shader.Find("BorderCheck/RainSheet");
+            m.SetTexture("_BaseMap", RainLook.SheetTexture());
+            m.SetFloat("_Intensity", 0f);
+            m.SetFloat("_Speed", 1.6f);
+            EditorUtility.SetDirty(m);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.lightProbeUsage = LightProbeUsage.Off;
+            r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            r.enabled = false;
+            go.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+            return r;
+        }
+
+        /// <summary>
+        /// Raindrop ripples: rings that open and fade on the ground round the camera (the weather keeps the emitter
+        /// there, 1 cm above the apron slabs, and removes any that land over the pit). Medium tier and up.
+        /// </summary>
+        private static ParticleSystem BuildRipples(Transform follow)
+        {
+            var go = new GameObject("RainRipples");
+            go.transform.SetParent(follow, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.75f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+            main.maxParticles = 280;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 1f, 1f, 0.35f), new Color(1f, 1f, 1f, 0.7f));
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(14f, 0f, 14f);
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.15f, 1f, 1f));
+            var colour = ps.colorOverLifetime;
+            colour.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.6f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            colour.color = fade;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
+            r.sharedMaterial = Transparent("M_RainRipple", "Universal Render Pipeline/Particles/Unlit", new Color(0.75f, 0.8f, 0.88f, 0.9f), RainLook.RingTexture());
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            go.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             return ps;
         }
 

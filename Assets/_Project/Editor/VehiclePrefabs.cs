@@ -443,6 +443,10 @@ namespace BorderCheck.EditorTools
             m.SetFloat("_DetailAlbedoMapScale", paint ? 0.6f : 1f);
             SetKeyword(m, "_DETAIL_SCALED", paint);
             SetKeyword(m, "_DETAIL_MULX2", false);
+            // Rain beads on the paint: the detail normal (sampled anyway with the grime), flat until VehicleAppearance
+            // raises its strength per car in the wet.
+            m.SetTexture("_DetailNormalMap", paint ? WetLook.DropletNormal() : null);
+            m.SetFloat("_DetailNormalMapScale", 0f);
             EditorUtility.SetDirty(m);
         }
 
@@ -452,6 +456,11 @@ namespace BorderCheck.EditorTools
             m.SetColor("_BaseColor", new Color(0.12f, 0.15f, 0.17f, 0.35f));
             m.SetFloat("_Smoothness", 0.9f);
             m.SetFloat("_Metallic", 0f);
+            // Rain beads on the windows: flat until VehicleAppearance raises the strength per car in the wet.
+            m.SetTexture("_BumpMap", WetLook.DropletNormal());
+            m.SetTextureScale("_BaseMap", WetLook.GlassTiling);
+            m.SetFloat("_BumpScale", 0f);
+            m.EnableKeyword("_NORMALMAP");
             UrpSurface.Transparent(m, UrpSurface.Blend.Alpha, preserveSpecular: true, queueOffset: 0);
             m.SetShaderPassEnabled("ShadowCaster", false);
             EditorUtility.SetDirty(m);

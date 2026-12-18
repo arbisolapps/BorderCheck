@@ -23,6 +23,8 @@ namespace BorderCheck.World
     /// </summary>
     public class WeatherController : MonoBehaviour
     {
+        private static readonly int GlobalWetnessId = Shader.PropertyToID("_GlobalWetness");
+
         [SerializeField] private ParticleSystem rain;
         [Tooltip("Relative chance of each weather when no mood sets one: dry, drizzle, rain.")]
         [SerializeField] private Vector3 weights = new Vector3(0.4f, 0.3f, 0.3f);
@@ -30,6 +32,22 @@ namespace BorderCheck.World
         [SerializeField] private float drizzleRate = 320f;
         [Tooltip("Fog density multiplier per weather: dry, drizzle, rain.")]
         [SerializeField] private Vector3 fogScale = new Vector3(0.85f, 1f, 1.2f);
+
+        [Header("Distant rain and ripples (Medium tier and up)")]
+        [Tooltip("Kept under the camera every frame; carries the rain sheet and the ripple emitter.")]
+        [SerializeField] private Transform followCamera;
+        [Tooltip("The cylinder of scrolling streaks round the camera.")]
+        [SerializeField] private Renderer rainSheet;
+        [Tooltip("Strength of the rain sheet: drizzle, rain.")]
+        [SerializeField] private Vector2 sheetIntensity = new Vector2(0.5f, 0.7f);
+        [Tooltip("Raindrop rings on the ground round the camera.")]
+        [SerializeField] private ParticleSystem ripples;
+        [Tooltip("Ripples per second round the camera: drizzle, rain.")]
+        [SerializeField] private Vector2 rippleRate = new Vector2(110f, 300f);
+        [Tooltip("Half the side of the square round the camera that gets ripples, in metres.")]
+        [SerializeField] private float rippleReach = 5f;
+        [Tooltip("Ground rectangles (x0, z0, x1, z1) that never get ripples: the pit, ground under roofs.")]
+        [SerializeField] private Vector4[] rippleExclusions;
 
         [Header("Wet ground")]
         [Tooltip("Ground renderers (road, aprons, island) that get wet when it rains.")]
@@ -49,7 +67,13 @@ namespace BorderCheck.World
         private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
         private static readonly int DetailNormalScaleId = Shader.PropertyToID("_DetailNormalMapScale");
 
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
+
         private float _baseFogDensity;
+        private float _rippleDebt;
+        private MaterialPropertyBlock _rainBlock;
+        private Transform _camera;
         private bool _hasBaseFog;
         private bool _hasWeather;
         private Material[][] _dryMaterials;
@@ -97,17 +121,126 @@ namespace BorderCheck.World
                 _ => fogScale.z,
             };
 
+            ApplyRainExtras(weather);
             if (rain != null)
             {
                 var emission = rain.emission;
-                emission.rateOverTime = weather == Weather.Rain ? rainRate : drizzleRate;
+                // Low-tier phones get about a third of the drops (DeviceQuality's particle cut would be undone here).
+                float tierScale = BorderCheck.Core.DeviceQuality.Current == BorderCheck.Core.QualityTier.Low ? 0.35f : 1f;
+                emission.rateOverTime = (weather == Weather.Rain ? rainRate : drizzleRate) * tierScale;
                 if (weather == Weather.Dry)
                     rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 else if (!rain.isPlaying)
                     rain.Play(true);
             }
             if (Application.isPlaying) ApplyWetGround(weather);
+            // Cars bead up and gloss over in the wet; the global is there for any shader that wants it.
+            float wetness = weather switch { Weather.Dry => 0f, Weather.Drizzle => 0.6f, _ => 1f };
+            if (Application.isPlaying) BorderCheck.Vehicle.VehicleAppearance.SetWetness(wetness);
+            Shader.SetGlobalFloat(GlobalWetnessId, wetness);
             Debug.Log($"[BorderCheck] Weather: {weather}, fog {RenderSettings.fogDensity:F4}");
+        }
+
+        private void LateUpdate()
+        {
+            if (Current == Weather.Dry) return;
+            if (_camera == null)
+            {
+                var cam = Camera.main;
+                if (cam == null) return;
+                _camera = cam.transform;
+            }
+            Advance(_camera.position, Time.deltaTime);
+        }
+
+        /// <summary>
+        /// Keeps the rain sheet and the ripples round <paramref name="cameraPosition"/>, tints the rain from the mood's
+        /// fog (so night rain is dim, not white) and drops this frame's ripples. The review shots call it in edit mode.
+        /// </summary>
+        public void Advance(Vector3 cameraPosition, float deltaTime)
+        {
+            if (followCamera != null) followCamera.position = new Vector3(cameraPosition.x, 0f, cameraPosition.z);
+
+            // Rain catches the sky's light: a pale grey-blue lifted towards the fog colour of the mood.
+            Color fog = RenderSettings.fogColor;
+            Color tint = Color.Lerp(fog, new Color(0.78f, 0.82f, 0.88f), 0.45f) * Mathf.Lerp(0.55f, 1f, fog.grayscale * 1.6f);
+            _rainBlock ??= new MaterialPropertyBlock();
+            if (rainSheet != null && rainSheet.enabled && rainSheet.gameObject.activeInHierarchy)
+            {
+                rainSheet.GetPropertyBlock(_rainBlock);
+                _rainBlock.SetColor(ColorId, tint);
+                rainSheet.SetPropertyBlock(_rainBlock);
+            }
+
+            if (ripples == null || !ripples.gameObject.activeInHierarchy) return;
+            float rate = Current == Weather.Rain ? rippleRate.y : rippleRate.x;
+            _rippleDebt += rate * deltaTime;
+            var emit = new ParticleSystem.EmitParams();
+            for (; _rippleDebt >= 1f; _rippleDebt -= 1f)
+            {
+                var p = new Vector3(cameraPosition.x + UnityEngine.Random.Range(-rippleReach, rippleReach), 0f,
+                    cameraPosition.z + UnityEngine.Random.Range(-rippleReach, rippleReach));
+                if (!OpenGroundHeight(p, out float y)) continue;
+                emit.position = new Vector3(p.x, y + 0.01f, p.z);
+                ripples.Emit(emit, 1);
+            }
+            if (!Application.isPlaying) ripples.Simulate(deltaTime, true, false, false);
+        }
+
+        /// <summary>
+        /// Height of the open ground at <paramref name="p"/>: on a wet-ground surface (road, aprons, island), outside
+        /// the exclusions and not under a car. False where rain would not reach.
+        /// </summary>
+        private bool OpenGroundHeight(Vector3 p, out float y)
+        {
+            y = 0f;
+            if (rippleExclusions != null)
+                foreach (var r in rippleExclusions)
+                    if (p.x > r.x && p.x < r.z && p.z > r.y && p.z < r.w) return false;
+            if (BorderCheck.Vehicle.VehicleAppearance.AnyCovers(p)) return false;
+            bool found = false;
+            if (wetGround != null)
+                foreach (var g in wetGround)
+                {
+                    if (g == null) continue;
+                    var b = g.bounds;
+                    if (p.x < b.min.x || p.x > b.max.x || p.z < b.min.z || p.z > b.max.z) continue;
+                    y = found ? Mathf.Max(y, b.max.y) : b.max.y;
+                    found = true;
+                }
+            return found;
+        }
+
+        private void ApplyRainExtras(Weather weather)
+        {
+            bool wet = weather != Weather.Dry;
+            if (rainSheet != null)
+            {
+                rainSheet.enabled = wet;
+                _rainBlock ??= new MaterialPropertyBlock();
+                rainSheet.GetPropertyBlock(_rainBlock);
+                _rainBlock.SetFloat(IntensityId, weather == Weather.Rain ? sheetIntensity.y : sheetIntensity.x);
+                rainSheet.SetPropertyBlock(_rainBlock);
+            }
+            if (ripples != null)
+            {
+                if (wet && !ripples.isPlaying) ripples.Play(true);
+                if (!wet) ripples.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            _rippleDebt = 0f;
+        }
+
+        /// <summary>
+        /// Edit-mode preview for the review shots: shows the rain sheet and ripples for <paramref name="weather"/> round
+        /// the camera without touching the fog, the ground or the cars. Pass <see cref="Weather.Dry"/> to clear it.
+        /// </summary>
+        public void PreviewRain(Weather weather, Vector3 cameraPosition)
+        {
+            Current = weather;
+            ApplyRainExtras(weather);
+            if (weather == Weather.Dry) return;
+            for (int i = 0; i < 30; i++) Advance(cameraPosition, 1f / 30f);
+            Debug.Log($"[BorderCheck] Rain preview: {weather}, {(ripples != null ? ripples.particleCount : 0)} ripples");
         }
 
         private void ApplyWetGround(Weather weather)

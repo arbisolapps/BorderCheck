@@ -7,6 +7,8 @@ namespace BorderCheck.Vehicle
     /// Gives each spawned vehicle its own paint colour and wear condition without creating material instances
     /// (everything goes through <see cref="MaterialPropertyBlock"/>s, so it is safe on 2 GB devices).
     /// Imported vehicles change only their body-paint and tyre slots; glass, trim and lights keep their own look.
+    /// In the wet (<see cref="SetWetness"/>) the paint darkens a little, turns glossier and carries rain beads, and the
+    /// windows carry beads too (both from the droplet normal map the prefab builder puts on those materials).
     /// </summary>
     public class VehicleAppearance : MonoBehaviour
     {
@@ -40,6 +42,61 @@ namespace BorderCheck.Vehicle
         private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
         private static readonly int DetailScaleId = Shader.PropertyToID("_DetailAlbedoMapScale");
         private static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+        private static readonly int DetailNormalScaleId = Shader.PropertyToID("_DetailNormalMapScale");
+        private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
+
+        /// <summary>Bead strength at full wetness, paint and glass.</summary>
+        private const float PaintBeads = 1f, GlassBeads = 0.8f;
+
+        /// <summary>How wet every car is: 0 dry, 1 in steady rain. Set by the weather.</summary>
+        public static float Wetness { get; private set; }
+
+        private static event Action WetnessChanged;
+
+        private static readonly System.Collections.Generic.List<VehicleAppearance> Active = new System.Collections.Generic.List<VehicleAppearance>();
+        private Bounds _localFootprint;
+        private bool _hasFootprint;
+
+        /// <summary>True when <paramref name="worldPoint"/> is on the ground under any active vehicle (no rain there).</summary>
+        public static bool AnyCovers(Vector3 worldPoint)
+        {
+            foreach (var v in Active)
+                if (v != null && v.Covers(worldPoint)) return true;
+            return false;
+        }
+
+        private bool Covers(Vector3 worldPoint)
+        {
+            if (!_hasFootprint)
+            {
+                // The body's extent in the vehicle's own space, from its meshes (the headlight cones reach far ahead).
+                _hasFootprint = true;
+                bool any = false;
+                foreach (var f in GetComponentsInChildren<MeshFilter>())
+                {
+                    if (f.sharedMesh == null || f.name.StartsWith("HeadlightCone")) continue;
+                    var mb = f.sharedMesh.bounds;
+                    for (int c = 0; c < 8; c++)
+                    {
+                        var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
+                        var local = transform.InverseTransformPoint(f.transform.TransformPoint(corner));
+                        if (!any) { _localFootprint = new Bounds(local, Vector3.zero); any = true; }
+                        else _localFootprint.Encapsulate(local);
+                    }
+                }
+            }
+            var q = transform.InverseTransformPoint(worldPoint);
+            return q.x > _localFootprint.min.x && q.x < _localFootprint.max.x && q.z > _localFootprint.min.z && q.z < _localFootprint.max.z;
+        }
+
+        /// <summary>Wets or dries every car, including those already parked or queued.</summary>
+        public static void SetWetness(float wetness)
+        {
+            wetness = Mathf.Clamp01(wetness);
+            if (Mathf.Approximately(wetness, Wetness)) return;
+            Wetness = wetness;
+            WetnessChanged?.Invoke();
+        }
 
         private static readonly Color PrimerGrey = new Color(0.44f, 0.45f, 0.43f);
         private static readonly Color MudDry = new Color(0.70f, 0.62f, 0.50f);
@@ -97,10 +154,29 @@ namespace BorderCheck.Vehicle
         public int PrimerPanelCount => primerPanels?.Length ?? 0;
 
         private MaterialPropertyBlock _block;
+        private PaintSlot[] _glassSlots;
+        private bool _applied;
 
         private void Awake()
         {
             Apply(Roll(new System.Random(UnityEngine.Random.Range(int.MinValue, int.MaxValue))));
+        }
+
+        private void OnEnable()
+        {
+            WetnessChanged += Reapply;
+            Active.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            WetnessChanged -= Reapply;
+            Active.Remove(this);
+        }
+
+        private void Reapply()
+        {
+            if (_applied) Apply(Current);
         }
 
         /// <summary>A random look. Paint avoids the colours of the last few vehicles; half the beaters carry a
@@ -130,7 +206,9 @@ namespace BorderCheck.Vehicle
         public void Apply(Look look)
         {
             Current = look;
+            _applied = true;
             _block ??= new MaterialPropertyBlock();
+            float wet = Wetness;
 
             IsMuddy = look.Muddy;
             if (mudLayer != null)
@@ -153,7 +231,10 @@ namespace BorderCheck.Vehicle
             float grey = baseColour.r * 0.3f + baseColour.g * 0.59f + baseColour.b * 0.11f;
             Paint = Color.Lerp(baseColour, new Color(grey, grey, grey) * 1.12f, (1f - c) * 0.22f);
 
-            float smoothness = Mathf.Lerp(0.18f, 0.58f, c);
+            // Water darkens the paint a little and a film of it makes even chalky paint glossy.
+            float smoothness = Mathf.Lerp(Mathf.Lerp(0.18f, 0.58f, c), 0.8f, wet * 0.75f);
+            Color wetPaint = Paint * (1f - 0.1f * wet);
+            wetPaint.a = 1f;
             float grime = Mathf.Clamp01(Mathf.Lerp(1f, 0.3f, c) + (IsMuddy ? 0.15f : 0f));
             Transform primer = look.PrimerPanel >= 0 && look.PrimerPanel < PrimerPanelCount ? primerPanels[look.PrimerPanel] : null;
 
@@ -164,10 +245,11 @@ namespace BorderCheck.Vehicle
                     if (!Valid(slot)) continue;
                     bool isPrimer = primer != null && slot.renderer.transform.IsChildOf(primer);
                     slot.renderer.GetPropertyBlock(_block, slot.materialIndex);
-                    _block.SetColor(BaseColorId, isPrimer ? PrimerGrey : Paint);
-                    _block.SetFloat(SmoothnessId, isPrimer ? 0.1f : smoothness);
+                    _block.SetColor(BaseColorId, isPrimer ? PrimerGrey * (1f - 0.1f * wet) : wetPaint);
+                    _block.SetFloat(SmoothnessId, isPrimer ? Mathf.Lerp(0.1f, 0.55f, wet * 0.75f) : smoothness);
                     _block.SetFloat(MetallicId, isPrimer ? 0f : look.Metallic);
                     _block.SetFloat(DetailScaleId, grime);
+                    _block.SetFloat(DetailNormalScaleId, wet * PaintBeads);
                     slot.renderer.SetPropertyBlock(_block, slot.materialIndex);
                 }
             }
@@ -188,6 +270,15 @@ namespace BorderCheck.Vehicle
                 }
             }
 
+            _glassSlots ??= FindGlassSlots();
+            foreach (var slot in _glassSlots)
+            {
+                if (!Valid(slot)) continue;
+                slot.renderer.GetPropertyBlock(_block, slot.materialIndex);
+                _block.SetFloat(BumpScaleId, wet * GlassBeads);
+                slot.renderer.SetPropertyBlock(_block, slot.materialIndex);
+            }
+
             if (paintedRenderers != null)
             {
                 foreach (var r in paintedRenderers)
@@ -199,6 +290,20 @@ namespace BorderCheck.Vehicle
                     r.SetPropertyBlock(_block);
                 }
             }
+        }
+
+        /// <summary>The window slots: every slot using the shared vehicle glass material.</summary>
+        private PaintSlot[] FindGlassSlots()
+        {
+            var found = new System.Collections.Generic.List<PaintSlot>();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].name.StartsWith("M_Veh_Glass"))
+                        found.Add(new PaintSlot { renderer = r, materialIndex = i });
+            }
+            return found.ToArray();
         }
 
         private static bool Valid(PaintSlot slot) =>

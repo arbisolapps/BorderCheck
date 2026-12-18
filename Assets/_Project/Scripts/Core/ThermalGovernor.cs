@@ -82,8 +82,22 @@ namespace BorderCheck.Core
             PanelCovering = false;
         }
 
+        /// <summary>Test switch <c>-uncapped</c>: the governor never steps down, so frame rates show the real cost.</summary>
+        private static readonly bool Uncapped = LaunchArgs.Has("-uncapped");
+
         private void Update()
         {
+            if (Uncapped)
+            {
+                if (_appliedFps != _baseFrameRate) Application.targetFrameRate = _appliedFps = _baseFrameRate;
+                if (Time.unscaledTime >= _nextPoll)
+                {
+                    // Still read and log the heat, so a run can be lined up with it; nothing is changed.
+                    _nextPoll = Time.unscaledTime + PollSeconds * 5f;
+                    LogHeat();
+                }
+                return;
+            }
             if (Time.unscaledTime >= _nextPoll)
             {
                 _nextPoll = Time.unscaledTime + PollSeconds;
@@ -95,6 +109,23 @@ namespace BorderCheck.Core
                 _appliedFps = fps;
                 Application.targetFrameRate = fps;
             }
+        }
+
+        private void LogHeat()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR && BORDERCHECK_ANDROID_JNI
+            if (_power == null) return;
+            try
+            {
+                int status = _power.Call<int>("getCurrentThermalStatus");
+                float headroom = AndroidSdk >= 30 ? _power.Call<float>("getThermalHeadroom", ForecastSeconds) : float.NaN;
+                Debug.Log($"[BorderCheck] Thermal (uncapped run): status {status}, headroom {headroom:F2}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[BorderCheck] Thermal reading failed: {e.Message}");
+            }
+#endif
         }
 
         private static int LevelFor(int status, float headroom, float band)
