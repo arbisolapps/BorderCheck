@@ -94,7 +94,10 @@ namespace BorderCheck.Vehicle
             if (_animator == null) _animator = _driver.AddComponent<Animator>();
             _animator.runtimeAnimatorController = _roster.seated;
             _animator.applyRootMotion = false;
-            _animator.cullingMode = AnimatorCullingMode.CullCompletely;
+            // Always animate: the driver is spawned at the barrier, often out of view. With CullCompletely a model that
+            // has never been visible is never posed, so its skinned bounds stay invalid and it is never drawn, even up
+            // close. Only the few featured cars carry a full driver, so keeping them animated is cheap.
+            _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             _look = _driver.AddComponent<DriverLook>();
             Place(_driver.transform, _animator, transform.TransformPoint(headLocal), transform.rotation);
             _settle = 2;
