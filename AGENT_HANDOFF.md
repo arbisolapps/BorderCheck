@@ -29,6 +29,31 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   - `Tools/Dev/path_check.py`: the `OBSTACLES` list, with the east yard re-measured 2026-12-18. "Trailer" and "Hedgehog" in it are real (`StaffTrailer`, `Defences`).
   - To measure props, use a temporary editor probe that logs `Renderer.bounds` per object. Delete it afterwards.
 
+### NOW — unattended night run (2026-12-19, laptop). Plan and decisions: `docs/PLAN_NIGHT_2026-12-19.md`
+- Restart steps after a usage-limit stop or a reset:
+  1. Read the plan file and this section.
+  2. Run `git log --oneline -10` to see which batches are committed.
+  3. Unity must be open in Edit Mode. If a "scene modified externally" dialog is up, choose Reload.
+  4. Carry on with the first batch that is not committed.
+- The usage limit resets at about 06:20 local, and a wake-up is scheduled just after that. The run stops if the laptop sleeps (lid closed), Unity closes, or this app quits.
+
+### Queue — user requests 2026-12-19 (laptop; scope decided: all, see the plan file)
+- In progress, uncommitted on the laptop: car sizes in `drive_sim.py` measured from the prefabs. Prop moves were found in the simulator: PowerPole_1 to z 16.8, SafetyCone_4 to (5.0, 8.2), SafetyCone_1 and NewStateFlag +0.8 x, shrub_02_13 out from under the trailer, PitTurnBack swingZ 1.8 to 0. These are on hold until the east-yard building overlap below is fixed, because the trailer bounds the U-turn.
+- Found by the probe: StaffTrailer (x 16.2-19.0, z 10.6-18.4) and DetentionBlock (x 16.7-30.3, z 12.6-18.6) both overlap CustomsOffice (x 18.0-26.4, z 0.8-18.2).
+- User list:
+  - rain looks like a clear circle near the camera with a heavy wall beyond (near box 16x14 m, sheet cylinder);
+  - the car leaves while the player is still in the window close-up;
+  - a guard house to rest in at shift end;
+  - a proper viewing spot at the pit;
+  - interior inspection;
+  - meaningful cargo with hidden items;
+  - free-aim torch and UV, with UV finding hidden spots (door panels, under seats);
+  - contraband hidden under engine parts, not boxes in plain view;
+  - an optional body-search booth;
+  - more buildings on the empty west side, and barriers on both sides of the road;
+  - the far road differs from the near road in texture and colour;
+  - name boards on the buildings.
+
 ### Later (agreed order once the U-turn is settled)
 1. **Milestone C plan** (the 6-pillar upgrade system, section 3C). This is big work: write a plan file first, no code. Open questions for the user:
    - Is today's approved look upgrade level 0, or must level 0 look worse? Recommended: today's look is level 0.

@@ -1,7 +1,6 @@
 """Steps VehiclePathMover's model (rear axle on the curve, body along the curve there, front swinging out) along
 each vehicle path as BorderPostSceneBuilder lays it out, for every car size. Reports the front-wheel angle needed,
-the body's closest approach to the obstacles in path_check.py (car sizes are approximate: compare paths against
-each other, not against zero) and where and how square the car stops.
+the body's closest approach to the obstacles in path_check.py (car sizes are measured from the prefabs) and where and how square the car stops.
 Usage: python drive_sim.py   (edit PATHS below to match the builder)."""
 import math
 import os
@@ -11,9 +10,11 @@ import path_check as pc
 
 arc = pc.arc
 OBS = {k: v for k, v in pc.OBSTACLES.items() if k != "Pit"}  # cars drive over the pit
-# name: (front axle z, rear axle z, half width, front overhang past the axle, rear overhang)
-CARS = {"Saloon": (1.33, -1.33, 0.88, 0.95, 1.0), "Ukrainer": (1.07, -1.07, 0.80, 0.75, 0.8),
-        "Shvan": (1.57, -1.57, 0.95, 0.6, 0.8), "Flatbed": (1.58, -1.58, 0.95, 0.9, 1.1), "Gaz": (1.71, -1.71, 1.15, 1.3, 1.6)}
+# name: (front axle z, rear axle z, half width, front overhang past the axle, rear overhang). Measured 2026-12-19 from
+# the prefabs: wheel pivots for the axles, renderer bounds above 0.15 m (mirrors included, ground shadow excluded).
+CARS = {"Saloon": (1.33, -1.33, 0.93, 1.07, 1.30), "Riverside": (1.33, -1.33, 0.95, 1.13, 1.12),
+        "Ukrainer": (1.07, -1.07, 0.75, 0.66, 0.95), "Shvan": (1.57, -1.57, 1.17, 0.67, 1.09),
+        "Flatbed": (1.58, -1.58, 1.00, 0.80, 1.31), "Gaz": (1.71, -1.71, 1.11, 0.77, 1.53)}
 
 
 def resample(c):
