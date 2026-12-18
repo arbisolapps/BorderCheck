@@ -23,10 +23,10 @@ namespace BorderCheck.EditorTools
             ("01_approach", new Vector3(2f, 1.5f, -24f), new Vector3(0.5f, 2.2f, 0f)),
             ("02_establishing", new Vector3(13f, 6.2f, -21f), new Vector3(0f, 1.6f, 2f)),
             // Hero first-person gameplay view: inside the Guard Booth looking over the desk & barrier button at the car under the CUSTOMS canopy.
-            ("03_booth_window", new Vector3(-1.62f, 1.58f, -0.15f), new Vector3(2.8f, 1.22f, 1.45f)),
+            ("03_booth_window", new Vector3(-3.22f, 1.58f, -0.15f), new Vector3(2.8f, 1.22f, 1.45f)),
             ("04_inbound_lane", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-1.0f, 2.0f, 2f)),
             ("05_kiosk_impound", new Vector3(3.2f, 1.8f, -22f), new Vector3(14f, 1f, -12f)),
-            ("06_booth_interior", new Vector3(-2.35f, 1.62f, -0.65f), new Vector3(1.8f, 1.05f, 0.45f)),
+            ("06_booth_interior", new Vector3(-3.95f, 1.62f, -0.65f), new Vector3(1.8f, 1.05f, 0.45f)),
             ("07_exit_watchtower", new Vector3(2f, 1.7f, -5f), new Vector3(-10f, 4.5f, 14f)),
             // Hero 3/4 establishing overview matching the approved concept render (clear of street-lamp poles).
             ("08_concept_angle", new Vector3(-7.2f, 7.2f, -18.5f), new Vector3(3.8f, 1.2f, 2.2f)),
@@ -34,6 +34,12 @@ namespace BorderCheck.EditorTools
             ("10_border_gate", new Vector3(2.4f, 1.7f, 4.5f), new Vector3(1.5f, 2.0f, 19f)),
             ("11_inspection_bay", new Vector3(3.2f, 2.3f, 2.8f), new Vector3(7.0f, 0.0f, 8.2f)),
             ("12_officer_island", new Vector3(-0.35f, 1.65f, 3.6f), new Vector3(2.2f, 1.1f, -3f)),
+            // Eye-level views from the four places the officer works round a stopped car, for judging room and clutter.
+            ("20_eye_window", new Vector3(-1.4f, 1.65f, -1.8f), new Vector3(2.4f, 1.1f, 1.2f)),
+            ("21_eye_bonnet", new Vector3(2.8f, 1.65f, 5.6f), new Vector3(1.4f, 0.9f, -1.5f)),
+            ("22_eye_boot", new Vector3(1.2f, 1.65f, -4.8f), new Vector3(2.6f, 1.0f, 2.6f)),
+            ("23_eye_apron", new Vector3(7.0f, 1.65f, -1.6f), new Vector3(0.5f, 1.2f, 0.9f)),
+            ("24_wide_post", new Vector3(10f, 4.6f, -11f), new Vector3(0.5f, 0.8f, 1.5f)),
         };
 
         /// <summary>Logs the world bounds of every placed Poly Haven model, to catch props that landed in the wrong spot.</summary>

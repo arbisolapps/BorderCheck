@@ -178,14 +178,14 @@ namespace BorderCheck.World
             }
         }
 
-        // Restrained, filmic grades: saturation at or below neutral (ACES already adds punch), a small black lift so
+        // Restrained, filmic grades on the Neutral tonemapper: saturation at or below neutral, a small black lift so
         // shadows never crush, cool shadows against warm practicals, and white balance doing the mood work instead of
         // saturation. All of it bakes into the colour-grading LUT, so it costs nothing per pixel on the phone.
         private static Grade GradeFor(ShiftMood mood) => mood switch
         {
             ShiftMood.Morning => new Grade(-10f, 14f, 0f, -3f, 0f, new Color(1f, 0.975f, 0.94f),
                 new Vector4(1f, 1f, 1f, 0.0015f), new Vector4(1f, 1f, 1f, 0f)),
-            ShiftMood.GoldenHour => new Grade(-4f, 12f, 0.12f, -8f, 2f, Color.white,
+            ShiftMood.GoldenHour => new Grade(-4f, 22f, -0.12f, -8f, 2f, Color.white,
                 new Vector4(0.99f, 1f, 1.012f, 0.002f), new Vector4(1.015f, 1f, 0.985f, 0f)),
             ShiftMood.Dusk => new Grade(-8f, 10f, 0.28f, -2f, 0f, Color.white,
                 new Vector4(0.99f, 1f, 1.012f, 0.003f), new Vector4(1.01f, 1f, 0.99f, 0f)),

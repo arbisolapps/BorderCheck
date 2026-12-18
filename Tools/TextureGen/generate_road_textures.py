@@ -1,14 +1,14 @@
 """Road surface textures for BorderCheck.
 
 Writes, into the output directory given as the first argument:
-  T_RoadMacro_A/B/C.png         RGBA 1024x2048, one 11.5 m x 20 m road tile. RGB is the large-scale layout
+  T_RoadMacro_A/B/C.png         RGBA 1024x2048, one 13.5 m x 20 m road tile. RGB is the large-scale layout
                                 (worn wheel tracks, repair patches, tar-sealed cracks, potholes, crumbling edges,
                                 faded centre dashes). Alpha is smoothness: wet ruts and puddles high, dusty edges low.
   T_RoadMacro_A/B/C_Normal.png  Matching tangent-space normal maps (OpenGL, green up) from the layout height.
   T_AsphaltDetail.png           Asphalt025C colour re-centred on mid grey, used as a x2 detail map on top of the layout.
 
-The tile is mapped u = across the road (x -7.5 .. 4 m), v = along it (z). Lanes: outbound driving line x -5.7,
-centre line x -3.9, inbound driving line x 2.0. Every tile has a sealed transverse joint at v = 0 so tiles of
+The tile is mapped u = across the road (x -9.5 .. 4 m), v = along it (z). Lanes: outbound driving line x -7.7,
+centre line x -5.9, inbound driving line x 2.0 (the builder's WestShift moved the outbound side 2 m west). Every tile has a sealed transverse joint at v = 0 so tiles of
 different variants meet without a visible seam.
 
 Run: python -I -X utf8 generate_road_textures.py <out_dir> <asphalt025c_color.jpg>
@@ -21,8 +21,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1024, 2048
-ROAD_W, ROAD_L = 11.5, 20.0
-X0 = -7.5
+ROAD_W, ROAD_L = 13.5, 20.0
+X0 = -9.5
+OUT_X, IN_X, ISLAND_X, CENTRE_LINE_X = -7.7, 2.0, -2.8, -5.9
 PX_X = W / ROAD_W          # pixels per metre across
 PX_Z = H / ROAD_L          # pixels per metre along
 
@@ -137,7 +138,7 @@ def make_variant(name, seed, out):
 
     # Wheel tracks: polished, slightly sunken ruts that hold water; oily strip between them.
     rut_vary = 0.75 + 0.5 * noise(rng, 1, 6, 2)
-    for centre in (-5.7, 2.0):
+    for centre in (OUT_X, IN_X):
         tracks, oil = lane_profile(X, centre)
         tracks = tracks * rut_vary
         col *= (1.0 - 0.16 * tracks)[..., None]
@@ -161,7 +162,7 @@ def make_variant(name, seed, out):
     patch_any = np.zeros((H, W), np.float32)
     rim_any = np.zeros((H, W), np.float32)
     for _ in range(rng.integers(2, 5)):
-        lane = rng.choice([-5.7, 2.0, -1.8])
+        lane = rng.choice([OUT_X, IN_X, ISLAND_X])
         cx = u_of(lane + rng.uniform(-1.0, 1.0))
         cy = rng.uniform(0.12, 0.88) * H
         pw, ph = rng.uniform(0.9, 2.6) * PX_X, rng.uniform(1.0, 3.5) * PX_Z
@@ -189,7 +190,7 @@ def make_variant(name, seed, out):
 
     # Cracks: open ones are dark and sunken; a share of them is sealed with shiny tar.
     cracks = draw_crack_mask(rng, 7, 14, along_bias=0.6)
-    tracks_all = sum(lane_profile(X, c)[0] for c in (-5.7, 2.0))
+    tracks_all = sum(lane_profile(X, c)[0] for c in (OUT_X, IN_X))
     alligator = draw_crack_mask(rng, 0, 40, along_bias=0.0) * np.clip(tracks_all * 1.4, 0, 1)
     open_cr = np.clip(np.maximum(cracks * (noise(rng, 4, 8, 2) > 0.45), alligator), 0, 1) * (1 - patch_any)
     sealed = np.zeros((H, W), np.float32)
@@ -209,7 +210,7 @@ def make_variant(name, seed, out):
     # Potholes and puddles: water sits in ruts and low spots.
     holes = np.zeros((H, W), np.float32)
     for _ in range(rng.integers(1, 3)):
-        lane = rng.choice([-5.7, 2.0])
+        lane = rng.choice([OUT_X, IN_X])
         cx = u_of(lane + rng.choice([-0.8, 0.8]) + rng.normal(0, 0.2))
         cy = rng.uniform(0.15, 0.85) * H
         r = rng.uniform(0.12, 0.3)
@@ -229,7 +230,7 @@ def make_variant(name, seed, out):
     for k in range(5):
         z = 2.0 + 4.0 * k
         img = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(img).rectangle([u_of(-3.96), row_of(z + 1.0), u_of(-3.84), row_of(z - 1.0)], fill=255)
+        ImageDraw.Draw(img).rectangle([u_of(CENTRE_LINE_X - 0.06), row_of(z + 1.0), u_of(CENTRE_LINE_X + 0.06), row_of(z - 1.0)], fill=255)
         paint = np.maximum(paint, np.asarray(img, np.float32) / 255.0)
     wear = smooth(noise(rng, 30, 80, 3), 0.18, 0.42)
     paint = blur(paint, 0.6) * wear * (1 - open_cr) * (1 - sealed)

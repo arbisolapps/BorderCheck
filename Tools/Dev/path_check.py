@@ -59,8 +59,10 @@ LEG_X = 13.0
 PIT_T = math.degrees(2 * math.atan2(5.0, 7.9)); PIT_R = 7.9 / (2 * math.sin(math.radians(PIT_T)))
 SOUTH_LEG = [(LEG_X, 4.0), (LEG_X, -5.0)] + arc(LEG_X + 5.5, -5.0, 5.5, 180, 240, 3)[1:]
 OBSTACLES = {  # x0, z0, x1, z1 (from the generated scene's officer bounds)
-    "Booth": (-3.75, -1.8, -0.75, 2.4), "Island": (-3.6, -4.1, 0.0, 4.7), "ColNW": (-3.63, 2.57, -3.07, 3.13), "Pit": (6.4, 6.05, 7.6, 10.35),
-    "ColSE": (5.07, -2.53, 5.63, -1.97), "ColNE": (5.07, 2.57, 5.63, 3.13),
+    "Booth": (-5.35, -1.8, -2.35, 2.4), "Island": (-5.6, -4.1, 0.0, 4.7), "ColNW": (-5.63, 2.57, -5.07, 3.13), "Pit": (6.4, 6.05, 7.6, 10.35),
+    # Candidate A columns (canopy x -5.6..8.6); candidate B uses the masts in MAST_B instead.
+    "ColSE": (8.07, -2.53, 8.63, -1.97), "ColNE": (8.07, 2.57, 8.63, 3.13),
+    "Hedgehog": (10.1, 0.3, 11.1, 1.3), "ConeApronS": (8.8, -5.2, 9.2, -4.8), "ConeApronN": (8.8, 4.3, 9.2, 4.7), "LampBooth": (9.75, -5.35, 10.05, -5.05),
     "Hangar": (16.54, -7.19, 29.06, 2.19), "Office": (17.9, 0.8, 26.4, 18.2),
     "Trailer": (16.2, 10.6, 19.0, 18.4), "Pole0": (15.05, -0.15, 15.35, 0.15), "ConeB": (8.0, 9.85, 8.4, 10.25), "Kiosk": (8.0, -22.5, 11.6, -17.5),
     "Drums": (17.0, -6.9, 18.5, -5.5), "ImpoundN": (18, -8.1, 26, -7.9),
@@ -69,6 +71,7 @@ OBSTACLES = {  # x0, z0, x1, z1 (from the generated scene's officer bounds)
     "ImpoundS": (18, -17.1, 26, -16.9), "ImpoundE": (25.9, -17, 26.1, -8), "Crates": (24.7, -16.7, 25.9, -12.0),
 }
 MOVED = {}
+MAST_B = {"MastS": (6.5, -2.9, 7.1, -2.3), "MastN": (6.5, 1.9, 7.1, 2.5), "SigS": (-0.43, -3.78, -0.07, -3.42), "SigN": (-0.43, 4.02, -0.07, 4.38)}
 PATHS = {  # name: (start, heading deg, waypoints)
     "Arrest(old)": ((2, 0.3), 0, [(2.5, 4.4), (5.2, 4.0), (8.4, 0.6), (6.7, -2.0), (8.09, -2.5)]),
     "ToPit": ((2, 0.3), 0, arc(2 + PIT_R, 0.3, PIT_R, 180, 180 - PIT_T, 6)[1:] + arc(7 - PIT_R, 8.2, PIT_R, -PIT_T, 0, 6)[1:]),
@@ -77,8 +80,8 @@ PATHS = {  # name: (start, heading deg, waypoints)
     "PitArrest": ((7, 8.2), 0, [(7, 9.5)] + arc(10.0, 11.0, 3.0, 180, 0, 4) + SOUTH_LEG),
     "Bay0": (SOUTH_LEG[-1], 120, [(22.8, -12.8)]),
     "Bay1": (SOUTH_LEG[-1], 120, [(22.4, -15.3)]),
-    "TurnBack": ((2, 0.3), 0, [(2, 4.0)] + arc(-1.85, 7.2, 3.85, 0, 180, 8) + [(-5.7, 3.0), (-5.7, -20)]),
-    "TurnBackOld": ((2, 0.3), 0, [(2.3, 5.5), (0.6, 8.3), (-2.4, 8.6), (-5.0, 6), (-5.7, 0), (-5.7, -20)]),
+    "TurnBack": ((2, 0.3), 0, [(2, 4.0)] + arc(-2.85, 7.2, 4.85, 0, 180, 8) + [(-7.7, 3.0), (-7.7, -20)]),
+    "PitTurnBack": ((7, 8.2), 0, [(7.2, 12.2), (4.2, 13.4), (1.2, 11.6), (-3.4, 9.6), (-7.0, 6), (-7.7, 0), (-7.7, -20)]),
 }
 if __name__ == "__main__":
     circle = [(5 * math.sin(t / 40), 5 * (1 - math.cos(t / 40))) for t in range(0, 120)]
@@ -86,4 +89,5 @@ if __name__ == "__main__":
     for name, (s, h, pts) in PATHS.items():
         c = curve(s, h, pts)
         r, rp = min_radius(c); d, on, dp = clearance(c, {**OBSTACLES, **MOVED})
-        print(f"{name:14s} tightest radius {r:5.2f} m at ({rp[0]:.1f},{rp[1]:.1f})  centreline {d:4.2f} m from {on} at ({dp[0]:.1f},{dp[1]:.1f})")
+        db, onb, _ = clearance(c, {**OBSTACLES, **MOVED, **MAST_B})
+        print(f"{name:14s} tightest radius {r:5.2f} m at ({rp[0]:.1f},{rp[1]:.1f})  centreline {d:4.2f} m from {on} at ({dp[0]:.1f},{dp[1]:.1f})  [B: {db:4.2f} m from {onb}]")
