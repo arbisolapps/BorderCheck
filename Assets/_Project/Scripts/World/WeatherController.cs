@@ -28,8 +28,8 @@ namespace BorderCheck.World
         [SerializeField] private ParticleSystem rain;
         [Tooltip("Relative chance of each weather when no mood sets one: dry, drizzle, rain.")]
         [SerializeField] private Vector3 weights = new Vector3(0.4f, 0.3f, 0.3f);
-        [SerializeField] private float rainRate = 1100f;
-        [SerializeField] private float drizzleRate = 320f;
+        [SerializeField] private float rainRate = 1350f;
+        [SerializeField] private float drizzleRate = 390f;
         [Tooltip("Fog density multiplier per weather: dry, drizzle, rain.")]
         [SerializeField] private Vector3 fogScale = new Vector3(0.85f, 1f, 1.2f);
 
@@ -40,6 +40,12 @@ namespace BorderCheck.World
         [SerializeField] private Renderer rainSheet;
         [Tooltip("Strength of the rain sheet: drizzle, rain.")]
         [SerializeField] private Vector2 sheetIntensity = new Vector2(0.5f, 0.7f);
+        [Tooltip("A second, inner cylinder of streaks that fills the ring between the near drops and the outer sheet.")]
+        [SerializeField] private Renderer rainSheetMid;
+        [Tooltip("Strength of the inner sheet as a share of the outer one.")]
+        [SerializeField] private float midSheetShare = 0.55f;
+        [Tooltip("How much daylight thins both sheets (0 none, 1 all): bright rain streaks read as a wall in daytime.")]
+        [SerializeField] private float daylightThinning = 0.45f;
         [Tooltip("Raindrop rings on the ground round the camera.")]
         [SerializeField] private ParticleSystem ripples;
         [Tooltip("Ripples per second round the camera: drizzle, rain.")]
@@ -165,11 +171,12 @@ namespace BorderCheck.World
             Color fog = RenderSettings.fogColor;
             Color tint = Color.Lerp(fog, new Color(0.78f, 0.82f, 0.88f), 0.45f) * Mathf.Lerp(0.55f, 1f, fog.grayscale * 1.6f);
             _rainBlock ??= new MaterialPropertyBlock();
-            if (rainSheet != null && rainSheet.enabled && rainSheet.gameObject.activeInHierarchy)
+            foreach (var sheet in new[] { rainSheet, rainSheetMid })
             {
-                rainSheet.GetPropertyBlock(_rainBlock);
+                if (sheet == null || !sheet.enabled || !sheet.gameObject.activeInHierarchy) continue;
+                sheet.GetPropertyBlock(_rainBlock);
                 _rainBlock.SetColor(ColorId, tint);
-                rainSheet.SetPropertyBlock(_rainBlock);
+                sheet.SetPropertyBlock(_rainBlock);
             }
 
             if (ripples == null || !ripples.gameObject.activeInHierarchy) return;
@@ -214,20 +221,27 @@ namespace BorderCheck.World
         private void ApplyRainExtras(Weather weather)
         {
             bool wet = weather != Weather.Dry;
-            if (rainSheet != null)
-            {
-                rainSheet.enabled = wet;
-                _rainBlock ??= new MaterialPropertyBlock();
-                rainSheet.GetPropertyBlock(_rainBlock);
-                _rainBlock.SetFloat(IntensityId, weather == Weather.Rain ? sheetIntensity.y : sheetIntensity.x);
-                rainSheet.SetPropertyBlock(_rainBlock);
-            }
+            // Daylight from the mood's fog: golden hour and morning fog are bright grey, dusk and night are dark blue.
+            float daylight = Mathf.Clamp01((RenderSettings.fogColor.grayscale - 0.2f) / 0.35f);
+            float intensity = (weather == Weather.Rain ? sheetIntensity.y : sheetIntensity.x) * (1f - daylightThinning * daylight);
+            SetSheet(rainSheet, wet, intensity);
+            SetSheet(rainSheetMid, wet, intensity * midSheetShare);
             if (ripples != null)
             {
                 if (wet && !ripples.isPlaying) ripples.Play(true);
                 if (!wet) ripples.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
             _rippleDebt = 0f;
+        }
+
+        private void SetSheet(Renderer sheet, bool wet, float intensity)
+        {
+            if (sheet == null) return;
+            sheet.enabled = wet;
+            _rainBlock ??= new MaterialPropertyBlock();
+            sheet.GetPropertyBlock(_rainBlock);
+            _rainBlock.SetFloat(IntensityId, intensity);
+            sheet.SetPropertyBlock(_rainBlock);
         }
 
         /// <summary>

@@ -5,6 +5,7 @@ Writes into the output directory given as the first argument:
   T_Sign_Customs.png       Enamel "VAMORSK / CUSTOMS" fascia sign for the customs office.
   T_Sign_Inspection.png    Small "PREZVOD / INSPECTION" lane sign for the pit bay.
   T_BorderPost.png         Red and green bands of an old border post, chipped to bare concrete.
+  T_Board_*.png            Enamel name boards for the compound buildings (local word over English), added 2026-12-19.
 
 Needs Pillow, numpy and the Windows Bahnschrift font. Fixed seed, so re-runs are identical.
 Run: python -I -X utf8 generate_border_signs.py <out_dir>
@@ -148,6 +149,27 @@ def border_post(out):
     save(out, "T_BorderPost.png", finish(rgb, w, h, 0.45))
 
 
+def name_board(out, file, word, english, colour, text=(232, 228, 216), w=1024, h=288):
+    """Enamel building name board: local word large, English below, thin border. Drawn after the older signs, so
+    their random sequence (and pixels) are unchanged."""
+    rgb, chips = enamel(w, h, colour, 0.05)
+    border = np.zeros((h, w), np.float32)
+    border[14:22, 14:-14] = border[-22:-14, 14:-14] = 1
+    border[14:-14, 14:22] = border[14:-14, -22:-14] = 1
+    rgb = paint(rgb, border, text, chips)
+    rgb = paint(rgb, text_mask(w, h, word, 118, 112, tracking=14), text, chips)
+    rgb = paint(rgb, text_mask(w, h, english, 52, 220, b"Bold", tracking=10), text, chips)
+    save(out, file, finish(rgb, w, h, 0.38))
+
+
+def name_boards(out):
+    name_board(out, "T_Board_Detention.png", "ZATVORNA", "DETENTION", (34, 66, 48))
+    name_board(out, "T_Board_Hangar.png", "PREZVOD AUTO", "VEHICLE INSPECTION", (32, 62, 112))
+    name_board(out, "T_Board_Impound.png", "ZAPRAVA", "IMPOUND LOT", (128, 98, 28), text=(24, 22, 20))
+    name_board(out, "T_Board_GuardPost.png", "STRAVIL", "GUARD POST", (34, 66, 48))
+    name_board(out, "T_Board_Staff.png", "SLUZHBA", "STAFF ONLY", (214, 210, 198), text=(140, 30, 26), w=768)
+
+
 if __name__ == "__main__":
     out_dir = sys.argv[1]
     os.makedirs(out_dir, exist_ok=True)
@@ -155,3 +177,4 @@ if __name__ == "__main__":
     customs(out_dir)
     inspection(out_dir)
     border_post(out_dir)
+    name_boards(out_dir)
