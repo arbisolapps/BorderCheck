@@ -56,7 +56,7 @@ namespace BorderCheck.Player
         // A tap in the 3D view: pressed and released close together, quickly, and not on the interface.
         private const float TapSlop = 30f, TapTime = 0.35f, TapPadding = 36f;
         private bool _pressed, _pressOnUi;
-        private Vector2 _pressAt;
+        private Vector2 _pressAt, _dragLast;
         private float _pressTime;
         private bool _wasAtBooth, _wasAtPit;
         private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
@@ -341,10 +341,18 @@ namespace BorderCheck.Player
             {
                 _pressed = true;
                 _pressAt = at;
+                _dragLast = at;
                 _pressTime = Time.unscaledTime;
                 _pressOnUi = OverUi(at);
             }
-            else if (pointer.press.wasReleasedThisFrame && _pressed)
+            else if (_pressed && !_pressOnUi && pointer.press.isPressed && torch != null && torch.Mode != TorchMode.Off)
+            {
+                // A drag swings the torch beam over the close-up; a tap (below) still checks what is under it.
+                if ((at - _pressAt).sqrMagnitude >= TapSlop * TapSlop)
+                    torch.AimBy((at - _dragLast) / Mathf.Max(1f, Screen.height));
+                _dragLast = at;
+            }
+            if (pointer.press.wasReleasedThisFrame && _pressed)
             {
                 _pressed = false;
                 if (!_pressOnUi && (at - _pressAt).sqrMagnitude < TapSlop * TapSlop && Time.unscaledTime - _pressTime < TapTime)

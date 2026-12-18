@@ -37,12 +37,33 @@ namespace BorderCheck.Player
 
         public TorchMode Mode { get; private set; } = TorchMode.Off;
 
+        /// <summary>
+        /// True when the UV beam reaches <paramref name="point"/>: UV on, the point inside the cone and within range.
+        /// Chalk marks glow only where the player points the lamp.
+        /// </summary>
+        public static bool UvLights(Vector3 point)
+        {
+            if (!UvOn) return false;
+            var t = Instance.transform;
+            var to = point - t.position;
+            float d = to.magnitude;
+            if (d > Instance._light.range) return false;
+            return d < 0.05f || Vector3.Angle(t.forward, to) <= Instance._light.spotAngle * 0.5f;
+        }
+
         private static readonly Color UvColour = new Color(0.46f, 0.2f, 1f);
         // On foot the beam has to reach the car from the booth.
         private const float WalkRange = 16f, WalkSpot = 44f, WalkIntensityScale = 2.2f;
         private const float UvIntensityScale = 0.7f;
 
+        [Tooltip("How far a close-up drag can swing the beam from the view: yaw, pitch (degrees).")]
+        [SerializeField] private Vector2 aimLimit = new Vector2(32f, 24f);
+        [Tooltip("Degrees the beam swings for a drag the height of the screen.")]
+        [SerializeField] private float aimPerScreenHeight = 70f;
+
         private Light _light;
+        private Vector2 _aim;
+        private Quaternion _restRotation;
         private float _baseIntensity, _baseRange, _baseSpot;
         private Color _baseColour;
 
@@ -54,6 +75,7 @@ namespace BorderCheck.Player
             _baseRange = _light.range;
             _baseSpot = _light.spotAngle;
             _baseColour = _light.color;
+            _restRotation = transform.localRotation;
             _light.enabled = false;
         }
 
@@ -83,7 +105,25 @@ namespace BorderCheck.Player
             ModeChanged?.Invoke(mode);
         }
 
-        private void Refresh(CameraMode _) => Apply();
+        private void Refresh(CameraMode _)
+        {
+            // A new view starts with the beam straight ahead.
+            _aim = Vector2.zero;
+            transform.localRotation = _restRotation;
+            Apply();
+        }
+
+        /// <summary>
+        /// Swings the beam by a drag of <paramref name="screenDelta"/> (in screen heights) in a close-up, within the aim
+        /// limits. On foot the beam follows the view, which the drag already turns.
+        /// </summary>
+        public void AimBy(Vector2 screenDelta)
+        {
+            if (director == null || director.Mode != CameraMode.Inspect) return;
+            _aim.x = Mathf.Clamp(_aim.x + screenDelta.x * aimPerScreenHeight, -aimLimit.x, aimLimit.x);
+            _aim.y = Mathf.Clamp(_aim.y + screenDelta.y * aimPerScreenHeight, -aimLimit.y, aimLimit.y);
+            transform.localRotation = _restRotation * Quaternion.Euler(-_aim.y, _aim.x, 0f);
+        }
 
         private void Apply()
         {

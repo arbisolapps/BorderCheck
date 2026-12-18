@@ -39,27 +39,36 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   - Use it only when something is truly urgent, for example a risk to the repo or data. Do not use it when a batch fails: park that batch instead.
 - The usage limit resets at about 06:20 local, and a wake-up is scheduled just after that. The run stops if the laptop sleeps (lid closed), Unity closes, or this app quits.
 
-### Queue — user requests 2026-12-19 (laptop; scope decided: all, see the plan file)
-- **Batch 1 done (editor-checked, not on the Pixel).**
-  - Yard: the detention block moved south of the impound; the staff trailer and a new guard house (Rural_HouseOld_1) stand on the west verge behind a missing fence panel; the hangar is at 0.8 scale between the impound and the office.
-  - The impound is 2 m deeper (z -19), the covered car lies along the north fence, and each bay has its own approach so cars park square.
-  - Props moved: PowerPole_1, SafetyCone_1 and SafetyCone_4, NewStateFlag, two shrubs, the hangar drums. PitTurnBack now starts its turn straight off the pit.
-  - `drive_sim.py` (measured car sizes): every car on every path clears by at least 0.29 m with steer at most 52.
-  - **Pixel check still needed:** run `-pitverdict arrest`, plus arrests on two consecutive days so both bays fill.
-- Found by the probe: StaffTrailer (x 16.2-19.0, z 10.6-18.4) and DetentionBlock (x 16.7-30.3, z 12.6-18.6) both overlap CustomsOffice (x 18.0-26.4, z 0.8-18.2).
-- User list:
-  - rain looks like a clear circle near the camera with a heavy wall beyond (near box 16x14 m, sheet cylinder);
-  - the car leaves while the player is still in the window close-up;
-  - a guard house to rest in at shift end;
-  - a proper viewing spot at the pit;
-  - interior inspection;
-  - meaningful cargo with hidden items;
-  - free-aim torch and UV, with UV finding hidden spots (door panels, under seats);
-  - contraband hidden under engine parts, not boxes in plain view;
-  - an optional body-search booth;
-  - more buildings on the empty west side, and barriers on both sides of the road;
-  - the far road differs from the near road in texture and colour;
-  - name boards on the buildings.
+### Night run results (2026-12-19, laptop; all editor-checked with shots, nothing tested on the Pixel)
+- **The OPEN pit-arrest question above is settled by batch 1** (props moved as the plan decided). Treat the OPEN section as history.
+- **Batch 1 (`4064a31`), yard layout.**
+  - The detention block is south of the impound. The staff trailer and a new guard house (Rural_HouseOld_1) are on the west verge. The hangar is at 0.8 scale.
+  - The impound is 2 m deeper (z -19) and every bay has a squared approach.
+  - Props moved for the U-turns. In `drive_sim.py` every car clears every path by at least 0.29 m, with steer at most 52.
+- **Batch 2 (`1c4afa4`).**
+  - Name boards on the buildings, with invented words over English.
+  - The guard house has a stove pipe with smoke, a lit window and a bench. The fence gap now opens on the alley.
+  - The outbound barrier stands open.
+  - Spruce belts and screens close both road ends; before this the road ran to a bare horizon.
+  - Rain has an inner sheet at 8 m and a wider near box, and both sheets thin in daylight.
+- **Batch 3 (`9f00b18`).**
+  - A close-up ends the moment its car is released.
+  - The pit view stands under the car's rear third.
+  - Added: oil stains, worn line paint, a sandbag nest, a pallet stack, a fire drum with a flickering light, two bills on the west fence, and a faulty outbound lamp (`LampFlicker`).
+- **Batch 4 (in progress).**
+  - Plan written: `docs/PLAN_SEARCH_GAMEPLAY.md`. It maps what exists against what is missing.
+  - Built: free-aim torch. In a close-up, a drag swings the beam (`InspectionTorch.AimBy`), and chalk marks glow only inside the UV cone (`InspectionTorch.UvLights`).
+  - **Next:** lanes A and B in that plan (interior close-up, then cabin covers: door card, seat, mat).
+- **Pixel checks owed:**
+  - `-pitverdict arrest`, plus arrests on two days so both bays fill;
+  - the window close-up exit after each verdict;
+  - the torch drag in the bonnet and boot close-ups;
+  - the rain in GoldenHour and NightStorm;
+  - frame time at the road ends with the new spruce (about 70 trees added).
+- **Left for the user:**
+  - Tracked razor-wire meshes the scene no longer uses (`RazorWire_-134_-400_-134_100` and older ones). Delete them only with the user's OK.
+  - The guard-house shift-end walk is not built (parked, as the plan allowed).
+- `Assets/_Project/Editor/TempYardProbe.cs` is an untracked dev probe (top-down and close probe shots). Do not commit it. Delete it once the night work is reviewed.
 
 ### Later (agreed order once the U-turn is settled)
 1. **Milestone C plan** (the 6-pillar upgrade system, section 3C). This is big work: write a plan file first, no code. Open questions for the user:

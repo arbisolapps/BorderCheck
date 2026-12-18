@@ -113,10 +113,11 @@ namespace BorderCheck.Contraband
             bool uv = InspectionTorch.UvOn;
             foreach (var c in _covers)
             {
-                // The chalk shows under UV, on a cover still in place in an open bay.
+                // The chalk shows where the UV beam falls, on a cover still in place in an open bay.
                 if (c.Mark != null)
                 {
-                    bool show = uv && !c.Checked && c.Body != null && c.Body.gameObject.activeInHierarchy;
+                    bool show = uv && !c.Checked && c.Body != null && c.Body.gameObject.activeInHierarchy &&
+                                InspectionTorch.UvLights(c.Mark.transform.position);
                     if (c.Mark.activeSelf != show) c.Mark.SetActive(show);
                 }
                 if (!c.Checked || c.Lift >= 1f || c.Body == null) continue;
