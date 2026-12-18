@@ -13,7 +13,12 @@ The full user feedback list is in `AGENT_HANDOFF.md` §0 "Queue — user request
 - Two failed tries at the same thing: park it in the handoff with the reason, and move on.
 
 ## Decisions (these win over older notes)
-1. **The east yard is fixed before the U-turn props.** The probe shows StaffTrailer (x 16.2-19.0, z 10.6-18.4) and DetentionBlock (x 16.7-30.3, z 12.6-18.6) both overlapping CustomsOffice (x 18.0-26.4, z 0.8-18.2). Each building gets its own footprint. Then the U-turn props are re-solved in the simulator against the new layout.
+1. **The east yard is fixed before the U-turn props.** The layout, measured from the top-down probe and the building catalog:
+   - DetentionBlock moves south of the impound (yaw 90, about x 12.5-26, z -24 to -18), next to the impound and in view from the booth.
+   - StaffTrailer moves to the west verge beside the new guard hut, as the staff rest area.
+   - SearchHangar is scaled to about 0.8 so it sits between the impound fence (z -6.86) and the office (z >= 1.2). The office moves about 0.4 m north (fence line at z 18.8).
+   - The hangar-door drums move out of the hangar's footprint.
+   Building catalog sizes are in the editor log ("Catalog N:"). The probe shows StaffTrailer (x 16.2-19.0, z 10.6-18.4) and DetentionBlock (x 16.7-30.3, z 12.6-18.6) both overlapping CustomsOffice (x 18.0-26.4, z 0.8-18.2). Each building gets its own footprint. Then the U-turn props are re-solved in the simulator against the new layout.
 2. **U-turn props (found in the simulator against the current layout; recheck after decision 1).**
    - PowerPole_1: z 16 to 16.8.
    - SafetyCone_4: to (5.0, 8.2).

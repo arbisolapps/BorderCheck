@@ -75,15 +75,19 @@ def s_bend(run_in):
     t = math.degrees(2 * math.atan2(side, run)); r = run / (2 * math.sin(math.radians(t)))
     return arc(2 + r, 0.3, r, 180, 180 - t, 8)[1:] + arc(7 - r, 8.2 - run_in, r, -t, 0, 8)[1:] + ([(7, 8.2)] if run_in else [])
 
+GATE = SOUTH[-1]  # impound gate on the yard road, heading south
+def bay(z, x=21.8, r=5.5):
+    return (GATE, 180, [(pc.LEG_X, z + r)] + arc(pc.LEG_X + r, z + r, r, 180, 270, 6)[1:] + [(x, z)])
+
 PATHS = {  # name: (start, heading deg, waypoints), as built
     "ToPit": ((2, 0.3), 0, s_bend(1.2)),
     "PitExit": ((7.0, 8.2), 0, arc(7 - pc.PIT_R, 8.2, pc.PIT_R, 0, pc.PIT_T, 6)[1:] + arc(2 + pc.PIT_R, 16.1, pc.PIT_R, 180 + pc.PIT_T, 180, 6)[1:] + [(2, 19.0)]),
     "Arrest": ((2, 0.3), 0, [(2, 3.0)] + arc(7.5, 7.5, 5.5, 180, 0, 8) + SOUTH),
     "PitArrest": ((7, 8.2), 0, [(7, 9.5), (7, 10.2)] + arc(9.8, 10.2, 2.8, 180, 0, 10)[1:] + [(12.6, 7.2)] + SOUTH),
-    "Bay0": (SOUTH[-1], 120, [(22.8, -12.8)]),
-    "Bay1": (SOUTH[-1], 120, [(22.4, -15.3)]),
+    "Bay0": bay(-12.2),
+    "Bay1": bay(-15.5),
     "TurnBack": ((2, 0.3), 0, [(2, 4.0)] + arc(-2.85, 7.2, 4.85, 0, 180, 8) + [(-7.7, 3.0), (-7.7, -20)]),
-    "PitTurnBack": ((7, 8.2), 0, arc(3.0, 10.0, 4.0, 0, 90, 8) + arc(-3.7, 10.0, 4.0, 90, 180, 8) + [(-7.7, 0), (-7.7, -20)]),
+    "PitTurnBack": ((7, 8.2), 0, arc(3.0, 8.2, 4.0, 0, 90, 8) + arc(-3.7, 8.2, 4.0, 90, 180, 8) + [(-7.7, 0), (-7.7, -20)]),
 }
 
 if __name__ == "__main__":

@@ -129,6 +129,7 @@ namespace BorderCheck.EditorTools
             BuildEnvironment(environment.transform, mats, out var entryBarrier, out var exitBarrier);
             BuildParkedVehicles(environment.transform, vehicles);
             BuildCompound(environment.transform, mats);
+            BuildGuardPost(environment.transform, mats);
             EnvironmentDetail.Apply(environment.transform, new[] { mats.Concrete, mats.ConcreteDark, mats.Plaster, mats.PaintedMetal, mats.Rust, mats.Corrugated, mats.Wood });
             var qp = BuildPathsAndCamera(paths.transform);
 
@@ -976,18 +977,18 @@ namespace BorderCheck.EditorTools
             var coneSpots = new[]
             {
                 new Vector3(Apron.z - 0.4f, 0.02f, Apron.y + 0.5f),
-                new Vector3(Apron.z - 0.4f, 0.02f, Apron.w - 0.5f),
+                new Vector3(Apron.z + 0.4f, 0.02f, Apron.w - 0.5f),
                 new Vector3(5.3f, 0.06f, PitMin.y - 0.5f),
                 new Vector3(8.4f, 0.06f, PitMin.y - 0.5f),
-                new Vector3(8.4f, 0.06f, PitMax.y + 0.5f),
+                new Vector3(5.0f, 0.06f, (PitMin.y + PitMax.y) * 0.5f),
             };
             for (int i = 0; i < coneSpots.Length; i++)
                 BuildSafetyCone(root, $"SafetyCone_{i}", coneSpots[i], m);
 
             // Painted industrial oil drums near the hangar, kiosk and pit bay for believable color contrast.
-            BuildDrum(root, "Drum_Blue_1", new Vector3(11.6f + EastShift, 0f, -5.8f), m.DrumBlue);
-            BuildDrum(root, "Drum_Red_1", new Vector3(12.2f + EastShift, 0f, -6.3f), m.DrumRed);
-            BuildDrum(root, "Drum_Yellow_1", new Vector3(11.3f + EastShift, 0f, -6.6f), m.DrumYellow);
+            BuildDrum(root, "Drum_Blue_1", new Vector3(10.0f + EastShift, 0f, -5.8f), m.DrumBlue);
+            BuildDrum(root, "Drum_Red_1", new Vector3(10.2f + EastShift, 0f, -6.5f), m.DrumRed);
+            BuildDrum(root, "Drum_Yellow_1", new Vector3(9.7f + EastShift, 0f, -6.2f), m.DrumYellow);
             BuildDrum(root, "Drum_Red_2", new Vector3(16.6f, 0f, 9.0f), m.DrumRed);
             BuildDrum(root, "Drum_Blue_2", new Vector3(17.1f, 0f, 9.5f), m.DrumBlue);
             BuildDrum(root, "Drum_Yellow_2", new Vector3(8.4f, 0f, -17.4f), m.DrumYellow);
@@ -1181,8 +1182,9 @@ namespace BorderCheck.EditorTools
             var defence = new GameObject("Defences").transform;
             defence.SetParent(root);
             PostDressing.RazorWireCoil(defence, new Vector3(6f, 0f, -44f), new Vector3(6f, 0f, -27f));
-            PostDressing.RazorWireCoil(defence, new Vector3(11.6f + EastShift, 0f, -16.5f), new Vector3(20.4f + EastShift, 0f, -16.5f));
-            PostDressing.RazorWireCoil(defence, new Vector3(-13.4f, 0f, -40f), new Vector3(-13.4f, 0f, 10f));
+            PostDressing.RazorWireCoil(defence, new Vector3(11.6f + EastShift, 0f, -18.5f), new Vector3(20.4f + EastShift, 0f, -18.5f));
+            PostDressing.RazorWireCoil(defence, new Vector3(-13.4f, 0f, -40f), new Vector3(-13.4f, 0f, -11.2f));
+            PostDressing.RazorWireCoil(defence, new Vector3(-13.4f, 0f, -7.1f), new Vector3(-13.4f, 0f, 10f));
             PostDressing.RazorWireCoil(defence, new Vector3(-13.4f, 0f, 18f), new Vector3(-13.4f, 0f, 44f));
             PostDressing.Hedgehog(defence, new Vector3(7f, 0f, -24f), 20f);
             PostDressing.Hedgehog(defence, new Vector3(8.4f, 0f, -29.5f), 65f);
@@ -1210,11 +1212,11 @@ namespace BorderCheck.EditorTools
                 ("shrub_03", new Vector3(-12.2f, 0f, 17.5f), 310f, 1.4f),
 
                 // Right verge along hangar, customs office, impound & border fence
-                ("shrub_02", new Vector3(10.8f + EastShift, 0f, -8.2f), 130f, 1.25f),
+                ("shrub_02", new Vector3(-16.5f, 0f, 0.9f), 90f, 1.0f),  // west clearing, beside the guard house
                 ("weed_plant_02", new Vector3(10.1f + EastShift, 0f, -7.4f), 20f, 0.95f),
                 ("shrub_03", new Vector3(11.4f + EastShift, 0f, 2.6f), 60f, 1.2f),
                 ("fern_02",  new Vector3(10.5f + EastShift, 0f, 3.2f), 220f, 1.05f),
-                ("shrub_02", new Vector3(10.8f + EastShift, 0f, 13.0f), 290f, 1.35f),
+                ("shrub_02", new Vector3(11.3f + EastShift, 0f, 5.9f), 90f, 1.0f),  // along the office wall, clear of the yard road
                 ("shrub_03", new Vector3(11.6f + EastShift, 0f, 17.4f), 85f, 1.4f),
                 ("shrub_02", new Vector3(9.4f, 0f, -24.5f), 170f, 1.45f),
                 ("fern_02",  new Vector3(8.5f, 0f, -23.4f), 30f, 1.1f),
@@ -1320,24 +1322,26 @@ namespace BorderCheck.EditorTools
             for (int i = 0; i < 3; i++)
                 PolyHavenProps.Place("old_tyre", root, new Vector3(9.4f + (i == 2 ? 0.05f : 0f), i * 0.16f, -22.3f), 15f * i, 90f, name: $"Tyre_Stack_{i}");
 
-            // Impound: chain-link with barbed wire, placed south of the search hangar (z -17..-8) with zero overlap.
+            // Impound: chain-link with barbed wire, south of the search hangar (z -19..-8), deep enough for two cars
+            // parked side by side next to the covered car (Tools/Dev/drive_sim.py, 2026-12-19).
             var lot = new GameObject("Impound").transform;
             lot.SetParent(root);
-            // The west side stands open from z -16.2 to -8.6: the gateway arrested cars are driven through.
+            // The west side stands open from z -18.2 to -8.6: the gateway arrested cars are driven through.
             const float lx0 = 12f + EastShift, lx1 = 20f + EastShift;
-            ChainLinkRun("Fence_RoadS", lot, new Vector3(lx0, 0f, -17f), new Vector3(lx0, 0f, -16.2f), m);
+            ChainLinkRun("Fence_RoadS", lot, new Vector3(lx0, 0f, -19f), new Vector3(lx0, 0f, -18.2f), m);
             ChainLinkRun("Fence_RoadN", lot, new Vector3(lx0, 0f, -8.6f), new Vector3(lx0, 0f, -8f), m);
             ChainLinkRun("Fence_North", lot, new Vector3(lx0, 0f, -8f), new Vector3(lx1, 0f, -8f), m);
-            ChainLinkRun("Fence_Back", lot, new Vector3(lx1, 0f, -8f), new Vector3(lx1, 0f, -17f), m);
-            ChainLinkRun("Fence_South", lot, new Vector3(lx1, 0f, -17f), new Vector3(lx0, 0f, -17f), m);
+            ChainLinkRun("Fence_Back", lot, new Vector3(lx1, 0f, -8f), new Vector3(lx1, 0f, -19f), m);
+            ChainLinkRun("Fence_South", lot, new Vector3(lx1, 0f, -19f), new Vector3(lx0, 0f, -19f), m);
 
-            PolyHavenProps.Place("covered_car", lot, new Vector3(22.3f, 0f, -9.15f), 8f);
+            // Lengthwise along the north fence, so the two bays south of it stay clear.
+            PolyHavenProps.Place("covered_car", lot, new Vector3(22.3f, 0f, -9.4f), 98f);
             PolyHavenProps.Place("old_military_crate", lot, new Vector3(25.3f, 0f, -12.6f), 90f);
-            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(25.3f, 0f, -16.2f), 4f);
-            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(25.3f, 0.35f, -16.2f), -11f, name: "wooden_crate_01_top");
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(25.3f, 0f, -18.1f), 4f);
+            PolyHavenProps.Place("wooden_crate_01", lot, new Vector3(25.3f, 0.35f, -18.1f), -11f, name: "wooden_crate_01_top");
             PolyHavenProps.Place("Barrel_01", lot, new Vector3(19.1f + EastShift, 0f, -9.1f), 0f);
             PolyHavenProps.Place("barrel_03", lot, new Vector3(19.2f + EastShift, 0f, -10.0f), 40f);
-            PolyHavenProps.Place("barrel_03", lot, new Vector3(18.3f + EastShift, 0f, -10.4f), 70f, 90f, name: "barrel_03_tipped");
+            PolyHavenProps.Place("barrel_03", lot, new Vector3(19.35f + EastShift, 0f, -11.1f), 70f, 90f, name: "barrel_03_tipped");
             PolyHavenProps.Place("hand_truck", lot, new Vector3(13.0f + EastShift, 0f, -9.0f), 200f);
         }
 
@@ -1537,7 +1541,8 @@ namespace BorderCheck.EditorTools
             for (int i = -5; i <= 5; i++)
             {
                 // The pole beside the hangar stands back from the yard road that arrested cars drive along.
-                var basePos = new Vector3(i == 0 ? 15.2f : poleX + (i % 2) * 0.3f, 0f, i * 16f);
+                // Pole 1 stands 0.8 m north of its spacing, clear of the U-turn out of the pit.
+                var basePos = new Vector3(i == 0 ? 15.2f : poleX + (i % 2) * 0.3f, 0f, i == 1 ? 16.8f : i * 16f);
                 var pole = Cylinder($"PowerPole_{i}", root, basePos + Vector3.up * poleH / 2f, new Vector3(0.24f, poleH / 2f, 0.24f), m.Wood);
                 pole.transform.rotation = Quaternion.Euler(0f, 0f, (i % 3 - 1) * 2.5f);
                 Box($"CrossArm_{i}", root, basePos + Vector3.up * (poleH - 0.3f), new Vector3(1.6f, 0.1f, 0.12f), m.Wood);
@@ -1551,7 +1556,8 @@ namespace BorderCheck.EditorTools
             // Leaning concrete fence behind the outbound lane, with a gap someone drove through.
             for (int i = -14; i <= 14; i++)
             {
-                if (i == 4 || i == 5) continue;
+                // Two gaps: one someone drove through, and the missing panel opposite the guard house.
+                if (i == 4 || i == 5 || i == -3) continue;
                 var panel = Box($"Fence_{i}", root, new Vector3(-14f, 1f, i * 3.05f), new Vector3(0.15f, 2f, 3f), m.Concrete);
                 panel.transform.rotation = Quaternion.Euler(Mathf.Sin(i * 1.7f) * 3f, 0f, Mathf.Cos(i * 2.3f) * 4f);
             }
@@ -1862,7 +1868,7 @@ namespace BorderCheck.EditorTools
 
             // New state flag beside the barrier.
             // Clear of the S-bend cars take from the stop to the pit.
-            FlagPole(root, "NewStateFlag", new Vector3(9.0f, 0f, 4.0f), 25f, m);
+            FlagPole(root, "NewStateFlag", new Vector3(9.8f, 0f, 4.0f), 25f, m);
 
             // Old-regime enamel entry sign facing incoming traffic, painted into a texture so it never shows through the board.
             var sign = new GameObject("Sign_CustomsControl").transform;
@@ -2113,10 +2119,11 @@ namespace BorderCheck.EditorTools
             turnBack.Add(("P_Despawn", new Vector3(OutboundX, 0f, -95f)));
             qp.TurnBack = Path(parent, "Waypoints_TurnBack", turnBack.ToArray());
 
-            // Refused from the pit: pull forward, swing left across the inbound lane north of the stop (short of the
-            // exit barrier, radius 4 m) and round onto the outbound lane. No pull-forward point: one under a metre
+            // Refused from the pit: swing left straight off the pit across the inbound lane (radius 4 m) and round onto
+            // the outbound lane. The turn starts at once: a car's nose swings 2.5 m ahead of its rear axle, and any
+            // run-forward puts it into the exit barrier's housing. No pull-forward point either: one under a metre
             // ahead of a car parked a little askew (the GAZ) makes it pull away at an angle.
-            const float swingR = 4f, swingZ = 1.8f;
+            const float swingR = 4f, swingZ = 0f;
             var pitTurnBack = new System.Collections.Generic.List<(string, Vector3)>();
             pitTurnBack.AddRange(ArcPoints("P_Swing", pit.x - swingR, pit.y + swingZ, swingR, 0f, 90f, 8));
             pitTurnBack.AddRange(ArcPoints("P_UTurn", OutboundX + swingR, pit.y + swingZ, swingR, 90f, 180f, 8));
@@ -2124,9 +2131,9 @@ namespace BorderCheck.EditorTools
             pitTurnBack.Add(("P_Despawn", new Vector3(OutboundX, 0f, -95f)));
             qp.PitTurnBack = Path(parent, "Waypoints_PitTurnBack", pitTurnBack.ToArray());
             // Arrested cars pull forward, U-turn right round the north end of the pit bay (radius 5.5 m, centred low
-            // enough that the car's front, swinging out round the bend, stays clear of the exit barrier), drive south
-            // along the yard road past the search hangar and turn into the impound's open west side, where the queue
-            // controller parks each one in a bay. Checked with Tools/Dev/path_check.py.
+            // enough that the car's front, swinging out round the bend, stays clear of the exit barrier) and drive south
+            // along the yard road to the impound gate beside the search hangar. From there the queue controller drives
+            // each one into a bay along that bay's own approach. Checked with Tools/Dev/drive_sim.py.
             const float yardX = 13f;
             var southLeg = new (string, Vector3)[]
             {
@@ -2136,7 +2143,6 @@ namespace BorderCheck.EditorTools
             var arrest = new System.Collections.Generic.List<(string, Vector3)> { ("P0_PullForward", new Vector3(LaneX, 0f, 3f)) };
             arrest.AddRange(ArcPoints("P_UTurn", 7.5f, 7.5f, 5.5f, 180f, 0f, 8));
             arrest.AddRange(southLeg);
-            arrest.AddRange(ArcPoints("P_ToImpound", yardX + 5.5f, -5f, 5.5f, 180f, 240f, 3, skipFirst: true));
             qp.Arrest = Path(parent, "Waypoints_Arrest", arrest.ToArray());
 
             // Pull forward off the pit, U-turn right (radius 2.8, low enough that a long nose clears the power pole at
@@ -2149,15 +2155,30 @@ namespace BorderCheck.EditorTools
             pitArrest.AddRange(ArcPoints("P_UTurn", pit.x + 2.8f, pit.y + 2f, 2.8f, 180f, 0f, 10, skipFirst: true));
             pitArrest.Add(("P_Down", new Vector3(pit.x + 5.6f, 0f, pit.y - 1f)));
             pitArrest.AddRange(southLeg);
-            pitArrest.AddRange(ArcPoints("P_ToImpound", yardX + 5.5f, -5f, 5.5f, 180f, 240f, 3, skipFirst: true));
             qp.PitArrest = Path(parent, "Waypoints_PitArrest", pitArrest.ToArray());
 
-            // Two bays in the impound lot, nose to its east fence; the covered car keeps the north side.
+            // Two bays in the impound lot, side by side and nose to its east fence; the covered car keeps the north side.
+            // Each bay's children are its approach from the gate: on down the yard road, then a left turn (radius
+            // 5.5 m) through the open west side that leaves the car square in the bay. Checked with drive_sim.py: every
+            // car clears the fences, crates and the covered car by 0.4 m and a car parked in the other bay by 0.9 m.
             qp.ImpoundBays = Path(parent, "ImpoundBays", new[]
             {
-                ("Bay_0", new Vector3(16.8f + EastShift, 0f, -12.8f)),
-                ("Bay_1", new Vector3(16.4f + EastShift, 0f, -15.3f)),
+                ("Bay_0", new Vector3(15.8f + EastShift, 0f, -12.2f)),
+                ("Bay_1", new Vector3(15.8f + EastShift, 0f, -15.5f)),
             });
+            const float bayR = 5.5f;
+            foreach (var bay in qp.ImpoundBays)
+            {
+                float bz = bay.position.z;
+                var approach = new System.Collections.Generic.List<(string, Vector3)> { ("A_YardRoad", new Vector3(yardX, 0f, bz + bayR)) };
+                approach.AddRange(ArcPoints("A_TurnIn", yardX + bayR, bz + bayR, bayR, 180f, 270f, 6, skipFirst: true));
+                foreach (var (pointName, pos) in approach)
+                {
+                    var t = new GameObject(pointName).transform;
+                    t.SetParent(bay);
+                    t.position = pos;
+                }
+            }
 
             var anchorsRoot = new GameObject("CameraAnchors").transform;
             anchorsRoot.SetParent(parent);
@@ -2312,7 +2333,7 @@ namespace BorderCheck.EditorTools
                 Wall("CanopyColumn", new Vector3(c.x, 1f, c.z), new Vector3(0.56f, 2f, 0.56f));
             foreach (var mast in FloodMasts)
                 Wall("FloodMast", new Vector3(mast.x, 1f, mast.y), new Vector3(0.6f, 2f, 0.6f));
-            Wall("ImpoundLot", new Vector3(16f + EastShift, 1f, -12.5f), new Vector3(8.2f, 2f, 9.2f));
+            Wall("ImpoundLot", new Vector3(16f + EastShift, 1f, -13.5f), new Vector3(8.2f, 2f, 11.2f));
 
             foreach (var name in new[] { "CustomsOffice", "SearchHangar", "DetentionBlock", "StaffTrailer", "Kiosk" })
             {
@@ -2484,15 +2505,16 @@ namespace BorderCheck.EditorTools
         // ---------------------------------------------------------------- compound buildings
 
         /// <summary>
-        /// Customs compound on the inbound (right) side, behind the kiosk and impound: a two-storey customs office,
-        /// a low detention block behind it, an arched vehicle-search hangar south of the impound and a staff
-        /// trailer. All stay between the road verge (x 9) and the right birch belt (x 24).
+        /// Customs compound on the inbound (right) side: a two-storey customs office facing the yard road, an arched
+        /// vehicle-search hangar between it and the impound, and a low detention block south of the impound. The staff
+        /// trailer and the guard hut stand on the west verge (<see cref="BuildGuardPost"/>). Footprints are kept apart
+        /// (checked with a top-down probe, 2026-12-19): impound fence z -8 &lt; hangar &lt; office &lt; border fence z 18.8.
         /// </summary>
         private static void BuildCompound(Transform parent, Mats m)
         {
             var root = new GameObject("Compound").transform;
             root.SetParent(parent);
-            var office = BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(16.2f + EastShift, 0f, 9.5f), 90f, "CustomsOffice");
+            var office = BuildingKit.Place("MidCity_Commercial_4", root, new Vector3(16.2f + EastShift, 0f, 9.9f), 90f, "CustomsOffice");
             var ob = PolyHavenProps.WorldBounds(office.GetComponentsInChildren<Renderer>());
 
             // The border fence runs north of the whole compound, so the office, impound and detention are inside it.
@@ -2521,11 +2543,12 @@ namespace BorderCheck.EditorTools
             FlagPole(root, "OfficeFlag_Bare", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 4f), 0f, m, bare: true);
             FlagPole(root, "OfficeFlag_N", new Vector3(ob.min.x - 2.2f, 0f, ob.center.z + 6.5f), 35f, m);
 
-            var detention = BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(17.5f + EastShift, 0f, 15.6f), 90f, "DetentionBlock");
+            var detention = BuildingKit.Place("Rural_StoreSmall_3", root, new Vector3(14.1f + EastShift, 0f, -23.2f), 90f, "DetentionBlock");
             var db = PolyHavenProps.WorldBounds(detention.GetComponentsInChildren<Renderer>());
             Quad("DetentionLitWin", root, new Vector3(db.min.x - 0.05f, db.min.y + 1.6f, db.center.z), new Vector2(1.1f, 0.9f), 90f, m.WindowLitWarm);
 
-            var hangar = BuildingKit.Place("Rural_QuonsetHut_1", root, new Vector3(16.8f + EastShift, 0f, -2.5f), 90f, "SearchHangar");
+            // At 0.8 scale (10 x 7.5 m, still tall enough for the GAZ) it fits between the impound fence and the office.
+            var hangar = BuildingKit.Place("Rural_QuonsetHut_1", root, new Vector3(15.55f + EastShift, 0f, -2.8f), 90f, "SearchHangar", 0.8f);
             var hb = PolyHavenProps.WorldBounds(hangar.GetComponentsInChildren<Renderer>());
             PolyHavenProps.Place("rollershutter_door", root, new Vector3(hb.min.x - 0.05f, 0f, hb.center.z), -90f, name: "HangarShutter");
             var hangarLamp = new GameObject("HangarApronLight").AddComponent<Light>();
@@ -2536,8 +2559,18 @@ namespace BorderCheck.EditorTools
             hangarLamp.intensity = 7f;
             hangarLamp.range = 11f;
             hangarLamp.shadows = LightShadows.None;
+        }
 
-            BuildingKit.Place("Rural_TrailerH_2", root, new Vector3(11.6f + EastShift, 0f, 14.5f), 0f, "StaffTrailer");
+        /// <summary>
+        /// The guard post on the west verge, in the clearing behind the leaning concrete fence (a panel is missing
+        /// opposite it): the old guard house where the officer ends the shift and the staff trailer beside it.
+        /// </summary>
+        private static void BuildGuardPost(Transform parent, Mats m)
+        {
+            var root = new GameObject("GuardPost").transform;
+            root.SetParent(parent);
+            BuildingKit.Place("Rural_HouseOld_1", root, new Vector3(-18.1f, 0f, -6.6f), 0f, "GuardHouse");
+            BuildingKit.Place("Rural_TrailerH_2", root, new Vector3(-16.4f, 0f, -16.1f), 0f, "StaffTrailer");
         }
 
         // ---------------------------------------------------------------- vehicles

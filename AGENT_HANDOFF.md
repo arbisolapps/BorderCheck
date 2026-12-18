@@ -35,10 +35,17 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   2. Run `git log --oneline -10` to see which batches are committed.
   3. Unity must be open in Edit Mode. If a "scene modified externally" dialog is up, choose Reload.
   4. Carry on with the first batch that is not committed.
+- The Pixel 7 is connected over adb for urgent alerts only, not for tests (user, 2026-12-19). To wake the user, set an alarm one minute ahead with `adb -s adb-29211FDH200FT8-mHOObS._adb-tls-connect._tcp shell am start -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR <h> --ei android.intent.extra.alarm.MINUTES <m> --es android.intent.extra.alarm.MESSAGE "BorderCheck: need you" --ez android.intent.extra.alarm.SKIP_UI true`.
+  - Use it only when something is truly urgent, for example a risk to the repo or data. Do not use it when a batch fails: park that batch instead.
 - The usage limit resets at about 06:20 local, and a wake-up is scheduled just after that. The run stops if the laptop sleeps (lid closed), Unity closes, or this app quits.
 
 ### Queue — user requests 2026-12-19 (laptop; scope decided: all, see the plan file)
-- In progress, uncommitted on the laptop: car sizes in `drive_sim.py` measured from the prefabs. Prop moves were found in the simulator: PowerPole_1 to z 16.8, SafetyCone_4 to (5.0, 8.2), SafetyCone_1 and NewStateFlag +0.8 x, shrub_02_13 out from under the trailer, PitTurnBack swingZ 1.8 to 0. These are on hold until the east-yard building overlap below is fixed, because the trailer bounds the U-turn.
+- **Batch 1 done (editor-checked, not on the Pixel).**
+  - Yard: the detention block moved south of the impound; the staff trailer and a new guard house (Rural_HouseOld_1) stand on the west verge behind a missing fence panel; the hangar is at 0.8 scale between the impound and the office.
+  - The impound is 2 m deeper (z -19), the covered car lies along the north fence, and each bay has its own approach so cars park square.
+  - Props moved: PowerPole_1, SafetyCone_1 and SafetyCone_4, NewStateFlag, two shrubs, the hangar drums. PitTurnBack now starts its turn straight off the pit.
+  - `drive_sim.py` (measured car sizes): every car on every path clears by at least 0.29 m with steer at most 52.
+  - **Pixel check still needed:** run `-pitverdict arrest`, plus arrests on two consecutive days so both bays fill.
 - Found by the probe: StaffTrailer (x 16.2-19.0, z 10.6-18.4) and DetentionBlock (x 16.7-30.3, z 12.6-18.6) both overlap CustomsOffice (x 18.0-26.4, z 0.8-18.2).
 - User list:
   - rain looks like a clear circle near the camera with a heavy wall beyond (near box 16x14 m, sheet cylinder);

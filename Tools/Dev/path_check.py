@@ -57,19 +57,22 @@ def arc(cx, cz, r, a0, a1, n):
 LEG_X = 13.0
 # S-bend from the stop (x 2, z 0.3) to the pit (x 7, z 8.2): two arcs of radius R turning through T degrees each.
 PIT_T = math.degrees(2 * math.atan2(5.0, 7.9)); PIT_R = 7.9 / (2 * math.sin(math.radians(PIT_T)))
-SOUTH_LEG = [(LEG_X, 4.0), (LEG_X, -5.0)] + arc(LEG_X + 5.5, -5.0, 5.5, 180, 240, 3)[1:]
-OBSTACLES = {  # x0, z0, x1, z1 (renderer bounds in the generated scene; east yard re-measured 2026-12-18)
+SOUTH_LEG = [(LEG_X, 4.0), (LEG_X, -5.0)]  # ends at the impound gate; each bay has its own approach
+OBSTACLES = {  # x0, z0, x1, z1 (renderer bounds in the generated scene; re-measured 2026-12-19 after the yard layout fix)
     "Booth": (-5.35, -1.8, -2.35, 2.4), "Island": (-5.6, -4.1, 0.0, 4.7), "ColNW": (-5.63, 2.57, -5.07, 3.13), "Pit": (6.4, 6.05, 7.6, 10.35),
     # Booth canopy rear columns (canopy x -5.6..-2.0, cantilevered), the apron floodlight masts and the lane signal posts.
     "ColSW": (-5.63, -2.53, -5.07, -1.97),
     "MastS": (6.5, -2.9, 7.1, -2.3), "MastN": (6.5, 1.9, 7.1, 2.5), "SigS": (-0.43, -3.78, -0.07, -3.42), "SigN": (-0.43, 4.02, -0.07, 4.38),
-    "Hedgehog": (10.1, 0.3, 11.1, 1.3), "ConeApronS": (8.8, -5.2, 9.2, -4.8), "ConeApronN": (8.8, 4.3, 9.2, 4.7), "LampBooth": (9.75, -5.35, 10.05, -5.05),
-    "Hangar": (16.54, -7.19, 29.06, 2.19), "Office": (17.9, 0.8, 26.4, 18.2),
-    "Trailer": (16.2, 10.6, 19.0, 18.4), "Pole0": (15.05, -0.15, 15.35, 0.15), "ConeB": (8.28, 10.58, 8.52, 10.82), "Kiosk": (8.0, -22.5, 11.6, -17.5),
-    "Drums": (17.0, -6.9, 18.5, -5.5), "ImpoundN": (18, -8.1, 26, -7.9),
-    "ExitHousing": (4.3, 15.2, 4.9, 15.8), "OfficeFlags": (15.6, 10.9, 15.8, 16.1), "StateFlag": (8.9, 3.9, 9.1, 4.1),
-    "CoverCar": (20.1, -10.05, 24.5, -8.15), "HandTruck": (18.7, -9.3, 19.3, -8.7), "Drums2": (16.24, 8.64, 17.4, 9.8), "Shrub": (14.78, 9.42, 17.89, 16.58), "Pole1": (9.18, 15.88, 9.42, 16.12),
-    "ImpoundS": (18, -17.1, 26, -16.9), "ImpoundE": (25.9, -17, 26.1, -8), "Crates": (24.7, -16.7, 25.9, -12.0),
+    "Hedgehog": (10.1, 0.3, 11.1, 1.3), "ConeApronS": (8.8, -5.2, 9.2, -4.8), "ConeApronN": (9.62, 4.32, 9.98, 4.68), "LampBooth": (9.75, -5.35, 10.05, -5.05),
+    "Hangar": (16.55, -6.56, 26.55, 0.96), "Office": (18.02, 1.21, 26.38, 18.59),
+    "Pole0": (15.05, -0.15, 15.35, 0.15), "ConeB": (4.82, 8.02, 5.18, 8.38), "Kiosk": (8.0, -22.5, 11.6, -17.5),
+    "Drums": (15.3, -6.9, 16.6, -5.4), "ImpoundN": (18, -8.1, 26, -7.9),
+    "ExitHousing": (4.3, 15.2, 4.9, 15.8), "StateFlag": (9.7, 3.9, 9.9, 4.1),
+    "FlagS": (15.73, 11.31, 15.91, 11.49), "FlagBare": (15.73, 13.81, 15.91, 13.99), "FlagN": (15.73, 16.31, 15.91, 16.49),
+    "CoverCar": (20.0, -10.6, 24.6, -8.2), "HandTruck": (18.7, -9.3, 19.3, -8.7), "Drums2": (16.24, 8.64, 17.4, 9.8), "Shrub": (16.67, 3.25, 17.93, 8.55),
+    "Pole1": (9.18, 16.68, 9.42, 16.92), "Detention": (13.3, -26.25, 26.9, -20.15),
+    "ImpoundS": (18, -19.1, 26, -18.9), "ImpoundE": (25.9, -19.0, 26.1, -8), "RoadS": (17.9, -19.0, 18.1, -18.2), "RoadN": (17.9, -8.6, 18.1, -8.0),
+    "MilCrate": (24.81, -13.51, 25.79, -11.69), "Crates": (24.7, -18.7, 25.9, -17.5), "Barrels": (24.8, -10.3, 25.5, -8.8), "BarrelTipped": (24.8, -11.56, 25.9, -10.64),
 }
 MOVED = {}
 PATHS = {  # name: (start, heading deg, waypoints)

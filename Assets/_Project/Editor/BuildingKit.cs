@@ -45,9 +45,10 @@ namespace BorderCheck.EditorTools
 
         /// <summary>
         /// Instantiates one building from a set so its footprint is centred on <paramref name="pos"/> and its base
-        /// sits at pos.y. Returns null and logs an error when the set or piece is missing.
+        /// sits at pos.y, at <paramref name="scale"/> times its imported size. Returns null and logs an error when the
+        /// set or piece is missing.
         /// </summary>
-        public static GameObject Place(string piece, Transform parent, Vector3 pos, float yaw = 0f, string name = null)
+        public static GameObject Place(string piece, Transform parent, Vector3 pos, float yaw = 0f, string name = null, float scale = 1f)
         {
             var source = FindPiece(piece);
             if (source == null)
@@ -58,7 +59,7 @@ namespace BorderCheck.EditorTools
 
             var go = Object.Instantiate(source.gameObject, parent);
             go.name = name ?? piece;
-            go.transform.localScale = source.lossyScale;
+            go.transform.localScale = source.lossyScale * scale;
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * source.rotation;
             go.transform.position = pos;
 

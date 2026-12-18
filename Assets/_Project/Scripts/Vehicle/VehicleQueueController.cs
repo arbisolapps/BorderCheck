@@ -338,7 +338,16 @@ namespace BorderCheck.Vehicle
             if (old != null) Destroy(old.gameObject);
             _parked[bay] = car;
             if (car == null) yield break;
-            car.FollowPath(new[] { impoundBays[bay] }, () => Park(car));
+            car.FollowPath(BayPath(impoundBays[bay]), () => Park(car));
+        }
+
+        /// <summary>The way into a bay: its child points in order (the turn off the yard road that squares the car up), then the bay.</summary>
+        private static Transform[] BayPath(Transform bay)
+        {
+            var path = new Transform[bay.childCount + 1];
+            for (int i = 0; i < bay.childCount; i++) path[i] = bay.GetChild(i);
+            path[bay.childCount] = bay;
+            return path;
         }
 
         private void Park(VehiclePathMover car)
