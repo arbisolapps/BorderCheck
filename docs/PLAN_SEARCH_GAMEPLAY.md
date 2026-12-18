@@ -15,15 +15,15 @@
 | Torch and UV, switched from the HUD | Built, fixed aim | `InspectionTorch.cs` (spot light on the camera) |
 | Torch aimed by dragging in a close-up | Built 2026-12-19 | `OfficerActions.ReadTap` → `InspectionTorch.AimBy` |
 | Which stash holds a package | Built | `NPCDataGenerator` (`ContrabandEntry.stashId` from the car's `stashIds`) |
-| Interior close-up (driver's door open, seats, door cards) | Missing | needs a new `InspectionCameraPreset`, per-car anchors from the prefab bounds |
+| Interior close-up (through the driver's window, seats, door cards) | Missing | needs a new `InspectionCameraPreset`, per-car anchors from the prefab bounds |
 | Door-panel and under-seat hiding spots | Missing | new stash ids `DoorPanel`, `UnderSeat`; covers as interior parts |
 | Spare wheel and battery tray as hiding spots | Partly (battery case cover exists) | add the spare wheel as a cover in the boot |
 | Varied cargo for each car, some of it hiding goods | Partly (cargo box on the truck) | cargo sets per model |
-| Contraband never in plain view | Check | a Lidless cargo bay shows its contents; the package must sit under a cover there too |
+| Contraband never in plain view | Holds (checked 2026-12-19) | only the bonnet and boot ever get packages (`ShiftController.Assign`), and `HideAndCover` puts every one under a cover; the cargo box never carries one |
 
 ## Decisions
 1. Free-aim torch: in any close-up, a drag that does not start on the UI swings the torch beam (yaw within 32 degrees, pitch within 24 degrees of the view). A tap still checks or seizes. The aim resets when the close-up changes. On foot the torch stays fixed to the view, which the drag already turns.
-2. Interior close-up (next lane): a "Look inside" action at the driver's window spot opens the driver's door and frames the cabin from the door gap. Covers there: the door card (pried open), the rear seat cushion (lifted), the floor mat. The UV chalk mark works as in the bays.
+2. Interior close-up (next lane). None of the six models has a separate side-door mesh; checked 2026-12-19, door parts exist only for the boot. So no door opens: a "Look inside" action at the driver's window spot leans in through the open window and frames the back of the cabin. Covers there are the far door card (pried open), the rear seat cushion (lifted) and the floor mat. The UV chalk mark works as in the bays.
 3. New stash ids `Cabin` for the interior; `NPCDataGenerator` may pick it from day 4 (easy spots first, door cards and UV-only spots later, as already decided).
 4. Every package sits under a cover, in every bay, the cabin included. A Lidless bay gets covers like any other.
 

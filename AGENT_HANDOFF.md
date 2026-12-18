@@ -6,6 +6,29 @@
 
 ---
 
+## Morning summary (2026-12-19, night run on the laptop)
+- **Pushed to `main`** (newest first):
+  - `6e80d3e`, `0abe197`: follow-up fixes and reference pictures.
+  - `e216171`: free-aim torch.
+  - `9f00b18`: batch 3.
+  - `1c4afa4`: batch 2.
+  - `4064a31`: batch 1.
+  - Details are under "Night run results" below. Pictures are in `docs/scene/2026-12-19_*.jpg`.
+- **Built and looked at in editor shots:**
+  - The yard no longer overlaps itself, and the impound bays are square.
+  - A guard house and staff trailer stand on the west side, and every building has a name board.
+  - An outbound barrier, forest closing both road ends, even rain, oil stains, clutter, and a pit view from under the car.
+- **Written and compiled, never run:**
+  - the close-up exit when the car leaves;
+  - the torch drag in close-ups, with chalk marks glowing only in the UV beam;
+  - the flickering lamp and fire drum light.
+- **Not started:** the interior (cabin) search, lanes A and B in `docs/PLAN_SEARCH_GAMEPLAY.md`. No car has a side-door mesh, so the cabin will be framed through the driver's window.
+- **Waiting on the user:**
+  - Pixel checks, listed in "Night run results".
+  - Was the "far road" complaint the bare horizon? If not, what was it?
+  - Is the pit view and the board wording OK?
+  - Delete the unused tracked razor-wire meshes?
+
 ## 0. START HERE — latest PC move (2026-12-18, evening, from the desktop)
 
 Everything is pushed to `main` (last commit: the handoff commit after `046dab4`). On the next PC:
@@ -65,7 +88,7 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   - Plan written: `docs/PLAN_SEARCH_GAMEPLAY.md`. It maps what exists against what is missing.
   - Built: free-aim torch. In a close-up, a drag swings the beam (`InspectionTorch.AimBy`), and chalk marks glow only inside the UV cone (`InspectionTorch.UvLights`).
   - **Next:** lanes A and B in that plan (interior close-up, then cabin covers: door card, seat, mat).
-    - First, for each model, check that a separable driver-door mesh exists. If one does not, frame the cabin through the window.
+    - Door check done: no model has a side-door mesh, so the cabin is framed through the driver's window (plan decision 2).
     - Prefab diffs that carry the new `StashSpot_Cabin` / `CloseUp_Cabin` are real changes. Commit them; do not revert them as noise.
 - **Pixel checks owed:**
   - `-pitverdict arrest`, plus arrests on two days so both bays fill;
