@@ -359,7 +359,7 @@ namespace BorderCheck.Vehicle
             if (cam == null) return false;
             var planes = GeometryUtility.CalculateFrustumPlanes(cam);
             foreach (var r in car.GetComponentsInChildren<Renderer>())
-                if (GeometryUtility.TestPlanesAABB(planes, r.bounds)) return true;
+                if (r.enabled && GeometryUtility.TestPlanesAABB(planes, r.bounds)) return true;
             return false;
         }
 

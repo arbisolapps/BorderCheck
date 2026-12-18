@@ -873,9 +873,88 @@ namespace BorderCheck.EditorTools
                 beam.innerSpotAngle = 24f;
                 beam.shadows = LightShadows.None;
 
-                // No lens card or ground "light cone" quad: on device they read as flat white planks. The model's
-                // own lamp stays as modelled and the spot light lights the road.
+                // The visible beam in the air. Not a flat card (those read as white planks on device): an open cone
+                // whose shader fades its outline, its far end and its foot at the road. Pitched down only a little,
+                // so most of it hangs in the air ahead of the car rather than inside the road.
+                var cone = new GameObject($"HeadlightCone_{side}", typeof(MeshFilter), typeof(MeshRenderer));
+                cone.transform.SetParent(root, false);
+                cone.transform.position = new Vector3(at.x, at.y, at.z + 0.06f);
+                cone.transform.rotation = Quaternion.Euler(4f, 0f, 0f);
+                cone.transform.localScale = new Vector3(BeamFarRadius, BeamFarRadius, BeamLength);
+                cone.GetComponent<MeshFilter>().sharedMesh = BeamConeMesh();
+                var r = cone.GetComponent<MeshRenderer>();
+                r.sharedMaterial = BeamMaterial();
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                // Off until VehicleLights turns the lamps on after dark; parked scene cars never get one.
+                r.enabled = false;
             }
+        }
+
+        private const float BeamLength = 8f, BeamFarRadius = 1.6f, BeamLampRadius = 0.11f;
+
+        /// <summary>
+        /// Open cone along +Z from z 0 (the lamp, radius <see cref="BeamLampRadius"/> once scaled) to z 1 (radius 1),
+        /// uv.y running 0 to 1 along it, normals pointing out of the cone's side.
+        /// </summary>
+        private static Mesh BeamConeMesh()
+        {
+            const string path = "Assets/_Project/Art/Meshes/M_HeadlightBeamCone.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh != null) return mesh;
+
+            const int seg = 20, rings = 6;
+            float r0 = BeamLampRadius / BeamFarRadius;
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            // The side slopes outwards by (1 - r0) over the length 1 (in mesh units; the scale stretches z later, but
+            // the shader only needs the normal's direction round the cone and the view, so mesh units are enough).
+            for (int k = 0; k <= rings; k++)
+            {
+                float z = k / (float)rings;
+                float radius = Mathf.Lerp(r0, 1f, z);
+                for (int i = 0; i <= seg; i++)
+                {
+                    float a = i / (float)seg * Mathf.PI * 2f;
+                    var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                    verts.Add(dir * radius + new Vector3(0f, 0f, z));
+                    normals.Add(dir);
+                    uvs.Add(new Vector2(i / (float)seg, z));
+                }
+            }
+            for (int k = 0; k < rings; k++)
+            for (int i = 0; i < seg; i++)
+            {
+                int a = k * (seg + 1) + i, b = a + seg + 1;
+                tris.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
+            }
+            mesh = new Mesh { name = "HeadlightBeamCone" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        private static Material BeamMaterial()
+        {
+            var m = GetOrCreate("M_Veh_HeadlightCone");
+            m.shader = Shader.Find("BorderCheck/HeadlightBeam");
+            m.SetColor("_Color", new Color(1f, 0.88f, 0.68f));
+            m.SetFloat("_Intensity", 0.14f);
+            m.SetFloat("_EdgeSoftness", 1.6f);
+            m.SetFloat("_LengthFalloff", 1.8f);
+            m.SetFloat("_GroundFade", 0.35f);
+            m.renderQueue = -1;   // the shader's own Transparent queue
+            EditorUtility.SetDirty(m);
+            return m;
         }
 
         /// <summary>Glowing tail-lamp lenses laid flush on the model's own tail lamps; none where it has no lamp parts.</summary>
@@ -1484,7 +1563,9 @@ namespace BorderCheck.EditorTools
 
         private static void BuildLods(GameObject root, Dictionary<Renderer, HashSet<Kind>> kinds)
         {
-            var all = root.GetComponentsInChildren<Renderer>(true);
+            // The headlight beam cones stay out: they reach 8 m ahead and would inflate the group's size (so LODs
+            // would switch and cull far later), and VehicleLights switches them on and off itself.
+            var all = root.GetComponentsInChildren<Renderer>(true).Where(r => !r.name.StartsWith("HeadlightCone")).ToArray();
             var near = all.Where(r => !IsMinorForLod(r, kinds)).ToArray();
             var group = root.AddComponent<LODGroup>();
             var lods = near.Length > 0 && near.Length < all.Length

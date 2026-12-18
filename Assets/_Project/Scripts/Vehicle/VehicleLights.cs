@@ -1,3 +1,4 @@
+using BorderCheck.Core;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,7 +21,9 @@ namespace BorderCheck.Vehicle
         private Renderer[] _lamps;
         private Material[][] _offMaterials, _onMaterials;
         private Light[] _beams;
-        private bool? _lampsOn, _beamsOn;
+        private Renderer[] _cones;
+        private bool _conesAllowed = true;
+        private bool? _lampsOn, _beamsOn, _conesOn;
 
         private void Awake()
         {
@@ -33,6 +36,7 @@ namespace BorderCheck.Vehicle
                 string n = r.name.ToLowerInvariant();
                 // UCB cars name the lamp mesh "_Headlights" (its glass cover is a separate, transparent part); the GAZ
                 // keeps its lamps in one "fari" (headlights) material slot.
+                if (n.StartsWith("headlightcone")) continue;
                 bool wholeLamp = n.Contains("headlight") && !n.Contains("glass") && !n.Contains("beam");
                 var shared = r.sharedMaterials;
                 Material[] lit = null;
@@ -57,6 +61,13 @@ namespace BorderCheck.Vehicle
             foreach (var l in GetComponentsInChildren<Light>(true))
                 if (l.name.StartsWith("HeadlightBeam")) beams.Add(l);
             _beams = beams.ToArray();
+
+            var cones = new List<Renderer>();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+                if (r.name.StartsWith("HeadlightCone")) cones.Add(r);
+            _cones = cones.ToArray();
+            // -nobeams (a test switch) keeps the visible beams off, to measure what they cost on a device.
+            _conesAllowed = !LaunchArgs.Has("-nobeams");
             Set(false, false);
         }
 
@@ -75,6 +86,15 @@ namespace BorderCheck.Vehicle
                 _beamsOn = beams;
                 foreach (var b in _beams)
                     if (b != null) b.enabled = beams;
+            }
+            // The visible beams cost no light, only a little additive fill, so every car with its lamps on shows them;
+            // on Low-tier phones only the cars whose spot lights are on do.
+            bool cones = _conesAllowed && (DeviceQuality.Current == QualityTier.Low ? beams : lamps);
+            if (_conesOn != cones)
+            {
+                _conesOn = cones;
+                foreach (var c in _cones)
+                    if (c != null) c.enabled = cones;
             }
         }
 

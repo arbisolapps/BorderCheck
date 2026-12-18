@@ -1994,13 +1994,19 @@ namespace BorderCheck.EditorTools
             qp.LetIn = Path(parent, "Waypoints_LetIn", new[] { ("P0_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)) });
             Vector2 pit = (PitMin + PitMax) * 0.5f;
             // To the pit and back: S-bends of two equal arcs, so a car leaves the stop and lines up over the pit, then
-            // leaves the pit and rejoins the lane before the exit barrier, without pivoting (radius ~4.4 m).
+            // leaves the pit and rejoins the lane before the exit barrier, without pivoting (radius ~4.4 m). The way in
+            // straightens 1.2 m short of the pit (radius ~3.9 m): VehiclePathMover keeps the rear axle on the path, so a
+            // short straight run-in is what lets the car stop square over the pit. Checked with Tools/Dev/drive_sim.py.
             float side = pit.x - LaneX, run = pit.y - 0.3f;
             float turn = 2f * Mathf.Atan2(side, run) * Mathf.Rad2Deg;
             float r = run / (2f * Mathf.Sin(turn * Mathf.Deg2Rad));
+            const float runIn = 1.2f;
+            float inTurn = 2f * Mathf.Atan2(side, run - runIn) * Mathf.Rad2Deg;
+            float inR = (run - runIn) / (2f * Mathf.Sin(inTurn * Mathf.Deg2Rad));
             var toPit = new System.Collections.Generic.List<(string, Vector3)>();
-            toPit.AddRange(ArcPoints("P_PullOut", LaneX + r, 0.3f, r, 180f, 180f - turn, 6, skipFirst: true));
-            toPit.AddRange(ArcPoints("P_LineUp", pit.x - r, pit.y, r, -turn, 0f, 6, skipFirst: true));
+            toPit.AddRange(ArcPoints("P_PullOut", LaneX + inR, 0.3f, inR, 180f, 180f - inTurn, 8, skipFirst: true));
+            toPit.AddRange(ArcPoints("P_LineUp", pit.x - inR, pit.y - runIn, inR, -inTurn, 0f, 8, skipFirst: true));
+            toPit.Add(("P_OverPit", new Vector3(pit.x, 0f, pit.y)));
             qp.Pit = Path(parent, "Waypoints_ToPit", toPit.ToArray());
             float mergeZ = pit.y + run;
             var pitExit = new System.Collections.Generic.List<(string, Vector3)>();
@@ -2018,19 +2024,18 @@ namespace BorderCheck.EditorTools
             turnBack.Add(("P_Despawn", new Vector3(OutboundX, 0f, -95f)));
             qp.TurnBack = Path(parent, "Waypoints_TurnBack", turnBack.ToArray());
 
-            // Refused from the pit: pull forward, swing across the inbound lane north of the stop (short of the exit
-            // barrier) and leave by the same U-turn round the island.
-            qp.PitTurnBack = Path(parent, "Waypoints_PitTurnBack", new[]
-            {
-                ("P0_PullForward", new Vector3(pit.x + 0.2f, 0f, pit.y + 4.0f)),
-                ("P1_Swing", new Vector3(4.2f, 0f, pit.y + 5.2f)),
-                ("P2_Cross", new Vector3(1.2f, 0f, pit.y + 3.4f)),
-                ("P3_UTurn", new Vector3(-3.4f, 0f, 9.6f)),
-                ("P4_Outbound", new Vector3(OutboundX + 0.7f, 0f, 6f)),
-                ("P5_Outbound", new Vector3(OutboundX, 0f, 0f)),
-                ("P6_Despawn", new Vector3(OutboundX, 0f, -95f)),
-            });
-            // Arrested cars pull forward, U-turn right round the north end of the pit bay (radius 5.5 m), drive south
+            // Refused from the pit: pull forward, swing left across the inbound lane north of the stop (short of the
+            // exit barrier, radius 4 m) and round onto the outbound lane. No pull-forward point: one under a metre
+            // ahead of a car parked a little askew (the GAZ) makes it pull away at an angle.
+            const float swingR = 4f, swingZ = 1.8f;
+            var pitTurnBack = new System.Collections.Generic.List<(string, Vector3)>();
+            pitTurnBack.AddRange(ArcPoints("P_Swing", pit.x - swingR, pit.y + swingZ, swingR, 0f, 90f, 8));
+            pitTurnBack.AddRange(ArcPoints("P_UTurn", OutboundX + swingR, pit.y + swingZ, swingR, 90f, 180f, 8));
+            pitTurnBack.Add(("P_Outbound", new Vector3(OutboundX, 0f, 0f)));
+            pitTurnBack.Add(("P_Despawn", new Vector3(OutboundX, 0f, -95f)));
+            qp.PitTurnBack = Path(parent, "Waypoints_PitTurnBack", pitTurnBack.ToArray());
+            // Arrested cars pull forward, U-turn right round the north end of the pit bay (radius 5.5 m, centred low
+            // enough that the car's front, swinging out round the bend, stays clear of the exit barrier), drive south
             // along the yard road past the search hangar and turn into the impound's open west side, where the queue
             // controller parks each one in a bay. Checked with Tools/Dev/path_check.py.
             const float yardX = 13f;
@@ -2039,8 +2044,8 @@ namespace BorderCheck.EditorTools
                 ("Y0_YardNorth", new Vector3(yardX, 0f, 4f)),
                 ("Y1_YardSouth", new Vector3(yardX, 0f, -5f)),
             };
-            var arrest = new System.Collections.Generic.List<(string, Vector3)> { ("P0_PullForward", new Vector3(LaneX, 0f, 4f)) };
-            arrest.AddRange(ArcPoints("P_UTurn", 7.5f, 8.5f, 5.5f, 180f, 0f, 6));
+            var arrest = new System.Collections.Generic.List<(string, Vector3)> { ("P0_PullForward", new Vector3(LaneX, 0f, 3f)) };
+            arrest.AddRange(ArcPoints("P_UTurn", 7.5f, 7.5f, 5.5f, 180f, 0f, 8));
             arrest.AddRange(southLeg);
             arrest.AddRange(ArcPoints("P_ToImpound", yardX + 5.5f, -5f, 5.5f, 180f, 240f, 3, skipFirst: true));
             qp.Arrest = Path(parent, "Waypoints_Arrest", arrest.ToArray());

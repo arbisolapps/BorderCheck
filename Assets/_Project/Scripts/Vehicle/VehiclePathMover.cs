@@ -6,9 +6,12 @@ namespace BorderCheck.Vehicle
 {
     /// <summary>
     /// Drives a vehicle along waypoint paths without rigidbody wheel physics. The waypoints are joined by a
-    /// centripetal Catmull-Rom curve that leaves along the car's current heading; the car follows the curve by
-    /// distance, faces along it, slows for bends and brakes to a stop at the end. The body pitches under
-    /// acceleration and braking, rolls out of bends and settles after stopping.
+    /// centripetal Catmull-Rom curve that leaves along the car's current heading; the car slows for bends and brakes
+    /// to a stop at the end. It steers like a car rather than sliding round its middle: the rear axle runs along the
+    /// curve and the body always points along it there, so the rear tyres only ever roll straight ahead, while the
+    /// front of the car swings out round the bend and the front wheels turn to the angle the bend needs. Where a path
+    /// ends straight for at least the rear overhang of the axle, the car stops square on its last waypoint. The body
+    /// pitches under acceleration and braking, rolls out of bends and settles after stopping.
     /// </summary>
     public class VehiclePathMover : MonoBehaviour
     {
@@ -24,21 +27,26 @@ namespace BorderCheck.Vehicle
         [SerializeField] private float creepSpeed = 0.45f;
 
         [Header("Body Motion")]
-        [SerializeField] private float pitchPerAccel = 0.45f;
-        [SerializeField] private float rollPerLateral = 0.5f;
-        [SerializeField] private float maxPitch = 1.0f;
-        [SerializeField] private float maxRoll = 1.2f;
+        [Tooltip("Kept small: a low, planted body rather than a boat on springs.")]
+        [SerializeField] private float pitchPerAccel = 0.35f;
+        [SerializeField] private float rollPerLateral = 0.3f;
+        [SerializeField] private float maxPitch = 0.7f;
+        [SerializeField] private float maxRoll = 0.7f;
         [SerializeField] private float bodyStiffness = 60f;
         [SerializeField] private float bodyDamping = 9f;
 
         [Header("Wheels (Optional)")]
         [SerializeField] private Transform[] wheelMeshes;
         [SerializeField] private float wheelRadius = 0.35f;
+        [Tooltip("Largest front-wheel angle shown, degrees. The yard's tight pit manoeuvres need about 40 on a saloon.")]
+        [SerializeField] private float maxSteer = 40f;
 
         public float CurrentSpeed { get; private set; }
         public bool IsMoving { get; private set; }
 
         private const float SampleStep = 0.25f;
+        /// <summary>Distance over which a car whose pose is off the path's start eases onto it, m.</summary>
+        private const float StartBlend = 3f;
 
         private readonly List<Vector3> _points = new List<Vector3>();
         private readonly List<float> _distance = new List<float>();
@@ -54,6 +62,47 @@ namespace BorderCheck.Vehicle
         private float _pitch, _pitchVel, _roll, _rollVel;
         private float _accelSmoothed;
 
+        // Axle positions along the car (local z), from the wheel pivots.
+        private float _frontAxleZ = 1.3f, _rearAxleZ = -1.3f;
+        // How far the car's real pose was from the path's start pose (position, and yaw in degrees), blended away
+        // over StartBlend.
+        private Vector3 _startOffset;
+        private float _startTurn;
+        private float _steer, _steerTarget, _steerNeeded, _spin;
+        private bool[] _frontWheel;
+        private Quaternion[] _wheelRest;
+        // Per-drive measurements, logged on arrival (one line per path; see LogDrive).
+        private string _pathName;
+        private float _maxSlip, _maxSteerNeeded, _minRadius;
+        private Vector3 _lastRear;
+        private bool _hasLastRear;
+
+        private void Awake()
+        {
+            if (wheelMeshes == null) return;
+            float front = float.MinValue, rear = float.MaxValue;
+            foreach (var w in wheelMeshes)
+            {
+                if (w == null) continue;
+                float z = transform.InverseTransformPoint(w.position).z;
+                front = Mathf.Max(front, z);
+                rear = Mathf.Min(rear, z);
+            }
+            if (front - rear > 0.5f)
+            {
+                _frontAxleZ = front;
+                _rearAxleZ = rear;
+            }
+            _frontWheel = new bool[wheelMeshes.Length];
+            _wheelRest = new Quaternion[wheelMeshes.Length];
+            for (int i = 0; i < wheelMeshes.Length; i++)
+            {
+                if (wheelMeshes[i] == null) continue;
+                _frontWheel[i] = transform.InverseTransformPoint(wheelMeshes[i].position).z > (_frontAxleZ + _rearAxleZ) * 0.5f;
+                _wheelRest[i] = wheelMeshes[i].localRotation;
+            }
+        }
+
         public void FollowPath(Transform[] waypoints, Action onArrived = null)
         {
             if (waypoints == null || waypoints.Length == 0)
@@ -64,12 +113,24 @@ namespace BorderCheck.Vehicle
 
             CaptureHeading();
             _onArrived = onArrived;
+            _pathName = waypoints[waypoints.Length - 1] != null ? waypoints[waypoints.Length - 1].name : "?";
+            _maxSlip = 0f;
+            _maxSteerNeeded = 0f;
+            _minRadius = float.PositiveInfinity;
+            _hasLastRear = false;
             BuildPath(waypoints);
             if (_points.Count < 2)
             {
                 Arrive();
                 return;
             }
+            // Start from where the car really is: any gap to the path's own start pose eases away instead of jumping.
+            _startOffset = Vector3.zero;
+            _startTurn = 0f;
+            Vector3 carForward = _heading * Vector3.forward;
+            PoseAt(0f, out Vector3 origin, out Quaternion heading, out _);
+            _startOffset = Flat(transform.position) - origin;
+            _startTurn = Vector3.SignedAngle(heading * Vector3.forward, carForward, Vector3.up);
             IsMoving = true;
         }
 
@@ -180,26 +241,104 @@ namespace BorderCheck.Vehicle
                 float step = CurrentSpeed * dt;
                 _travelled = Mathf.Min(length, _travelled + step);
                 while (_segment < _points.Count - 2 && _distance[_segment + 1] <= _travelled) _segment++;
+                Vector3 headingBefore = _heading * Vector3.forward;
+                PoseAt(_travelled, out Vector3 origin, out _heading, out float curvature);
+                transform.position = new Vector3(origin.x, _height, origin.z);
+                // Front wheels at the angle a car of this wheelbase needs for the bend its rear axle is on.
+                _steerNeeded = Mathf.Atan((_frontAxleZ - _rearAxleZ) * curvature) * Mathf.Rad2Deg;
+                _steerTarget = Mathf.Clamp(_steerNeeded, -maxSteer, maxSteer);
 
-                Vector3 a = _points[_segment], b = _points[_segment + 1];
-                float segLen = _distance[_segment + 1] - _distance[_segment];
-                float t = segLen > 1e-5f ? (_travelled - _distance[_segment]) / segLen : 1f;
-                Vector3 p = Vector3.Lerp(a, b, t);
-                transform.position = new Vector3(p.x, _height, p.z);
-
-                Vector3 tangent = b - a;
-                if (tangent.sqrMagnitude > 1e-6f)
-                {
-                    var target = Quaternion.LookRotation(tangent.normalized, Vector3.up);
-                    _heading = Quaternion.Slerp(_heading, target, 1f - Mathf.Exp(-14f * dt));
-                }
-                lateral = CurrentSpeed * CurrentSpeed * SampleCap(_turn);
-                SpinWheels(step);
+                // Sideways acceleration from the car's real turn rate, for the body roll.
+                float yawRate = Vector3.SignedAngle(headingBefore, _heading * Vector3.forward, Vector3.up) * Mathf.Deg2Rad / dt;
+                lateral = CurrentSpeed * yawRate;
+                _steer = Mathf.Lerp(_steer, _steerTarget, 1f - Mathf.Exp(-12f * dt));
+                UpdateWheels(step);
 
                 if (_travelled >= length - 1e-4f) Arrive();
             }
 
             UpdateBody(dt, (CurrentSpeed - speedBefore) / dt, lateral);
+            if (IsMoving) Measure(dt);
+        }
+
+        /// <summary>
+        /// Records how the car drives this path: the rear wheels' sideways slip (a real car's rear axle has almost
+        /// none), the tightest bend and the front-wheel angle it needs.
+        /// </summary>
+        private void Measure(float dt)
+        {
+            Vector3 forward = Flat(_heading * Vector3.forward).normalized;
+            Vector3 rear = Flat(transform.position) + forward * _rearAxleZ;
+            if (_hasLastRear && CurrentSpeed > 0.5f)
+            {
+                Vector3 v = (rear - _lastRear) / dt;
+                if (v.sqrMagnitude > 0.25f) _maxSlip = Mathf.Max(_maxSlip, Vector3.Angle(forward, v));
+            }
+            _lastRear = rear;
+            _hasLastRear = true;
+
+            float curvature = Mathf.Abs(SampleCap(_turn));
+            if (curvature > 1e-4f) _minRadius = Mathf.Min(_minRadius, 1f / curvature);
+            _maxSteerNeeded = Mathf.Max(_maxSteerNeeded, Mathf.Abs(_steerNeeded));
+        }
+
+        private void LogDrive()
+        {
+            float yaw = _heading.eulerAngles.y;
+            Debug.Log($"[Drive] {name} -> {_pathName}: {(_distance.Count > 0 ? _distance[_distance.Count - 1] : 0f):F1} m, " +
+                      $"min radius {(float.IsInfinity(_minRadius) ? 0f : _minRadius):F1} m, rear slip {_maxSlip:F0} deg, " +
+                      $"steer needed {_maxSteerNeeded:F0} deg, stop ({transform.position.x:F2}, {transform.position.z:F2}) yaw {yaw:F1}");
+        }
+
+        /// <summary>
+        /// The car's pose with its origin <paramref name="s"/> metres along: the rear axle on the curve, the body along
+        /// the curve's direction there, the origin ahead of the rear axle by its offset. Also the curve's signed
+        /// curvature at the rear axle (1/m, positive turning right), which sets the front-wheel angle.
+        /// </summary>
+        private void PoseAt(float s, out Vector3 origin, out Quaternion heading, out float curvature)
+        {
+            float r = s + _rearAxleZ;
+            Vector3 rear = PathPoint(r);
+            Vector3 along = Direction(r);
+            heading = Quaternion.LookRotation(along, Vector3.up);
+            curvature = Vector3.SignedAngle(Direction(r - 0.5f), Direction(r + 0.5f), Vector3.up) * Mathf.Deg2Rad;
+            float blend = 1f - Mathf.SmoothStep(0f, 1f, s / StartBlend);
+            if (blend > 0f)
+            {
+                heading = Quaternion.Euler(0f, _startTurn * blend, 0f) * heading;
+                curvature *= 1f - blend;
+            }
+            origin = rear - (heading * Vector3.forward) * _rearAxleZ + _startOffset * blend;
+        }
+
+        /// <summary>The path's direction at <paramref name="s"/>, over a short chord so sampling noise doesn't show.</summary>
+        private Vector3 Direction(float s)
+        {
+            Vector3 d = PathPoint(s + 0.15f) - PathPoint(s - 0.15f);
+            return d.sqrMagnitude > 1e-8f ? d.normalized : _heading * Vector3.forward;
+        }
+
+        /// <summary>The path's point <paramref name="s"/> metres along it, continuing straight past both ends.</summary>
+        private Vector3 PathPoint(float s)
+        {
+            int n = _points.Count;
+            float length = _distance[n - 1];
+            if (s >= length)
+            {
+                Vector3 end = _points[n - 1] - _points[n - 2];
+                return _points[n - 1] + (end.sqrMagnitude > 1e-8f ? end.normalized : _heading * Vector3.forward) * (s - length);
+            }
+            if (s <= 0f)
+            {
+                // Behind the start: straight back along the first stretch (the curve leaves along the car's heading).
+                Vector3 first = _points[1] - _points[0];
+                return _points[0] + (first.sqrMagnitude > 1e-8f ? first.normalized : _heading * Vector3.forward) * s;
+            }
+            int i = _distance.BinarySearch(s);
+            if (i < 0) i = ~i - 1;
+            i = Mathf.Clamp(i, 0, n - 2);
+            float seg = _distance[i + 1] - _distance[i];
+            return Vector3.Lerp(_points[i], _points[i + 1], seg > 1e-6f ? (s - _distance[i]) / seg : 0f);
         }
 
         private float SampleCap(List<float> values)
@@ -212,6 +351,7 @@ namespace BorderCheck.Vehicle
 
         private void Arrive()
         {
+            if (IsMoving) LogDrive();
             IsMoving = false;
             CurrentSpeed = 0f;
             var cb = _onArrived;
@@ -261,13 +401,17 @@ namespace BorderCheck.Vehicle
             return (t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2;
         }
 
-        private void SpinWheels(float distanceMoved)
+        /// <summary>Rolls the wheels by the distance moved and turns the front pair to the steering angle.</summary>
+        private void UpdateWheels(float distanceMoved)
         {
-            if (wheelMeshes == null || wheelRadius <= 0.01f) return;
-            float deg = (distanceMoved / (2f * Mathf.PI * wheelRadius)) * 360f;
-            foreach (var wheel in wheelMeshes)
+            if (wheelMeshes == null || _wheelRest == null || wheelRadius <= 0.01f) return;
+            _spin = Mathf.Repeat(_spin + distanceMoved / (2f * Mathf.PI * wheelRadius) * 360f, 360f);
+            var roll = Quaternion.Euler(_spin, 0f, 0f);
+            var steer = Quaternion.Euler(0f, _steer, 0f);
+            for (int i = 0; i < wheelMeshes.Length; i++)
             {
-                if (wheel != null) wheel.Rotate(Vector3.right, deg, Space.Self);
+                if (wheelMeshes[i] == null) continue;
+                wheelMeshes[i].localRotation = (_frontWheel[i] ? steer : Quaternion.identity) * _wheelRest[i] * roll;
             }
         }
     }
