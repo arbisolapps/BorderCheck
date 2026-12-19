@@ -25,6 +25,7 @@ namespace BorderCheck.EditorTools
         private const string MatDir = Root + "/Art/Materials/Env";
         private const string MeshDir = Root + "/Art/Meshes/Env";
         private const float CellSize = 12f;
+        private const float SeamBandOpacity = 0.68f;
 
         private static readonly string[] BuildingNames = { "CustomsOffice", "DetentionBlock", "StaffTrailer", "SearchHangar" };
 
@@ -47,7 +48,48 @@ namespace BorderCheck.EditorTools
         /// Weathers a flat-coloured or sign material with the paint-wear detail layer so barrier arms, poles, drums and
         /// signs stop reading as fresh paint. <paramref name="tiling"/> is per UV unit (per face on boxes and quads).
         /// </summary>
-        public static void AddPaintWear(Material m, Vector2 tiling) => AddDetail(m, PaintWear(), tiling, 1f, 0f);
+        public static void AddPaintWear(Material m, Vector2 tiling)
+        {
+            if (m != null && m.name == LinePaintMaterial && WearLinePaint(m)) return;
+            AddDetail(m, PaintWear(), tiling, 1f, 0f);
+        }
+
+        private const string LinePaintMaterial = "M_Road_LinePaint";
+
+        /// <summary>
+        /// Stop-line paint: grey, dirty and chipped. The wear mask (T_LinePaintWorn.png, made by
+        /// Tools/TextureGen/generate_line_paint.py) is mapped once over the line's top face and alpha-clipped, so the edges
+        /// are ragged and chunks are missing. Returns false (plain paint-wear layer instead) when the mask is not imported yet.
+        /// </summary>
+        private static bool WearLinePaint(Material m)
+        {
+            string path = $"{Root}/Art/Textures/Generated/T_LinePaintWorn.png";
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex == null)
+            {
+                Debug.LogWarning("[BorderCheck] EnvironmentDetail: " + path + " missing; run Tools/TextureGen/generate_line_paint.py. Stop line left unchipped.");
+                return false;
+            }
+            if (AssetImporter.GetAtPath(path) is TextureImporter ti && !ti.alphaIsTransparency)
+            {
+                ti.alphaIsTransparency = true;
+                ti.SaveAndReimport();
+                tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            }
+            m.SetTexture("_BaseMap", tex);
+            m.SetTextureScale("_BaseMap", Vector2.one);
+            m.SetTextureOffset("_BaseMap", Vector2.zero);
+            m.SetColor("_BaseColor", new Color(0.88f, 0.88f, 0.86f, 1f));   // the mask is already grey; this greys it a touch more
+            m.SetFloat("_Smoothness", 0.16f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_AlphaClip", 1f);
+            m.SetFloat("_Cutoff", 0.5f);
+            SetKeyword(m, "_ALPHATEST_ON", true);
+            m.SetOverrideTag("RenderType", "TransparentCutout");
+            m.renderQueue = (int)RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(m);
+            return true;
+        }
 
         private static void AddDetail(Material m, Texture2D tex, Vector2 tiling, float strength, float normalStrength)
         {
@@ -86,7 +128,8 @@ namespace BorderCheck.EditorTools
             var wear = new DecalSet("EdgeWear", Decal("M_Env_EdgeWear", tex.EdgeWear, Color.white, -23), group, touched);
             // Seam bands run the length of the road; 24 m cells keep their chunk count down (they are ground-level mud,
             // so a lamp dropped by the per-object light limit is barely visible on them).
-            var blend = new DecalSet("Blend", Decal("M_Env_EdgeBlend", tex.EdgeBlend, Color.white, -25), group, touched, 24f);
+            // The seam band reads as a heavy brown stripe down the lane at full strength: tint alpha 0.68 plus the bites in the texture take about 40% off the average opacity.
+            var blend = new DecalSet("Blend", Decal("M_Env_EdgeBlend", tex.EdgeBlend, new Color(1f, 1f, 1f, SeamBandOpacity), -25), group, touched, 24f);
             var litterGroup = new GameObject("EnvDetail_Litter").transform;
             litterGroup.SetParent(group, false);
             litterGroup.gameObject.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
@@ -348,6 +391,10 @@ namespace BorderCheck.EditorTools
             const float Width = 1.7f, Piece = 2f, UPerMetre = 1f / 5.5f;
             int laid = 0, lifted = 0;
             foreach (float x in xs)
+            {
+            // Width and sideways drift wander piece to piece (small steps, so the soft edge never shows a join), which
+            // breaks the straight ruled edge a constant-width strip has.
+            float wander = 0f, widthK = 1f;
             for (float z = -100f; z < 100f; z += 10f)
             {
                 float u0 = (float)rng.NextDouble();
@@ -356,14 +403,18 @@ namespace BorderCheck.EditorTools
                 // (the apron beside the stop) depth-fights with it and flickers on phones.
                 for (float p = 0f; p < 10f; p += Piece)
                 {
-                    var c = new Vector3(cx, 0f, z + p + Piece * 0.5f);
+                    wander = Mathf.Clamp(wander + ((float)rng.NextDouble() - 0.5f) * 0.3f, -0.3f, 0.3f);
+                    widthK = Mathf.Clamp(widthK + ((float)rng.NextDouble() - 0.5f) * 0.3f, 0.7f, 1.05f);
+                    float pieceWidth = Width * widthK;
+                    var c = new Vector3(cx + wander, 0f, z + p + Piece * 0.5f);
                     // Raised slabs (tops above Ground.SlabTop) are ignored: where a band runs under one, the slab
                     // covers that part of it, as it always has.
-                    c.y = Mathf.Max(0.02f, ground.Top(c, Width * 0.5f, Piece * 0.5f) + Ground.Lift);
+                    c.y = Mathf.Max(0.02f, ground.Top(c, pieceWidth * 0.5f, Piece * 0.5f) + Ground.Lift);
                     laid++;
                     if (c.y > 0.0205f) lifted++;   // above the default height by more than float noise
-                    blend.Strip(c, Vector3.forward, Piece, Width, u0 + p * UPerMetre, Piece * UPerMetre);
+                    blend.Strip(c, Vector3.forward, Piece, pieceWidth, u0 + p * UPerMetre, Piece * UPerMetre);
                 }
+            }
             }
             Debug.Log($"[BorderCheck] Seam bands: {laid} pieces laid ({lifted} lifted above the ground under them)");
         }

@@ -93,6 +93,10 @@ def edge_blend(out):
     pe = pnoise(rng, w, h, 70, 35, 1)
     pebble = smooth(pe, 0.80, 0.84) * smooth(d, 0.5, 0.9) * smooth(1.25 - d, 0.0, 0.3)
     rgb = rgb * (1 - pebble[..., None]) + np.array([0.36, 0.34, 0.31], np.float32) * pebble[..., None]
+    # Bites: patches where the band is missing, so its edge and body break up instead of running as a ruled stripe.
+    # Drawn after every other noise so the rest of the texture is unchanged.
+    bite = pnoise(rng, w, h, 7, 3, 3)
+    cover = cover * (1.0 - 0.9 * smooth(bite, 0.58, 0.72))
     alpha = np.clip(cover + pebble * 0.8, 0, 1) * 0.92
     save_rgba(rgb, alpha, os.path.join(out, "T_EnvTile_EdgeBlend.png"))
 
@@ -230,6 +234,9 @@ def litter(out):
 if __name__ == "__main__":
     out_dir = sys.argv[1]
     os.makedirs(out_dir, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[2] == "--only-edge-blend":
+        edge_blend(out_dir)          # rewrite just this one file; every other output stays byte-identical
+        sys.exit(0)
     detail_macro(out_dir)
     edge_blend(out_dir)
     grime(out_dir)
