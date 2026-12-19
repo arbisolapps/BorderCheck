@@ -45,8 +45,11 @@ namespace BorderCheck.Vehicle
         private static readonly int DetailNormalScaleId = Shader.PropertyToID("_DetailNormalMapScale");
         private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
 
-        /// <summary>Bead strength at full wetness, paint and glass.</summary>
-        private const float PaintBeads = 1f, GlassBeads = 0.8f;
+        /// <summary>
+        /// Bead strength at full wetness, paint and glass. The paint's beads are kept shallow: at full strength they
+        /// read as blisters in the close-ups, 30 cm from the panel.
+        /// </summary>
+        private const float PaintBeads = 0.4f, GlassBeads = 0.8f;
 
         /// <summary>How wet every car is: 0 dry, 1 in steady rain. Set by the weather.</summary>
         public static float Wetness { get; private set; }
