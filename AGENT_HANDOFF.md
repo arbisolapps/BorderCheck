@@ -35,6 +35,12 @@
     - Close-up shots of all four cars: `docs/scene/2026-12-19_back_seat.jpg`.
     - An editor autoplay of days 6 and 7: on day 7 a drugs package was found under the back-seat blanket and seized by a tap (`docs/scene/2026-12-19_back_seat_play.jpg`).
   - The near cover sits partly under the hint and Back bar; its top is still tappable.
+- **Pixel run 2026-12-19 10:51 (fresh install, save wiped with the user's OK; build from this laptop): FAILED on day 1.**
+  - Command: `Tools/Dev/pixel_autoplay.ps1 -Extra "-pitverdict arrest"`. 30 fps throughout, no exceptions.
+  - Car 2 (Fairheaven LT80, VK 6158) was sent to the pit and the forced ARRESTED stamp was slammed, but no `Decision Arrest` line was logged: the car never left the pit, so the shift never ended ("waited 60s for the end-of-shift summary").
+  - Next step: find why `DocumentsView.Slam(Arrest)` at `CarSpot.Pit` did nothing. Suspects: `IsOpen` false or `_slamming` still true after `OpenPapers(..., CarSpot.Pit)`, or `ShiftController.Decide(Pit, Arrest)` rejecting it. Look at `Builds/Device/autoplay/auto_d1_14_pit_verdict.png` (not in the repo; rerun to get it). The earlier `046dab4` Pixel run arrested in the pit fine, so check what changed since.
+  - Not reached: day 2, rain, the fire drum, the close-up exit on later cars.
+  - Each PC signs with its own debug key: the desktop must `adb uninstall com.arbisolapps.bordercheck` before installing its own build.
 - **Editor autoplay works again, unattended.** It had stalled at the decree because the ThermalGovernor static initialiser threw in the editor (fixed in `fe5116e`). After the fix it played days 6 and 7 in the background at 30-40 fps.
   - It went 8 of 10 right; the two misses were its deliberate wrong calls.
   - "Walk to the pit bay blocked after 14s" still shows; that issue was parked earlier.
@@ -413,6 +419,7 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
   - `desk_lamp_arm_01` was intentionally dropped (broken nested rig scale).
   - Unity `6000.7` may auto-add `com.unity.ai.*` packages to `Packages/manifest.json` — keep them removed before committing.
 - **Never `git checkout` the scene while Unity has it open.** Unity then shows a "modified externally" dialog, which blocks every command until someone presses Reload. To drop scene noise, rebuild it again instead, or close the scene first.
+- **Unity empties `Temp/` when it opens,** so a command queued while the editor is closed is lost. Queue it again once the editor has loaded. On 2026-12-19 the editor closed by itself some time after an editor autoplay, with no crash report; `Unity.exe` started with no arguments only opens the Hub, so reopen it with `-projectPath` and `-logFile`.
 - **Editor autoplay:** `BorderCheck/Dev/Autoplay In Editor` runs fine with Unity in the background. `CommandFileRunner` skips commands during play, so to leave play mode from outside, use Edit > Play Mode > Play. Shots go to `%USERPROFILE%/AppData/LocalLow/ArbiSol/BorderCheck`.
 - **2-PC Git Discipline (Desktop + Ryzen 5 7320U / 16 GB RAM Laptop):**
   - Always `git pull` before opening Unity; always commit `.meta` files together with assets; keep exact Unity `6000.7.0f1` on both machines.
