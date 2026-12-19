@@ -2193,6 +2193,9 @@ namespace BorderCheck.EditorTools
             pitExit.AddRange(ArcPoints("P_PullOut", pit.x - pullR, pit.y, pullR, 0f, exitTurn, 6, skipFirst: true));
             pitExit.AddRange(ArcPoints("P_Merge", exitX + mergeR, mergeZ, mergeR, 180f + exitTurn, 180f, 6, skipFirst: true));
             pitExit.Add(("P_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)));
+            // The merge ends angled across the lane; a point further up it lets the car straighten on this path, so
+            // the hand-over to the departure (a straight line north) has no kink.
+            pitExit.Add(("P_Straight", new Vector3(LaneX, 0f, ExitZ + 7.5f)));
             qp.PitExit = Path(parent, "Waypoints_PitExit", pitExit.ToArray());
             qp.Depart = Path(parent, "Waypoints_Depart", new[] { ("P0_Despawn", new Vector3(LaneX, 0f, 95f)) });
             // Refused cars pull forward, U-turn round the north end of the island and leave down the outbound lane,

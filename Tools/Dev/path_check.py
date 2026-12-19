@@ -85,7 +85,7 @@ MOVED = {}
 PATHS = {  # name: (start, heading deg, waypoints)
     "Arrest(old)": ((2, 0.3), 0, [(2.5, 4.4), (5.2, 4.0), (8.4, 0.6), (6.7, -2.0), (8.09, -2.5)]),
     "ToPit": ((2, 0.3), 0, arc(2 + PIT_R, 0.3, PIT_R, 180, 180 - PIT_T, 6)[1:] + arc(7 - PIT_R, 8.2, PIT_R, -PIT_T, 0, 6)[1:]),
-    "PitExit": ((7.0, 8.2), 0, arc(7 - EXIT_R1, 8.2, EXIT_R1, 0, EXIT_T, 6)[1:] + arc(2.6 + EXIT_R2, EXIT_MZ, EXIT_R2, 180 + EXIT_T, 180, 6)[1:] + [(2, 19.0)]),
+    "PitExit": ((7.0, 8.2), 0, arc(7 - EXIT_R1, 8.2, EXIT_R1, 0, EXIT_T, 6)[1:] + arc(2.6 + EXIT_R2, EXIT_MZ, EXIT_R2, 180 + EXIT_T, 180, 6)[1:] + [(2, 19.0), (2, 23.0)]),
     "Arrest": ((2, 0.3), 0, [(2, 4.0)] + arc(7.5, 8.5, 5.5, 180, 0, 6) + SOUTH_LEG),
     "PitArrest": ((7, 8.2), 0, [(7, 9.5)] + arc(10.0, 11.0, 3.0, 180, 0, 4) + SOUTH_LEG),
     "Bay0": (SOUTH_LEG[-1], 120, [(22.8, -12.8)]),
