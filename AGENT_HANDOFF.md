@@ -27,8 +27,10 @@
   - Four cars have it: the Ukrainer, both Fairheavens and the Riverside. The vans and trucks have no rear seat.
   - A coat, a blanket and a string bag lie along the bench. A package can hide under one of them, from day 4.
   - Close-up framing was checked in shots (`Builds/Shots/closeups/*_cabin.png`, not in the repo). The tap flow was never run.
-- **Editor autoplay cannot run unattended.** Play mode stalls while Unity is unfocused, so it stopped at the day 6 decree.
-  - It also found a bug: the ThermalGovernor static initialiser threw in the editor, which broke every use of the governor in play mode. Fixed; the Pixel was not affected.
+- **Editor autoplay stopped at the day 6 decree.** The cause is not confirmed; there are two candidates.
+  - Unity was in the background: it used about 0.4 s of CPU in 10 s, and play mode barely ticks without focus.
+  - The ThermalGovernor static initialiser threw in the editor, which broke every use of the governor. That bug is fixed in `fe5116e`, though that commit's message names it as the cause; the Pixel was not affected.
+  - Not rerun since the fix.
 - **Waiting on the user:**
   - Pixel checks, listed in "Night run results".
   - Was the "far road" complaint the bare horizon? If not, what was it?
@@ -404,7 +406,7 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
   - `desk_lamp_arm_01` was intentionally dropped (broken nested rig scale).
   - Unity `6000.7` may auto-add `com.unity.ai.*` packages to `Packages/manifest.json` — keep them removed before committing.
 - **Never `git checkout` the scene while Unity has it open.** Unity then shows a "modified externally" dialog, which blocks every command until someone presses Reload. To drop scene noise, rebuild it again instead, or close the scene first.
-- **The editor autoplay needs Unity focused.** With the editor in the background, play mode barely ticks, and `CommandFileRunner` skips commands during play. Use the Pixel for autoplay runs. To leave play mode from outside, use Edit > Play Mode > Play.
+- **The editor autoplay probably needs Unity focused.** With the editor in the background, play mode barely ticks, and `CommandFileRunner` skips commands during play. Use the Pixel for autoplay runs. To leave play mode from outside, use Edit > Play Mode > Play.
 - **2-PC Git Discipline (Desktop + Ryzen 5 7320U / 16 GB RAM Laptop):**
   - Always `git pull` before opening Unity; always commit `.meta` files together with assets; keep exact Unity `6000.7.0f1` on both machines.
 
