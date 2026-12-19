@@ -11,7 +11,9 @@ namespace BorderCheck.Vehicle
     /// curve and the body always points along it there, so the rear tyres only ever roll straight ahead, while the
     /// front of the car swings out round the bend and the front wheels turn to the angle the bend needs. Where a path
     /// ends straight for at least the rear overhang of the axle, the car stops square on its last waypoint. The body
-    /// pitches under acceleration and braking, rolls out of bends and settles after stopping.
+    /// pitches under acceleration and braking, rolls out of bends and settles after stopping; the wheels and the ground
+    /// shadow stay flat on the road. A standing car shakes very slightly with its engine running. A moving car holds
+    /// while the officer stands in the stretch its body is about to sweep.
     /// </summary>
     public class VehiclePathMover : MonoBehaviour
     {
@@ -27,13 +29,24 @@ namespace BorderCheck.Vehicle
         [SerializeField] private float creepSpeed = 0.45f;
 
         [Header("Body Motion")]
-        [Tooltip("Kept small: a low, planted body rather than a boat on springs.")]
-        [SerializeField] private float pitchPerAccel = 0.35f;
-        [SerializeField] private float rollPerLateral = 0.3f;
-        [SerializeField] private float maxPitch = 0.7f;
-        [SerializeField] private float maxRoll = 0.7f;
+        [Tooltip("Degrees of pitch per m/s² of acceleration. The body tilts on its own; the wheels stay on the road.")]
+        [SerializeField] private float pitchPerAccel = 0.45f;
+        [Tooltip("Degrees of roll per m/s² of sideways acceleration.")]
+        [SerializeField] private float rollPerLateral = 0.5f;
+        [Tooltip("Kept small: a low, planted body rather than a boat on springs (plan D10: 1.5 at most).")]
+        [SerializeField] private float maxPitch = 1.5f;
+        [SerializeField] private float maxRoll = 1.5f;
         [SerializeField] private float bodyStiffness = 60f;
-        [SerializeField] private float bodyDamping = 9f;
+        [Tooltip("Lower than critical, so the nose settles back once after a stop.")]
+        [SerializeField] private float bodyDamping = 7f;
+        [Tooltip("Engine shake of a standing car, degrees.")]
+        [SerializeField] private float idleShake = 0.05f;
+
+        [Header("Officer")]
+        [Tooltip("Stretch ahead, beyond the stopping distance, that must be free of the officer before the car moves on, m.")]
+        [SerializeField] private float lookAhead = 3f;
+        [Tooltip("The officer's body radius plus a little room, m.")]
+        [SerializeField] private float officerRoom = 0.45f;
 
         [Header("Wheels (Optional)")]
         [SerializeField] private Transform[] wheelMeshes;
@@ -45,6 +58,15 @@ namespace BorderCheck.Vehicle
 
         public float CurrentSpeed { get; private set; }
         public bool IsMoving { get; private set; }
+        /// <summary>Smoothed acceleration along the path, m/s² (negative while slowing).</summary>
+        public float Acceleration => _accelSmoothed;
+        /// <summary>A standing car with its engine running shakes; impounded cars have theirs off.</summary>
+        public bool EngineRunning { get; set; } = true;
+        /// <summary>True while the car holds for the officer in its way.</summary>
+        public bool HoldingForOfficer { get; private set; }
+
+        /// <summary>The officer on foot, whom moving cars wait for. Set by the officer's own motor.</summary>
+        public static Transform Officer { get; set; }
 
         private const float SampleStep = 0.25f;
         /// <summary>Distance over which a car whose pose is off the path's start eases onto it, m.</summary>
@@ -73,6 +95,15 @@ namespace BorderCheck.Vehicle
         private float _steer, _steerTarget, _steerNeeded, _spin;
         private bool[] _frontWheel;
         private Quaternion[] _wheelRest;
+        private Vector3[] _wheelRestPos;
+        private Transform _groundShadow;
+        private Vector3 _shadowRestPos;
+        private Quaternion _shadowRestRot;
+        private float _halfWidth = 0.9f, _frontReach = 2.4f, _rearReach = -2.4f;
+        private bool _stopAtEnd = true;
+        private float _holdTime;
+        private bool _holdLogged;
+        private float _shakeSeed;
         // Per-drive measurements, logged on arrival (one line per path; see LogDrive).
         private string _pathName;
         private float _maxSlip, _maxSteerNeeded, _minRadius;
@@ -81,6 +112,14 @@ namespace BorderCheck.Vehicle
 
         private void Awake()
         {
+            _shakeSeed = UnityEngine.Random.value * 100f;
+            _groundShadow = transform.Find("ContactShadow");
+            if (_groundShadow != null)
+            {
+                _shadowRestPos = _groundShadow.localPosition;
+                _shadowRestRot = _groundShadow.localRotation;
+            }
+            MeasureBody();
             if (wheelMeshes == null) return;
             float front = float.MinValue, rear = float.MaxValue;
             foreach (var w in wheelMeshes)
@@ -97,16 +136,33 @@ namespace BorderCheck.Vehicle
             }
             _frontWheel = new bool[wheelMeshes.Length];
             _wheelRest = new Quaternion[wheelMeshes.Length];
+            _wheelRestPos = new Vector3[wheelMeshes.Length];
             for (int i = 0; i < wheelMeshes.Length; i++)
             {
                 if (wheelMeshes[i] == null) continue;
                 _frontWheel[i] = transform.InverseTransformPoint(wheelMeshes[i].position).z > (_frontAxleZ + _rearAxleZ) * 0.5f;
                 _wheelRest[i] = wheelMeshes[i].localRotation;
+                _wheelRestPos[i] = wheelMeshes[i].localPosition;
             }
         }
 
-        public void FollowPath(Transform[] waypoints, Action onArrived = null)
+        /// <summary>The body's footprint in the car's own frame, from the prefab's body collider (the renderers would
+        /// take in the headlight beams). Without one the defaults, a mid-size saloon, stay.</summary>
+        private void MeasureBody()
         {
+            var holder = transform.Find("BodyCollider");
+            if (holder == null || !holder.TryGetComponent<BoxCollider>(out var box)) return;
+            Vector3 centre = holder.localPosition + holder.localRotation * box.center;
+            _halfWidth = box.size.x * 0.5f;
+            _frontReach = centre.z + box.size.z * 0.5f;
+            _rearReach = centre.z - box.size.z * 0.5f;
+        }
+
+        /// <summary>Drives along <paramref name="waypoints"/>. With <paramref name="stopAtEnd"/> false the car arrives
+        /// still rolling at the speed the end of the path allows, for a path that hands straight over to the next.</summary>
+        public void FollowPath(Transform[] waypoints, Action onArrived = null, bool stopAtEnd = true)
+        {
+            _stopAtEnd = stopAtEnd;
             if (waypoints == null || waypoints.Length == 0)
             {
                 onArrived?.Invoke();
@@ -215,8 +271,9 @@ namespace BorderCheck.Vehicle
                 _turn.Add(signedTurn);
             }
 
-            // Braking pass from the end, so every slow-down is reachable at the comfortable braking rate.
-            _speedCap[n - 1] = 0f;
+            // Braking pass from the end, so every slow-down is reachable at the comfortable braking rate. A path that
+            // hands over to the next keeps its bend speed at the end instead of braking to a stop.
+            if (_stopAtEnd) _speedCap[n - 1] = 0f;
             for (int i = n - 2; i >= 0; i--)
             {
                 float ds = _distance[i + 1] - _distance[i];
@@ -236,11 +293,18 @@ namespace BorderCheck.Vehicle
                 float length = _distance[_distance.Count - 1];
                 while (_segment < _points.Count - 2 && _distance[_segment + 1] <= _travelled) _segment++;
                 float desired = Mathf.Max(SampleCap(_speedCap), creepSpeed);
+                UpdateHold(dt);
+                if (HoldingForOfficer) desired = 0f;
                 CurrentSpeed = CurrentSpeed < desired
                     ? Mathf.Min(desired, CurrentSpeed + pullAway * dt)
                     : Mathf.Max(desired, CurrentSpeed - braking * 1.6f * dt);
 
                 float step = CurrentSpeed * dt;
+                if (step <= 0f)
+                {
+                    UpdateBody(dt, (CurrentSpeed - speedBefore) / dt, 0f);
+                    return;
+                }
                 _travelled = Mathf.Min(length, _travelled + step);
                 while (_segment < _points.Count - 2 && _distance[_segment + 1] <= _travelled) _segment++;
                 Vector3 headingBefore = _heading * Vector3.forward;
@@ -351,11 +415,44 @@ namespace BorderCheck.Vehicle
             return Mathf.Lerp(values[i], values[i + 1], t);
         }
 
+        /// <summary>
+        /// Holds the car while the officer stands where its body will be over the next stretch (its stopping distance
+        /// plus <see cref="lookAhead"/>), and lets it go once clear. Logs a hold that passes 10 s.
+        /// </summary>
+        private void UpdateHold(float dt)
+        {
+            bool blocked = false;
+            if (Officer != null && Officer.gameObject.activeInHierarchy)
+            {
+                Vector3 p = Flat(Officer.position);
+                float reach = CurrentSpeed * CurrentSpeed / (2f * braking) + lookAhead;
+                float length = _distance[_distance.Count - 1];
+                for (float d = 0f; d <= reach + 0.01f && !blocked; d += 0.5f)
+                {
+                    float s = Mathf.Min(length, _travelled + d);
+                    PoseAt(s, out Vector3 origin, out Quaternion heading, out _);
+                    Vector3 local = Quaternion.Inverse(heading) * (p - origin);
+                    blocked = Mathf.Abs(local.x) < _halfWidth + officerRoom
+                              && local.z < _frontReach + officerRoom && local.z > _rearReach - officerRoom;
+                    if (s >= length) break;
+                }
+            }
+            HoldingForOfficer = blocked;
+            _holdTime = blocked ? _holdTime + dt : 0f;
+            if (!blocked) _holdLogged = false;
+            else if (_holdTime > 10f && !_holdLogged)
+            {
+                _holdLogged = true;
+                Debug.Log($"[Drive] {name} has waited 10 s for the officer on the way to {_pathName}");
+            }
+        }
+
         private void Arrive()
         {
             if (IsMoving) LogDrive();
             IsMoving = false;
-            CurrentSpeed = 0f;
+            HoldingForOfficer = false;
+            if (_stopAtEnd) CurrentSpeed = 0f;
             var cb = _onArrived;
             _onArrived = null;
             cb?.Invoke();
@@ -373,9 +470,44 @@ namespace BorderCheck.Vehicle
             Spring(ref _roll, ref _rollVel, rollTarget, dt);
 
             if (!_headingSet) CaptureHeading();
-            if (IsMoving || Mathf.Abs(_pitch) > 0.005f || Mathf.Abs(_roll) > 0.005f
-                || Mathf.Abs(_pitchVel) > 0.01f || Mathf.Abs(_rollVel) > 0.01f)
-                transform.rotation = _heading * Quaternion.Euler(_pitch, 0f, _roll);
+            // A standing car with its engine running shudders a little (two slow noise channels, well under a tenth
+            // of a degree, so a close-up camera on the body does not visibly shake).
+            float shakePitch = 0f, shakeRoll = 0f;
+            if (!IsMoving && EngineRunning && idleShake > 0f)
+            {
+                float t = Time.time * 9f;
+                shakePitch = (Mathf.PerlinNoise(_shakeSeed, t) - 0.5f) * idleShake;
+                shakeRoll = (Mathf.PerlinNoise(t, _shakeSeed) - 0.5f) * 2f * idleShake;
+            }
+            bool settling = Mathf.Abs(_pitch) > 0.005f || Mathf.Abs(_roll) > 0.005f
+                            || Mathf.Abs(_pitchVel) > 0.01f || Mathf.Abs(_rollVel) > 0.01f;
+            if (IsMoving || settling || shakePitch != 0f || shakeRoll != 0f)
+            {
+                transform.rotation = _heading * Quaternion.Euler(_pitch + shakePitch, 0f, _roll + shakeRoll);
+                PinToRoad();
+            }
+        }
+
+        /// <summary>
+        /// Keeps the wheels and the ground shadow level on the road under the tilted body: their pose in the car's
+        /// untilted frame, so only the body (and what rides on it: driver, lids, lamps, camera anchors) leans.
+        /// </summary>
+        private void PinToRoad()
+        {
+            Vector3 root = transform.position;
+            if (_groundShadow != null)
+            {
+                _groundShadow.SetPositionAndRotation(root + _heading * _shadowRestPos, _heading * _shadowRestRot);
+            }
+            if (wheelMeshes == null || _wheelRest == null || _wheelRestPos == null) return;
+            var roll = Quaternion.Euler(_spin, 0f, 0f);
+            var steer = Quaternion.Euler(0f, _steer, 0f);
+            for (int i = 0; i < wheelMeshes.Length; i++)
+            {
+                if (wheelMeshes[i] == null) continue;
+                wheelMeshes[i].SetPositionAndRotation(root + _heading * _wheelRestPos[i],
+                    _heading * (_frontWheel[i] ? steer : Quaternion.identity) * _wheelRest[i] * roll);
+            }
         }
 
         private void Spring(ref float value, ref float velocity, float target, float dt)

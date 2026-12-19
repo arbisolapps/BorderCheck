@@ -42,7 +42,14 @@ namespace BorderCheck.Player
         {
             _body = GetComponent<CharacterController>();
             _baseYaw = transform.eulerAngles.y;
+            // Moving cars hold while the officer stands in their way (also during close-ups, when this is disabled).
+            BorderCheck.Vehicle.VehiclePathMover.Officer = transform;
             transform.rotation = Quaternion.identity;
+        }
+
+        private void OnDestroy()
+        {
+            if (BorderCheck.Vehicle.VehiclePathMover.Officer == transform) BorderCheck.Vehicle.VehiclePathMover.Officer = null;
         }
 
         private void OnEnable()

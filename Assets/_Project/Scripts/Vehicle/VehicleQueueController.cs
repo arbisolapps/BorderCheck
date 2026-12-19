@@ -307,12 +307,13 @@ namespace BorderCheck.Vehicle
             // The stop or bay is released only once the car moves off, so the next car never drives into it.
             if (fromPit) PitVehicle = null;
             else CurrentVehicle = null;
+            // Rolls straight on from the exit path into the departure (no second stop past the barrier).
             car.FollowPath(path, () =>
             {
                 if (exitBarrier != null) exitBarrier.Close();
                 _exitBusy = false;
                 car.FollowPath(departPath, () => Depart(car));
-            });
+            }, stopAtEnd: false);
         }
 
         /// <summary>Drives an arrested car to the impound lot's gate, then into a free bay where it stays parked.</summary>
@@ -353,6 +354,7 @@ namespace BorderCheck.Vehicle
         private void Park(VehiclePathMover car)
         {
             Debug.Log($"[BorderCheck] Impounded: {car.name}");
+            car.EngineRunning = false;
             if (car.TryGetComponent<VehicleLights>(out var lights))
             {
                 lights.Set(false, false);
@@ -401,6 +403,7 @@ namespace BorderCheck.Vehicle
             var rot = lookDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(lookDir) : Quaternion.identity;
             var car = Instantiate(prefab, position, rot, transform);
             _lights.Add(car.TryGetComponent<VehicleLights>(out var lights) ? lights : car.gameObject.AddComponent<VehicleLights>());
+            if (!car.TryGetComponent<VehicleEngineFx>(out _)) car.gameObject.AddComponent<VehicleEngineFx>();
             _nextLights = 0f;
             _queue.Add(car);
             if (_budget != int.MaxValue) _budget--;
