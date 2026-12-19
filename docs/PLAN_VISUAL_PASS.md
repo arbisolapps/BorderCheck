@@ -53,7 +53,7 @@ Pass lines: in Morning rain and GoldenHour rain no cast sun shadow is visible on
 
 Also in this decision: find the source of the warm close-up glare (torch off against torch on, GoldenHour rain against Morning rain) and check whether the searchlight beam or headlight cones show by day. If the glare is the torch on wet paint, lower the wet paint's gloss response to the torch rather than the sun.
 
-**D3. GoldenHour's weather: the owner's call (section 8).** With D2, GoldenHour with its usual drizzle becomes an overcast day every time, so the approved sunny look would never appear in play. Until the owner answers, GoldenHour keeps its drizzle and D2 applies to it. `-weather` still overrides.
+**D3. GoldenHour is dry (owner, 2026-12-19).** GoldenHour days are dry, so the sunny look shows in play; rain comes with Dusk and NightStorm. `-weather` still overrides, and D2 still applies to a forced wet GoldenHour.
 
 **D4. Far road.** First prove the cause: with the probe box widened to cover the whole road in a test build, the slab should go. Then fix it the cheaper way: far tiles get a lower wet smoothness (start at 0.45) or the probe box covers them. Pass line: `farroad_goldenhour_rain` shows no straight tonal edge across the road.
 
@@ -133,14 +133,14 @@ Launch with `-view x,y,z,tx,ty,tz` plus `-mood` and `-weather`, wait 22 s, then 
 | Name | View | Used for |
 |---|---|---|
 | farroad | `0,1.7,-4,0,1.2,-60` | F1, F2, sky, spruce |
-| lane | from the officer's stand beside a stopped car, looking north-east | grounding, windows, paint wear |
-| desk | the booth desk view | F8 |
-| yard | the east yard toward the hangar | ground cover, cones, sign |
-| pit | beside the pit bay | F16, cones |
+| stop (the lane) | `4.5,1.7,5,1.5,0,-1` | grounding, windows, paint wear |
+| desk | `-3.55,1.65,-0.15,2.3,1.2,1.4` (the `PostOverview` anchor) | F8 |
+| yard | `12,1.7,6,20,0.8,-8` | ground cover, hangar, impound |
+| pit | `10.6,1.7,11.8,6.8,0.4,6.5` | F16, cones, sign |
 
-`farroad` is already captured for GoldenHour dry and rain. The worker measures the other four positions from the scene (the desk and pit anchors are in the builder) and records the numbers in the handoff.
+`Tools/Dev/fixed_views.ps1 -Out <folder> -Serial <serial>` captures the whole set (it keeps pictures already in the folder). The lane view is named `stop` to match the first pictures taken by the planning session. `-view` runs the showcase loop, so cars pass through the views; a picture is taken 22 s after launch, so the same car is at the same place in every set.
 
-Moods and weather for the full set: Morning dry, GoldenHour dry, GoldenHour rain, Dusk drizzle, NightStorm rain. Five views × five = 25 pictures per set.
+Moods and weather for the full set: Morning dry, Morning rain, GoldenHour dry, GoldenHour rain, Dusk drizzle, NightStorm rain (Morning rain added so each wet day view has a dry twin). Five views × six = 30 pictures per set.
 
 ## 6. Not now (by name)
 
@@ -168,6 +168,5 @@ Raise these when the owner reviews.
 
 | Question | Recommendation |
 |---|---|
-| GoldenHour's weather (D3): keep drizzle on every GoldenHour day (it will now look overcast), or make GoldenHour dry so its sunny look shows in play and rain comes with Dusk and NightStorm? | Dry. |
 | GoldenHour sun (D8): keep grey overcast, or ship the low warm sun once the pictures are ready? | Warm sun, for GoldenHour only. |
 | Torch beam in close-ups: narrow from 62 to about 35 degrees so aiming matters? | Yes, tried on the phone first. Not in this pass unless approved. |

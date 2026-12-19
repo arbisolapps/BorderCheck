@@ -6,6 +6,20 @@
 
 ---
 
+## Visual pass: progress (branch `visual-pass`, desktop)
+- **Owner decision (2026-12-19): GoldenHour is dry** (plan D3). Rain comes with Dusk and NightStorm.
+- **Batch 0: done.** Commits `5528612` (plan docs), `856d686` (tools), plus the batch 0 notes commit.
+  - **Checked:**
+    - `BorderCheck/Dev/Export Prop Bounds` writes `Builds/prop_bounds.csv` (1076 rows) and `Builds/paths.csv` (113 waypoints).
+    - `python -I Tools/Dev/real_clear.py` checks `drive_sim.PATHS` point by point against the scene: they match. It reproduces the audit's contacts and exits 1: ToPit hits SafetyCone_2/3 (0.00 m) and Sign_Inspection (0.05 m); PitExit hits ExitBarrier/RestPost (0.00 m). It also finds SafetyCone_3 against the rear of the van, flatbed and GAZ parked over the pit (PitExit/PitTurnBack/PitArrest start, 0.00-0.14 m).
+    - Before set: `Tools/Dev/fixed_views.ps1` captured 30 pictures in `Builds/Device/visual_before/` (5 views × Morning dry/rain, GoldenHour dry/rain, Dusk drizzle, NightStorm rain), each looked at. View numbers are in the plan, section 5.
+    - Films (Morning dry, showcase loop, `Builds/Device/visual_before_films/`): the Shvan van drives over the pit-mouth cone (`pit_entry_cones_zoom.png`); on the pit exit its side meets the exit barrier's rest post (`pit_exit_post_zoom.png`). So batch 2 needs real moves, not only the 0.15 m margin.
+    - Heat baseline, phone cold (quiet_therm 22.3 °C, status 0), normal tier, `-autoplay -fps` (days 6-7): first `Thermal level 1` **172 s** after launch (headroom 0.66, status still 0); 55-60 fps before it, 30 after. Autoplay done, no exceptions. Log: `Builds/Device/heat_baseline_batch0/logcat.txt`.
+  - **Found:** the far-road pale slab also shows in Dusk drizzle and NightStorm rain (`visual_before/farroad_dusk_drizzle.png`, `farroad_nightstorm_rain.png`), not only by day. The D4 fix will therefore change those two farroad pictures; that is intended.
+  - **Not checked:** nothing open for batch 0.
+  - **Differs from the plan:** Morning rain added to the set (30 pictures, not 25) so each wet day view has a dry twin. The lane view is named `stop`. Every phone picture logs `Thermal level 1` (the phone stays warm between launches); at level 1 only the frame rate halves (render scale stays at the Pixel's base 0.92), so pictures are comparable.
+  - `quick_compile.py` does not work on the desktop (no DotNetSdk under the editor); compile with `cycle.ps1 -NoShots` and check the `Assembly-CSharp.dll` time.
+
 ## Visual pass (planned 2026-12-19 afternoon, desktop; nothing built yet)
 - **Now:** the owner asked for a visual pass before the next milestone: environment, lighting, weather and vehicle motion. Sound and progression wait for the next milestone.
 - **Plan (decisions D1-D17, batches 0-6, budgets, "not now"):** `docs/PLAN_VISUAL_PASS.md`. It wins over older notes on these topics.
