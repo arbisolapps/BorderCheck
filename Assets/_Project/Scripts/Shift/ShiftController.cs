@@ -59,6 +59,8 @@ namespace BorderCheck.Shift
         public ShiftState State { get; private set; } = ShiftState.Briefing;
         public int Day { get; private set; } = 1;
         public DailyDecree Decree { get; private set; }
+        /// <summary>Today's rolled weather (<see cref="WeatherFor"/>); a <c>-weather</c> launch argument still overrides what shows.</summary>
+        public Weather ShiftWeather { get; private set; }
         public int CarsTotal => carsPerShift;
         public int CarsDecided => _results.Count;
         public IReadOnlyList<InspectionResult> Results => _results;
@@ -107,13 +109,14 @@ namespace BorderCheck.Shift
             _plan = NPCDataGenerator.PlanShift(Day, carsPerShift, Decree, _rng);
             if (ForceShowcaseFaults) ShowcaseFaults();
 
-            if (atmosphere != null && !LaunchArgs.Has("-mood")) atmosphere.ApplyMood(MoodFor(Day));
+            ShiftWeather = WeatherFor(Day, MoodFor(Day));
+            if (atmosphere != null && !LaunchArgs.Has("-mood")) atmosphere.ApplyMood(MoodFor(Day), ShiftWeather);
 
             queue.OnVehicleSpawned += Assign;
             queue.OnVehicleArrivedAtBooth += car => Arrived(car, CarSpot.Stop);
             queue.OnVehicleAtPit += car => Arrived(car, CarSpot.Pit);
             queue.BeginShift(carsPerShift, firstPrefab: Day - 1);
-            Debug.Log($"[BorderCheck] Shift day {Day} ({GameCalendar.Format(Decree.date)}): plan {string.Join(", ", _plan)}");
+            Debug.Log($"[BorderCheck] Shift day {Day} ({GameCalendar.Format(Decree.date)}): {MoodFor(Day)}, {ShiftWeather}; plan {string.Join(", ", _plan)}");
         }
 
         /// <summary>The approved golden-hour look opens the game; later days rotate through the other moods.</summary>
@@ -124,6 +127,35 @@ namespace BorderCheck.Shift
             2 => ShiftMood.Dusk,
             _ => ShiftMood.NightStorm
         };
+
+        /// <summary>One shift in this many is wet (owner, 2026-12-19: most of the time there is no rain).</summary>
+        public const int RainEveryDays = 5;
+
+        /// <summary>
+        /// The shift's weather: exactly one wet day in each block of <see cref="RainEveryDays"/> days, at a position
+        /// that changes from block to block, so rain is unpredictable but never clusters or vanishes for weeks. Day 1
+        /// is always dry (the approved first look). Worked out from the day alone, so a reload keeps the same weather
+        /// and the shift's own random draws (decree, travellers) are untouched.
+        /// </summary>
+        public static Weather WeatherFor(int day, ShiftMood mood)
+        {
+            int index = Mathf.Max(1, day) - 1;
+            int block = index / RainEveryDays;
+            int first = block == 0 ? 1 : 0;
+            uint slot = (uint)first + Hash(unchecked((uint)block * 2654435761u + 0x9e3779b9u)) % (uint)(RainEveryDays - first);
+            return index % RainEveryDays == slot ? ShiftAtmosphereController.WetWeatherFor(mood) : Weather.Dry;
+        }
+
+        private static uint Hash(uint x)
+        {
+            unchecked
+            {
+                x ^= x >> 16; x *= 0x7feb352du;
+                x ^= x >> 15; x *= 0x846ca68bu;
+                x ^= x >> 16;
+            }
+            return x;
+        }
 
         // ------------------------------------------------------------------ commands
 

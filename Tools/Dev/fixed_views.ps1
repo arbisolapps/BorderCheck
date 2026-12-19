@@ -14,7 +14,7 @@ $allViews = [ordered]@{
     yard    = "12,1.7,6,20,0.8,-8"            # the east yard toward the search hangar and impound
     pit     = "10.6,1.7,11.8,6.8,0.4,6.5"     # beside the pit bay: cones, sign, pit
 }
-$allSets = "morning_dry", "morning_rain", "goldenhour_dry", "goldenhour_rain", "dusk_drizzle", "nightstorm_rain"
+$allSets = "morning_dry", "morning_rain", "goldenhour_dry", "goldenhour_rain", "dusk_dry", "dusk_drizzle", "nightstorm_dry", "nightstorm_rain"
 if (-not $Views) { $Views = $allViews.Keys }
 if (-not $Sets) { $Sets = $allSets }
 $dir = Join-Path $BcDeviceOut $Out

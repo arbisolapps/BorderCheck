@@ -18,7 +18,9 @@ namespace BorderCheck.World
     /// <summary>
     /// Drives four handcrafted time-of-day & atmosphere presets (Morning Daylight, Golden Hour Sunset, Rainy Twilight Dusk,
     /// and Stormy Night Shift) with zero extra draw calls or texture memory — works cleanly even on 2 GB Android devices.
-    /// Launch argument override: <c>-mood morning|goldenhour|dusk|nightstorm</c>.
+    /// The mood is the time of day only: the shift's weather is rolled separately (<c>ShiftController.WeatherFor</c>)
+    /// and is dry most days. When it rains, Dusk drizzles and the other moods get steady rain (<see cref="WetWeatherFor"/>).
+    /// Launch argument override: <c>-mood morning|goldenhour|dusk|nightstorm</c> (dry unless <c>-weather</c> is given too).
     /// </summary>
     public class ShiftAtmosphereController : MonoBehaviour
     {
@@ -88,7 +90,13 @@ namespace BorderCheck.World
             if (_listening && weather != null) weather.Changed -= OnWeatherChanged;
         }
 
-        public void ApplyMood(ShiftMood mood, bool updateWeather = true)
+        /// <summary>The weather a mood gets on a wet shift: Dusk keeps its approved drizzle, the others steady rain
+        /// (the daytime rain light was tuned on the Pixel at full rain).</summary>
+        public static Weather WetWeatherFor(ShiftMood mood) => mood == ShiftMood.Dusk ? Weather.Drizzle : Weather.Rain;
+
+        /// <summary>Applies the time of day and, unless <paramref name="updateWeather"/> is false, the shift's weather
+        /// (<c>-weather</c> still overrides it).</summary>
+        public void ApplyMood(ShiftMood mood, Weather shiftWeather = Weather.Dry, bool updateWeather = true)
         {
             CurrentMood = mood;
 
@@ -118,7 +126,6 @@ namespace BorderCheck.World
                         nightVisualsOn: false,
                         windowEmissionScale: 0.08f
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Dry, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.GoldenHour:
@@ -141,8 +148,6 @@ namespace BorderCheck.World
                         // A lamp left on inside, not a lit night window.
                         windowEmissionScale: 0.3f
                     );
-                    // Dry (owner, 2026-12-19): the sunny GoldenHour look shows in play; rain comes with Dusk and NightStorm.
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Dry, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.Dusk:
@@ -162,7 +167,6 @@ namespace BorderCheck.World
                         nightVisualsOn: true,
                         windowEmissionScale: DuskWindowGlow
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.NightStorm:
@@ -187,10 +191,15 @@ namespace BorderCheck.World
                         // like the Lighting window's gradient colours; Unity linearises them in a linear-space project.
                         nightAmbient: new[] { new Color(0.5f, 0.63f, 0.88f), new Color(0.32f, 0.38f, 0.5f), new Color(0.1f, 0.11f, 0.13f) }
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Rain, RenderSettings.fogDensity);
-                    if (Application.isPlaying) _lightningRoutine = StartCoroutine(StormLightningLoop());
                     break;
             }
+
+            // After the lighting, which sets the mood's fog density that the weather scales.
+            if (updateWeather && weather != null) weather.SetWeather(shiftWeather, RenderSettings.fogDensity);
+            // Lightning only in a wet night; read after SetWeather so -weather is respected.
+            bool wet = weather != null ? weather.Current != Weather.Dry : shiftWeather != Weather.Dry;
+            if (mood == ShiftMood.NightStorm && wet && Application.isPlaying)
+                _lightningRoutine = StartCoroutine(StormLightningLoop());
 
             // After the weather, which may have been forced by -weather; review shots keep the weather they had.
             if (!_listening && weather != null)

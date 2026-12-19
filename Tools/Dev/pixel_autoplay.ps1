@@ -4,7 +4,8 @@ param([switch]$NoInstall, [int]$Timeout = 1500, [string]$Serial = $env:BC_SERIAL
 # Builds/Device/autoplay. Build the APK first with the "BorderCheck/Build Android APK" menu command.
 # -Serial (or the BC_SERIAL environment variable) picks the phone when several are connected; the Pixel 7's
 # wireless serial changes per pairing, so read it from "adb devices". Never use the RMX3939 for test runs.
-# -Extra adds launch arguments, e.g. -Extra "-mood nightstorm -qualityTier low".
+# -Extra adds launch arguments, e.g. -Extra "-mood nightstorm -weather rain -qualityTier low". A forced -mood is dry
+# unless -weather is given too (the shift's own rain roll only runs without -mood).
 . "$PSScriptRoot\common.ps1"
 $pkg = $BcPackage
 $out = Join-Path $BcDeviceOut "autoplay"

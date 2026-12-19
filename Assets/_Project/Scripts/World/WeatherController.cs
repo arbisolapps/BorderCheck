@@ -16,8 +16,10 @@ namespace BorderCheck.World
     }
 
     /// <summary>
-    /// Drives the rain particles, the fog density and the wet ground from the shift's weather. The mood sets the weather
-    /// (<see cref="ShiftAtmosphereController"/>); without one, a weather is picked when the shift starts.
+    /// Drives the rain particles, the fog density and the wet ground from the shift's weather. The shift rolls the weather
+    /// (one wet day in five, <c>ShiftController.WeatherFor</c>) and passes it in through
+    /// <see cref="ShiftAtmosphereController.ApplyMood"/>; everything off that path (a forced <c>-mood</c>, review views,
+    /// the showcase) is dry. Most of the time there is no rain (owner, 2026-12-19).
     /// Force a weather for testing with the launch argument <c>-weather dry|drizzle|rain</c>
     /// (on Android: <c>adb shell am start ... -e unity "-weather rain"</c>).
     /// </summary>
@@ -26,8 +28,6 @@ namespace BorderCheck.World
         private static readonly int GlobalWetnessId = Shader.PropertyToID("_GlobalWetness");
 
         [SerializeField] private ParticleSystem rain;
-        [Tooltip("Relative chance of each weather when no mood sets one: dry, drizzle, rain.")]
-        [SerializeField] private Vector3 weights = new Vector3(0.4f, 0.3f, 0.3f);
         [SerializeField] private float rainRate = 1350f;
         [SerializeField] private float drizzleRate = 390f;
         [Tooltip("Fog density multiplier per weather: dry, drizzle, rain.")]
@@ -102,9 +102,9 @@ namespace BorderCheck.World
 
         private void Awake()
         {
-            // The mood may already have set the weather (Awake order between the two is not fixed); only pick when
-            // nothing has, so a random roll never overrides the mood's weather.
-            if (!_hasWeather) SetWeather(Pick());
+            // The mood may already have set the weather (Awake order between the two is not fixed); only fall back to
+            // dry when nothing has.
+            if (!_hasWeather) SetWeather(Weather.Dry);
         }
 
         private void OnDestroy()
@@ -317,15 +317,6 @@ namespace BorderCheck.World
                     if (wetPairs[p] != null && !_wetCopies.ContainsKey(wetPairs[p]))
                         _wetCopies[wetPairs[p]] = new Material(wetPairs[p]) { name = wetPairs[p].name + " (runtime)" };
             return _wetCopies;
-        }
-
-        private Weather Pick()
-        {
-            float total = weights.x + weights.y + weights.z;
-            float roll = UnityEngine.Random.value * total;
-            if (roll < weights.x) return Weather.Dry;
-            if (roll < weights.x + weights.y) return Weather.Drizzle;
-            return Weather.Rain;
         }
 
         private static Weather? Forced()
