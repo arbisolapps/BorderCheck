@@ -36,13 +36,14 @@ namespace BorderCheck.World
 
         [Header("Weather over the day moods (Morning, GoldenHour)")]
         [Tooltip("Share of the sun's intensity that full overcast (rain) takes away; drizzle takes 0.6 of it.")]
-        [SerializeField] private float overcastSunCut = 0.9f;
+        [SerializeField] private float overcastSunCut = 0.8f;
         [Tooltip("Share of the sun's shadow strength that full overcast takes away.")]
-        [SerializeField] private float overcastShadowCut = 0.85f;
+        [SerializeField] private float overcastShadowCut = 0.95f;
         [Tooltip("Share of the sky's exposure that full overcast takes away.")]
-        [SerializeField] private float overcastSkyCut = 0.2f;
-        [Tooltip("Extra ambient (sky fill) under full overcast, so the scene does not go dark when the sun goes in.")]
-        [SerializeField] private float overcastAmbientLift = 0.15f;
+        [SerializeField] private float overcastSkyCut = 0.1f;
+        [Tooltip("Extra ambient (sky fill) under full overcast, so the scene does not go dark when the sun goes in. Morning takes most " +
+                 "of its light from the sun, so the bright overcast sky has to make up for most of it (tuned on the Pixel).")]
+        [SerializeField] private float overcastAmbientLift = 0.5f;
 
         public ShiftMood CurrentMood { get; private set; }
         public event Action<ShiftMood> MoodChanged;
