@@ -213,6 +213,7 @@ namespace BorderCheck.EditorTools
                 // "steer" also matches the Ukrainer's misspelt "Steernig_Wheel".
                 Vector3? steering = FindPartCentre(clone.transform, "steer");
                 BuildAnchors(spec, root.transform, body, hood, trunk, steering);
+                BuildCabin(spec, root.transform, body, steering);
 
                 var mud = BuildMudLayer(spec, root.transform, renderers, kinds, wheelGroups, wheelPivots, wheelRadius, body);
 
@@ -817,6 +818,96 @@ namespace BorderCheck.EditorTools
                 new Vector3(body.center.x, Mathf.Max(body.max.y, 1.8f) + 0.9f, rearZ - 2.2f),
                 new Vector3(body.center.x, body.min.y + 1.0f, rearZ + 1.0f));
         }
+
+        /// <summary>
+        /// The back seat as a place to search, for cars with a modelled interior: casts down onto the interior mesh
+        /// behind the driver for a level stretch of rear cushion wide enough for three search covers, marks it
+        /// StashSpot_Cabin and gives it an always-open "Cabin" stash, a close-up anchor leaning in at the rear door
+        /// (booth side) and a standing spot outside that door. Vans and trucks, with no seat behind the driver, get none.
+        /// </summary>
+        private static void BuildCabin(Spec spec, Transform root, Bounds body, Vector3? steering)
+        {
+            if (!steering.HasValue || spec.CargoBox)
+            {
+                Debug.Log($"[BorderCheck] {spec.Name}: no back seat to search.");
+                return;
+            }
+            var probes = new List<MeshCollider>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null || !mf.name.ToLowerInvariant().Contains("interior")) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                probes.Add(mc);
+            }
+            if (probes.Count == 0)
+            {
+                Debug.Log($"[BorderCheck] {spec.Name}: no interior mesh; no back seat to search.");
+                return;
+            }
+            Physics.SyncTransforms();
+            Vector3 seat;
+            bool found;
+            try
+            {
+                // Rear cushion: 0.8-1.7 m behind the steering wheel, below the seat-back tops, the three covers
+                // (0.3 m apart) all on one level stretch. Higher is preferred, so the cushion wins over the footwell.
+                float wheelZ = steering.Value.z;
+                var area = new Bounds(new Vector3(body.center.x, body.center.y, wheelZ - 1.25f), new Vector3(body.size.x - 0.4f, body.size.y, 0.9f));
+                var floor = new HashSet<Collider>(probes);
+                var prefer = new Vector3(body.center.x, 0f, wheelZ - 1.2f);
+                // A sculpted bench is lumpier than a boot floor; allow a little more before giving up.
+                found = FindBaySpot(area, body.min.y + 0.95f, CabinHalfSpan, PackHalfX, -1f, floor, new HashSet<Collider>(),
+                            new List<Vector3>(), 0f, prefer, 0.6f, out seat, 0.08f)
+                        || FindBaySpot(area, body.min.y + 0.95f, CabinHalfSpan, PackHalfX, -1f, floor, new HashSet<Collider>(),
+                            new List<Vector3>(), 0f, prefer, 0.6f, out seat, 0.13f)
+                        || FindBaySpot(area, body.min.y + 0.95f, CabinHalfSpan, PackHalfX * 0.7f, -1f, floor, new HashSet<Collider>(),
+                            new List<Vector3>(), 0f, prefer, 0.6f, out seat, 0.18f);
+                found &= seat.y > body.min.y + 0.3f;
+            }
+            finally
+            {
+                foreach (var p in probes) Object.DestroyImmediate(p);
+            }
+            if (!found)
+            {
+                Debug.LogWarning($"[BorderCheck] {spec.Name}: no level stretch of back seat found; no back seat to search.");
+                return;
+            }
+
+            // Turned a quarter: packages and covers lie with their long side front to back on the cushion, and the
+            // three places run along the bench (the marker's forward), as SearchCovers.Places expects.
+            var marker = new GameObject(SearchCovers.CabinSpotName).transform;
+            marker.SetParent(root, false);
+            marker.SetPositionAndRotation(seat, Quaternion.Euler(0f, 90f, 0f));
+
+            var bay = new GameObject("CabinBay");
+            bay.transform.SetParent(root, false);
+            bay.transform.position = seat;
+            var stash = bay.AddComponent<ContrabandStash>();
+            var so = new SerializedObject(stash);
+            so.FindProperty("stashId").stringValue = "Cabin";
+            so.FindProperty("pivotTransform").objectReferenceValue = bay.transform;
+            // Nothing to open: what is on the seat is always in view.
+            so.FindProperty("openLocalEulerOffset").vector3Value = Vector3.zero;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Leaning in at the rear door: the head just inside the glass line, about 0.7 m over the front edge of
+            // the cushion, looking steeply down across the seat, so the three places along it stack up the frame
+            // instead of hiding behind each other.
+            float sideX = body.min.x + 0.12f;
+            var glass = FindDriverGlass(root, body);
+            if (glass != null && TryBounds(glass, out var gb)) sideX = gb.min.x;
+            var eye = new Vector3(sideX + 0.18f, seat.y + 0.8f, seat.z + 0.05f);
+            Anchor(root, "CamAnchor_Cabin", eye, new Vector3(seat.x - 0.14f, seat.y, seat.z - 0.05f));
+            var stand = new GameObject("Hotspot_Cabin").transform;
+            stand.SetParent(root, false);
+            stand.position = new Vector3(body.min.x - 0.6f, 0f, seat.z);
+            Debug.Log($"[BorderCheck] {spec.Name}: back seat at height {seat.y - body.min.y:F2} m, {steering.Value.z - seat.z:F2} m behind the wheel.");
+        }
+
+        /// <summary>Half the span of the three back-seat covers along the bench (two 0.38 m gaps plus a package's half depth).</summary>
+        private const float CabinHalfSpan = 0.38f + PackHalfZ * 1.2f;
 
         /// <summary>Officer eye height, from where the bonnet and boot close-ups look.</summary>
         private const float CloseUpEye = 1.62f;
@@ -1553,6 +1644,9 @@ namespace BorderCheck.EditorTools
             {
                 if (t == clone) continue;
                 if (!IsLowPriorityName(t.name, false)) continue;
+                // The interior is searched (the back seat close-up), so it shows on every tier; the LOD group still
+                // drops it at a distance.
+                if (t.name.ToLowerInvariant().Contains("interior")) continue;
                 if (t.parent != null && t.parent.GetComponentInParent<TierOptional>() != null) continue;
                 if (t.GetComponentInChildren<Renderer>(true) == null) continue;
                 var opt = t.gameObject.AddComponent<TierOptional>();

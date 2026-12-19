@@ -111,7 +111,7 @@ namespace BorderCheck.EditorTools
                     foreach (var m in models) ReportFit(car, m, roster.seated);
                     if (models.Count > 0) SeatDriver(car, models[carIndex % models.Count], roster.seated);
                     carIndex++;
-                    foreach (var anchor in new[] { "CamAnchor_Window", "CamAnchor_Hood", "CamAnchor_Trunk", "CamAnchor_Cargo" })
+                    foreach (var anchor in new[] { "CamAnchor_Window", "CamAnchor_Hood", "CamAnchor_Trunk", "CamAnchor_Cargo", "CamAnchor_Cabin" })
                     {
                         var a = car.transform.Find(anchor);
                         if (a != null) Snap($"{name}_{anchor.Substring(10).ToLowerInvariant()}", a);
@@ -253,6 +253,17 @@ namespace BorderCheck.EditorTools
                     var p = (GameObject)Object.Instantiate(prop, car.transform);
                     p.transform.SetPositionAndRotation(spot.position, spot.rotation);
                 }
+                // The back seat has no lid to open: lay stand-ins for the three search covers, so the frame shows
+                // where they will lie.
+                if (stash.stashId == "Cabin" && spot != null)
+                    foreach (var at in BorderCheck.Contraband.SearchCovers.Places(spot))
+                    {
+                        var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        Object.DestroyImmediate(c.GetComponent<Collider>());
+                        c.transform.SetParent(car.transform, true);
+                        c.transform.SetPositionAndRotation(at + spot.up * 0.08f, spot.rotation);
+                        c.transform.localScale = new Vector3(0.4f, 0.16f, 0.29f);
+                    }
                 var so = new SerializedObject(stash);
                 var pivot = so.FindProperty("pivotTransform").objectReferenceValue as Transform;
                 if (pivot == null) pivot = stash.transform;

@@ -15,7 +15,10 @@ namespace BorderCheck.Vehicle
         Desk,
 
         /// <summary>Down in the inspection pit, looking up at the car's underside.</summary>
-        Pit
+        Pit,
+
+        /// <summary>Leaning in at the rear door, looking over the back seat (cars with a rear seat only).</summary>
+        Cabin
     }
 
     /// <summary>
@@ -41,6 +44,7 @@ namespace BorderCheck.Vehicle
         private const string HoodAnchorName = "CamAnchor_Hood";
         private const string TrunkAnchorName = "CamAnchor_Trunk";
         private const string CargoAnchorName = "CamAnchor_Cargo";
+        private const string CabinAnchorName = "CamAnchor_Cabin";
 
         private Transform _currentTarget;
         private bool _presetChosen;
@@ -58,6 +62,7 @@ namespace BorderCheck.Vehicle
         private Transform _vehicleHood;
         private Transform _vehicleTrunk;
         private Transform _vehicleCargo;
+        private Transform _vehicleCabin;
 
         public InspectionCameraPreset ActivePreset { get; private set; } = InspectionCameraPreset.PostOverview;
 
@@ -85,6 +90,7 @@ namespace BorderCheck.Vehicle
                 InspectionCameraPreset.CargoBay => cargoBayAnchor,
                 InspectionCameraPreset.Desk => overviewAnchor,
                 InspectionCameraPreset.Pit => pitAnchor != null ? pitAnchor : overviewAnchor,
+                InspectionCameraPreset.Cabin => driverWindowAnchor,
                 _ => overviewAnchor
             };
             BeginMove(null);
@@ -148,6 +154,7 @@ namespace BorderCheck.Vehicle
                 _vehicleHood = FindAnchor(vehicle.transform, HoodAnchorName);
                 _vehicleTrunk = FindAnchor(vehicle.transform, TrunkAnchorName);
                 _vehicleCargo = FindAnchor(vehicle.transform, CargoAnchorName);
+                _vehicleCabin = FindAnchor(vehicle.transform, CabinAnchorName);
             }
 
             return preset switch
@@ -156,6 +163,7 @@ namespace BorderCheck.Vehicle
                 InspectionCameraPreset.Hood => _vehicleHood,
                 InspectionCameraPreset.Trunk => _vehicleTrunk,
                 InspectionCameraPreset.CargoBay => _vehicleCargo != null ? _vehicleCargo : _vehicleTrunk,
+                InspectionCameraPreset.Cabin => _vehicleCabin,
                 _ => null
             };
         }

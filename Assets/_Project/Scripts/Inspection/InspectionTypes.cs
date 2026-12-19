@@ -79,7 +79,7 @@ namespace BorderCheck.Inspection
     {
         public ContrabandType type;
 
-        /// <summary>The <see cref="Contraband.ContrabandStash.stashId"/> it hides behind: "Hood" or "Trunk".</summary>
+        /// <summary>The <see cref="Contraband.ContrabandStash.stashId"/> it hides behind: "Hood", "Trunk" or "Cabin".</summary>
         public string stashId;
 
         public bool seized;

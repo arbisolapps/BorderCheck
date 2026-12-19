@@ -35,15 +35,21 @@ namespace BorderCheck.Contraband
         private static readonly Vector3 DefaultSize = new Vector3(0.24f, 0.16f, 0.3f);
         private static readonly Color ChalkGlow = new Color(0.72f, 1f, 0.36f);
 
-        private static Material[] _bootCloth, _engineCases;
+        private static Material[] _bootCloth, _engineCases, _cabinThings;
 
         private readonly List<Cover> _covers = new List<Cover>();
         public IReadOnlyList<Cover> Covers => _covers;
 
+        /// <summary>Spacing on the back seat, where the places run along the bench (spot forward), clear of each other.</summary>
+        private const float CabinSpread = 0.38f;
+
+        /// <summary>The marker the vehicle prefab puts on the back seat (turned so its forward runs along the bench).</summary>
+        public const string CabinSpotName = "StashSpot_Cabin";
+
         /// <summary>The three places in the bay, in the car's space around <paramref name="spot"/>.</summary>
         public static Vector3[] Places(Transform spot)
         {
-            var across = spot.right * Spread;
+            var across = spot.name == CabinSpotName ? spot.forward * CabinSpread : spot.right * Spread;
             return new[] { spot.position - across, spot.position, spot.position + across };
         }
 
@@ -66,8 +72,7 @@ namespace BorderCheck.Contraband
                 var local = spot.InverseTransformVector(b.size);
                 size = Vector3.Max(size, new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)) * Margin);
             }
-            bool engine = stash.stashId == "Hood";
-            var palette = engine ? EngineCases() : BootCloth();
+            var palette = stash.stashId == "Hood" ? EngineCases() : stash.stashId == "Cabin" ? CabinThings() : BootCloth();
             for (int i = 0; i < places.Length; i++)
             {
                 var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -176,6 +181,14 @@ namespace BorderCheck.Contraband
             Matte("M_Cover_BatteryCase", new Color(0.09f, 0.09f, 0.1f)),
             Matte("M_Cover_AirBox", new Color(0.2f, 0.21f, 0.2f)),
             Matte("M_Cover_ToolTin", new Color(0.3f, 0.12f, 0.08f))
+        };
+
+        /// <summary>A folded coat, a blanket and a string bag of shopping left on the back seat.</summary>
+        private static Material[] CabinThings() => _cabinThings ??= new[]
+        {
+            Matte("M_Cover_WoolCoat", new Color(0.2f, 0.16f, 0.13f)),
+            Matte("M_Cover_Blanket", new Color(0.4f, 0.17f, 0.14f)),
+            Matte("M_Cover_ShoppingBag", new Color(0.36f, 0.37f, 0.33f))
         };
 
         /// <summary>A plain Lit material with no keywords, a variant every build already has.</summary>

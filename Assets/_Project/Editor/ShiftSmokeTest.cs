@@ -14,8 +14,8 @@ namespace BorderCheck.EditorTools
     {
         private static readonly CarInfo[] Cars =
         {
-            new CarInfo { model = "Brosk 79", muddy = false, stashIds = new[] { "Hood", "Trunk" } },
-            new CarInfo { model = "Fairheaven LT80", muddy = true, stashIds = new[] { "Hood", "Trunk" } },
+            new CarInfo { model = "Brosk 79", muddy = false, stashIds = new[] { "Hood", "Trunk", "Cabin" } },
+            new CarInfo { model = "Fairheaven LT80", muddy = true, stashIds = new[] { "Hood", "Trunk", "Cabin" } },
             new CarInfo { model = "Tarvan 53", muddy = true, stashIds = new[] { "Hood" } },
             new CarInfo { model = "Shvan 92", muddy = false, stashIds = new string[0] },
         };
@@ -67,6 +67,8 @@ namespace BorderCheck.EditorTools
                 bool lid = false;
                 foreach (var id in car.stashIds) lid |= id == c.stashId;
                 if (!lid) return $"{t.passportName}: package in '{c.stashId}', which {car.model} cannot open";
+                if (c.stashId == "Cabin" && decree.day < NPCDataGenerator.CabinFromDay)
+                    return $"{t.passportName}: package on the back seat on day {decree.day}, before day {NPCDataGenerator.CabinFromDay}";
             }
             if (string.IsNullOrEmpty(t.physicalPlate) || string.IsNullOrEmpty(t.documentPlate)) return $"{t.passportName}: missing plate";
             return null;

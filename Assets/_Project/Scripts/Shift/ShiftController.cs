@@ -270,7 +270,7 @@ namespace BorderCheck.Shift
             var stashes = car.GetComponentsInChildren<ContrabandStash>(true);
             var ids = new List<string>();
             foreach (var s in stashes)
-                if ((s.stashId == "Hood" || s.stashId == "Trunk") && !ids.Contains(s.stashId)) ids.Add(s.stashId);
+                if (Searchable(s.stashId) && !ids.Contains(s.stashId)) ids.Add(s.stashId);
             var look = car.GetComponent<VehicleAppearance>();
 
             var info = new CarInfo { model = ModelName(car.name), muddy = look != null && look.IsMuddy, stashIds = ids };
@@ -296,11 +296,14 @@ namespace BorderCheck.Shift
         /// Lays the three search covers in each bay (bonnet, boot) and puts any package under one of them, picked at
         /// random, so finding it takes checking the bay place by place (or the UV torch).
         /// </summary>
+        /// <summary>Bays a package can be hidden in, each laid with search covers: bonnet, boot and back seat.</summary>
+        private static bool Searchable(string stashId) => stashId == "Hood" || stashId == "Trunk" || stashId == "Cabin";
+
         private void HideAndCover(Transform car, ContrabandStash[] stashes, Traveller t)
         {
             foreach (var s in stashes)
             {
-                if (s.stashId != "Hood" && s.stashId != "Trunk") continue;
+                if (!Searchable(s.stashId)) continue;
                 if (car.Find("SearchCovers_" + s.stashId) != null) continue;
                 var entry = t.contraband.Find(c => c.stashId == s.stashId);
                 var spot = car.Find("StashSpot_" + s.stashId);

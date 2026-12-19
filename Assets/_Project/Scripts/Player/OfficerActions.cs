@@ -37,12 +37,13 @@ namespace BorderCheck.Player
         [Tooltip("A hotspot offers its actions when the officer stands within this many metres of it.")]
         [SerializeField] private float reach = 2.3f;
 
-        private enum Spot { None, EntryLever, Desk, Window, Bonnet, Boot, Cargo, Pit }
+        private enum Spot { None, EntryLever, Desk, Window, Bonnet, Boot, Cargo, Pit, BackSeat }
 
         private const string CargoBoxName = "CargoBox";
+        private const string CabinStashId = "Cabin";
 
         private VehiclePathMover _anchorsFor;
-        private Transform _window, _hood, _trunk, _cargo;
+        private Transform _window, _hood, _trunk, _cargo, _backDoor;
         private bool _hasCargoBox;
         private VehiclePathMover _stashesFor;
         private ContrabandStash[] _stashes;
@@ -208,6 +209,7 @@ namespace BorderCheck.Player
                 Consider(Spot.Bonnet, _hood);
                 if (_hasCargoBox) Consider(Spot.Cargo, _cargo != null ? _cargo : _trunk);
                 else Consider(Spot.Boot, _trunk);
+                Consider(Spot.BackSeat, _backDoor);
             }
             return best;
         }
@@ -255,6 +257,11 @@ namespace BorderCheck.Player
                     _actions.Add(new ActionBarView.Action("Check cargo", () => director.EnterInspect(InspectionCameraPreset.CargoBay)));
                     break;
 
+                case Spot.BackSeat:
+                    title = "Back seat";
+                    _actions.Add(new ActionBarView.Action("Search back seat", () => director.EnterInspect(InspectionCameraPreset.Cabin)));
+                    break;
+
                 case Spot.Pit:
                     title = "Pit bay";
                     _actions.Add(new ActionBarView.Action("Papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Pit)));
@@ -280,6 +287,7 @@ namespace BorderCheck.Player
                 InspectionCameraPreset.Trunk => "Boot",
                 InspectionCameraPreset.CargoBay => "Cargo",
                 InspectionCameraPreset.Pit => "Under the car",
+                InspectionCameraPreset.Cabin => "Back seat",
                 _ => null
             };
 
@@ -304,6 +312,10 @@ namespace BorderCheck.Player
                     break;
                 case InspectionCameraPreset.Pit:
                     _actions.Add(new ActionBarView.Action("Papers", () => ui.OpenPapers(DocumentsView.Page.Passport, CarSpot.Pit)));
+                    break;
+                case InspectionCameraPreset.Cabin:
+                    // Nothing to open: what lies on the seat is in plain view, and only lifting it shows what is under.
+                    if (CoversIn(queue.CurrentVehicle, CabinStashId) != null) hint = "Tap each thing to look under it";
                     break;
             }
 
@@ -474,7 +486,8 @@ namespace BorderCheck.Player
             if (director.Mode != CameraMode.Inspect) return;
             var preset = director.InspectPreset;
             bool onStopCar = preset == InspectionCameraPreset.DriverWindow || preset == InspectionCameraPreset.Hood ||
-                             preset == InspectionCameraPreset.Trunk || preset == InspectionCameraPreset.CargoBay;
+                             preset == InspectionCameraPreset.Trunk || preset == InspectionCameraPreset.CargoBay ||
+                             preset == InspectionCameraPreset.Cabin;
             if ((onStopCar && boothLeft) || (preset == InspectionCameraPreset.Pit && pitLeft)) director.ExitInspect();
         }
 
@@ -499,6 +512,8 @@ namespace BorderCheck.Player
             _hood = car.transform.Find("CamAnchor_Hood");
             _trunk = car.transform.Find("CamAnchor_Trunk");
             _cargo = car.transform.Find("CamAnchor_Cargo");
+            // Only cars with a back seat have one: the spot by the rear door where the officer leans in.
+            _backDoor = car.transform.Find("Hotspot_Cabin");
             _hasCargoBox = car.transform.Find(CargoBoxName) != null && FindStash(car, "Trunk") == null;
             return true;
         }
@@ -513,6 +528,7 @@ namespace BorderCheck.Player
             {
                 case InspectionCameraPreset.Hood: return "Hood";
                 case InspectionCameraPreset.Trunk: return "Trunk";
+                case InspectionCameraPreset.Cabin: return CabinStashId;
                 case InspectionCameraPreset.CargoBay:
                     return FindStash(queue.CurrentVehicle, "Trunk") != null ? "Trunk" : CargoBoxName;
                 default: return null;

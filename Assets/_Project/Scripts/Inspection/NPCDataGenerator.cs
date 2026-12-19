@@ -10,7 +10,7 @@ namespace BorderCheck.Inspection
         public string model;
         public bool muddy;
 
-        /// <summary>Stash ids the car really has and the officer can open ("Hood", "Trunk").</summary>
+        /// <summary>Stash ids the car really has and the officer can search ("Hood", "Trunk", "Cabin").</summary>
         public IReadOnlyList<string> stashIds;
     }
 
@@ -153,6 +153,9 @@ namespace BorderCheck.Inspection
             return plan;
         }
 
+        /// <summary>First day a package may be hidden on the back seat.</summary>
+        public const int CabinFromDay = 4;
+
         /// <summary>
         /// A traveller for <paramref name="car"/> carrying exactly <paramref name="planned"/> (plus, on search days,
         /// sometimes a package in a muddy car). Names already used this shift are passed in so nobody shares one
@@ -163,8 +166,14 @@ namespace BorderCheck.Inspection
             if (usedNames.Count == 0)
                 foreach (var b in decree.bulletins) usedNames.Add(b.name);
 
-            // A package needs a lid to hide behind; a car without one gets a paper fault instead.
-            bool canHide = decree.searchesAllowed && car.stashIds != null && car.stashIds.Count > 0;
+            // The back seat is a harder place to think of: smugglers use it from day 4.
+            var hideIn = new List<string>();
+            if (car.stashIds != null)
+                foreach (var id in car.stashIds)
+                    if (id != "Cabin" || decree.day >= CabinFromDay) hideIn.Add(id);
+
+            // A package needs somewhere to hide; a car without a place gets a paper fault instead.
+            bool canHide = decree.searchesAllowed && hideIn.Count > 0;
             if (planned == Violation.Contraband && !canHide) planned = Violation.PlateMismatch;
 
             var t = new Traveller
@@ -240,7 +249,7 @@ namespace BorderCheck.Inspection
                              || (canHide && car.muddy && planned != Violation.Wanted && rng.NextDouble() < MudContrabandChance);
             if (smuggling)
             {
-                var stashes = new List<string>(car.stashIds);
+                var stashes = hideIn;
                 Shuffle(stashes, rng);
                 int count = decree.day >= 3 && stashes.Count > 1 && rng.NextDouble() < 0.4 ? 2 : 1;
                 for (int i = 0; i < count; i++)

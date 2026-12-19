@@ -243,9 +243,10 @@ namespace BorderCheck.Shift
             foreach (var stash in vehicle.GetComponentsInChildren<ContrabandStash>())
             {
                 if (shift.PackagesIn(stash.stashId) == 0) continue;
-                string part = stash.stashId == "Hood" ? "hood" : stash.stashId == "Trunk" ? "trunk" : "cargo";
+                string part = stash.stashId == "Hood" ? "hood" : stash.stashId == "Trunk" ? "trunk" : stash.stashId == "Cabin" ? "backseat" : "cargo";
                 var preset = stash.stashId == "Hood" ? InspectionCameraPreset.Hood
-                    : stash.stashId == "Trunk" ? InspectionCameraPreset.Trunk : InspectionCameraPreset.CargoBay;
+                    : stash.stashId == "Trunk" ? InspectionCameraPreset.Trunk
+                    : stash.stashId == "Cabin" ? InspectionCameraPreset.Cabin : InspectionCameraPreset.CargoBay;
                 director.EnterInspect(preset);
                 // A player searching switches the torch on.
                 InspectionTorch.Instance?.Set(TorchMode.Torch);
@@ -254,7 +255,7 @@ namespace BorderCheck.Shift
 
                 // Tap the lid, as a finger would, then look under the covers (the UV torch shows the marked one),
                 // then tap the package.
-                if (!Tap(stash.transform, $"the {part} lid")) stash.ToggleOpen();
+                if (!stash.Lidless && !Tap(stash.transform, $"the {part} lid")) stash.ToggleOpen();
                 yield return new WaitForSeconds(0.9f);
                 yield return Shot($"{part}_open");
                 Transform package = null;
@@ -282,7 +283,7 @@ namespace BorderCheck.Shift
                 Log($"car {car + 1}: seized {before - shift.PackagesIn(stash.stashId)} from {stash.stashId}");
                 yield return new WaitForSeconds(0.6f);
                 yield return Shot($"{part}_seized");
-                Tap(stash.transform, $"the {part} lid");
+                if (!stash.Lidless) Tap(stash.transform, $"the {part} lid");
                 yield return new WaitForSeconds(0.5f);
             }
         }
@@ -296,16 +297,17 @@ namespace BorderCheck.Shift
             string model = vehicle.name.Split(' ')[0].Replace("Veh_", "");
             foreach (var stash in vehicle.GetComponentsInChildren<ContrabandStash>())
             {
-                if (stash.stashId != "Hood" && stash.stashId != "Trunk") continue;
+                if (stash.stashId != "Hood" && stash.stashId != "Trunk" && stash.stashId != "Cabin") continue;
                 string key = $"bay_{model}_{stash.stashId}".ToLowerInvariant();
                 if (_taken.Contains(key) || OfficerActions.CoversIn(vehicle, stash.stashId) == null) continue;
-                director.EnterInspect(stash.stashId == "Hood" ? InspectionCameraPreset.Hood : InspectionCameraPreset.Trunk);
+                director.EnterInspect(stash.stashId == "Hood" ? InspectionCameraPreset.Hood
+                    : stash.stashId == "Trunk" ? InspectionCameraPreset.Trunk : InspectionCameraPreset.Cabin);
                 InspectionTorch.Instance?.Set(TorchMode.Torch);
                 yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.3f);
-                if (!stash.IsOpen) stash.ToggleOpen();
+                if (!stash.Lidless && !stash.IsOpen) stash.ToggleOpen();
                 yield return new WaitForSeconds(0.9f);
                 yield return Shot(key);
-                stash.ToggleOpen();
+                if (!stash.Lidless) stash.ToggleOpen();
                 InspectionTorch.Instance?.Set(TorchMode.Off);
                 yield return new WaitForSeconds(0.5f);
             }

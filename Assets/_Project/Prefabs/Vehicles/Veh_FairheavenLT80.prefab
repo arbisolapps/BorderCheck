@@ -24,12 +24,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 11453225426106408}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.005689179, y: 0.9941227, z: 0.08552707, w: -0.066128075}
-  m_LocalPosition: {x: 0.59022874, y: 0.37652403, z: 2.266684}
-  m_LocalScale: {x: 0.30283743, y: 0.15626265, z: 1}
+  m_LocalRotation: {x: 0.043619297, y: -0.00000035518335, z: 0.00000001550761, w: 0.99904823}
+  m_LocalPosition: {x: -0.00000037180098, y: -0.29957753, z: -0.9070065}
+  m_LocalScale: {x: 0.30000007, y: 0.14999773, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 6430102631927163845}
+  m_Father: {fileID: 4968067302924988311}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &34517812343725805
 GameObject:
@@ -751,6 +751,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &754464051155691663
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8111076868632642919}
+  m_Layer: 0
+  m_Name: CamAnchor_Cabin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8111076868632642919
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754464051155691663}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.3238562, y: 0.67190874, z: -0.42276952, w: 0.51470554}
+  m_LocalPosition: {x: -0.54310817, y: 1.2674022, z: -0.74273676}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6430102631927163845}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &788262182934607671
 GameObject:
   m_ObjectHideFlags: 0
@@ -2758,7 +2789,6 @@ GameObject:
   - component: {fileID: 6184724308558653987}
   - component: {fileID: 6590802852790098195}
   - component: {fileID: 1793992508260759075}
-  - component: {fileID: 751998308093494757}
   m_Layer: 0
   m_Name: Fairheaven_LT80_Interior
   m_TagString: Untagged
@@ -2838,19 +2868,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &751998308093494757
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3075001076178480303}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0ce2faacfd9a2ca4b843b20bb72603ef, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Core.TierOptional
-  minimumTier: 1
 --- !u!1 &3083843753763182081
 GameObject:
   m_ObjectHideFlags: 0
@@ -2952,7 +2969,6 @@ GameObject:
   - component: {fileID: 8328511096233514893}
   - component: {fileID: 7299620380515838500}
   - component: {fileID: 5376523902432100193}
-  - component: {fileID: 6678651583992029056}
   m_Layer: 0
   m_Name: Fairheaven_LT80_Interior_Trim
   m_TagString: Untagged
@@ -3032,19 +3048,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &6678651583992029056
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3251542316927667756}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0ce2faacfd9a2ca4b843b20bb72603ef, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Core.TierOptional
-  minimumTier: 1
 --- !u!1 &3466220888592871746
 GameObject:
   m_ObjectHideFlags: 0
@@ -3527,6 +3530,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3996330949274306984
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6918054757071967487}
+  m_Layer: 0
+  m_Name: StashSpot_Cabin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6918054757071967487
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3996330949274306984}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -0.032317795, y: 0.46740213, z: -0.79273677}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6430102631927163845}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4049713817448893696
 GameObject:
   m_ObjectHideFlags: 0
@@ -4138,6 +4172,37 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5001084502541922791}
+  m_Father: {fileID: 6430102631927163845}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4982601778325742160
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7826147015802435702}
+  m_Layer: 0
+  m_Name: Hotspot_Cabin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7826147015802435702
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4982601778325742160}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -1.5163178, y: 0, z: -0.79273677}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
   m_Father: {fileID: 6430102631927163845}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5043300849980114811
@@ -8049,6 +8114,88 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8121051878854253750
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 378069996884250617}
+  m_Layer: 0
+  m_Name: PlateMount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &378069996884250617
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8121051878854253750}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.005689179, y: 0.9941227, z: 0.08552707, w: -0.066128075}
+  m_LocalPosition: {x: 0.59022874, y: 0.37652403, z: 2.266684}
+  m_LocalScale: {x: 0.30283743, y: 0.15626265, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6430102631927163845}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &8222300900425139384
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1740954261339139451}
+  - component: {fileID: 1492945889338381963}
+  m_Layer: 0
+  m_Name: CabinBay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1740954261339139451
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8222300900425139384}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.032317795, y: 0.46740213, z: -0.79273677}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6430102631927163845}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1492945889338381963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8222300900425139384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 236593b53954af540bda13d313204929, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BorderCheck.Contraband.ContrabandStash
+  stashId: Cabin
+  pivotTransform: {fileID: 1740954261339139451}
+  openLocalEulerOffset: {x: 0, y: 0, z: 0}
+  openSpeed: 6
+  uvMarkObject: {fileID: 0}
+  contrabandVisual: {fileID: 0}
+  fittings: []
 --- !u!1 &8372298484904952349
 GameObject:
   m_ObjectHideFlags: 0
@@ -8115,7 +8262,7 @@ Transform:
   - {fileID: 8314479310362492272}
   - {fileID: 1699123368199969519}
   - {fileID: 3343570095963088930}
-  - {fileID: 7550104303521395704}
+  - {fileID: 365582018579786242}
   m_Father: {fileID: 6430102631927163845}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &2577977355688676560
@@ -8608,11 +8755,15 @@ Transform:
   - {fileID: 4161642941643832963}
   - {fileID: 6700972047615405032}
   - {fileID: 5163788039938705352}
-  - {fileID: 365582018579786242}
+  - {fileID: 378069996884250617}
   - {fileID: 1734324290875467351}
   - {fileID: 8998633020774827227}
   - {fileID: 7173275006168814506}
   - {fileID: 2951393637982346839}
+  - {fileID: 6918054757071967487}
+  - {fileID: 1740954261339139451}
+  - {fileID: 8111076868632642919}
+  - {fileID: 7826147015802435702}
   - {fileID: 7423756126574701516}
   - {fileID: 8301916489764148142}
   - {fileID: 4321488003860021211}
@@ -9135,37 +9286,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &9086973996035883270
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7550104303521395704}
-  m_Layer: 0
-  m_Name: PlateMount
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7550104303521395704
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9086973996035883270}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.043619297, y: -0.00000035518335, z: 0.00000001550761, w: 0.99904823}
-  m_LocalPosition: {x: -0.00000037180098, y: -0.29957753, z: -0.9070065}
-  m_LocalScale: {x: 0.30000007, y: 0.14999773, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4968067302924988311}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &9160676173955475195
 GameObject:
   m_ObjectHideFlags: 0
