@@ -7,8 +7,7 @@
 ---
 
 ## Visual pass: progress (branch `visual-pass`, desktop)
-- **Owner decision (2026-12-19): GoldenHour is dry** (plan D3). Rain comes with Dusk and NightStorm.
-- **Owner rule (2026-12-19): most of the time there is no rain.** Dry is the normal look; rain is the exception. Judge every look change on the dry views first. Today the day rotation (`ShiftController.MoodFor`) is GoldenHour dry, Morning dry, Dusk drizzle, NightStorm rain, so half the days are wet; the owner chose to keep Dusk's drizzle (2026-12-19), so the rotation stays as it is.
+- **Owner rule (2026-12-19): most of the time there is no rain, and rain is random.** Dry is the normal look; judge every look change on the dry views first. Each shift rolls its weather (`ShiftController.WeatherFor`): exactly one wet day in every five, at a random position per block, day 1 always dry, worked out from the day number (no save change). When wet, Dusk drizzles and Morning, GoldenHour and NightStorm get steady rain; lightning only in a wet NightStorm. So dry Dusk and dry NightStorm are now the common night looks. A forced `-mood` is dry unless `-weather` is given: budget runs that need the storm must pass `-weather rain`.
 - **Batch 0: done.** Commits `5528612` (plan docs), `856d686` (tools), plus the batch 0 notes commit.
   - **Checked:**
     - `BorderCheck/Dev/Export Prop Bounds` writes `Builds/prop_bounds.csv` (1076 rows) and `Builds/paths.csv` (113 waypoints).

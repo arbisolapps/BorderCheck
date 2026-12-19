@@ -53,9 +53,9 @@ Pass lines: in Morning rain and GoldenHour rain no cast sun shadow is visible on
 
 Also in this decision: find the source of the warm close-up glare (torch off against torch on, GoldenHour rain against Morning rain) and check whether the searchlight beam or headlight cones show by day. If the glare is the torch on wet paint, lower the wet paint's gloss response to the torch rather than the sun.
 
-**D3. GoldenHour is dry (owner, 2026-12-19).** GoldenHour days are dry, so the sunny look shows in play; rain comes with Dusk and NightStorm. `-weather` still overrides, and D2 still applies to a forced wet GoldenHour.
+**D3. GoldenHour is dry on day 1 (owner, 2026-12-19, superseded by D3a).** First it was "GoldenHour always dry"; now every mood is dry four days in five and day 1 (GoldenHour) is always dry. `-weather` still overrides, and D2 applies to every wet day mood.
 
-**D3a. Most of the time there is no rain (owner, 2026-12-19).** Dry is the game's normal look and rain the exception: dry views are the first measure of every look change, and wet-weather work must never cost the dry look.
+**D3a. Most of the time there is no rain, and rain is random (owner, 2026-12-19).** Weather is rolled per shift, one wet day in five (day 1 dry); the mood is the time of day only. Dry views are the first measure of every look change; wet-weather work must never cost the dry look. Wet GoldenHour is back in play, so the GoldenHour rain views count again. Low NightStorm budget runs pass `-weather rain`.
 
 **D4. Far road.** First prove the cause: with the probe box widened to cover the whole road in a test build, the slab should go. Then fix it the cheaper way: far tiles get a lower wet smoothness (start at 0.45) or the probe box covers them. Pass line: `farroad_goldenhour_rain` shows no straight tonal edge across the road.
 
