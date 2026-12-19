@@ -82,6 +82,8 @@ namespace BorderCheck.World
             _mood = mood;
             _overcast = Mathf.Clamp01(overcast);
             _goldenSunVariant = goldenSunVariant;
+            // A new mood or weather stops any lightning mid-flash (the sun is reset with it), so the flash ends here too.
+            _flash = 0f;
             Push();
         }
 
