@@ -46,6 +46,17 @@
     - Day 2 arrests the Shvan in the pit, and it drives to Bay_1 (steer 33, rear slip 1).
     - Two arrests at the stop go to Bay_0. Each one replaces the bay's earlier car only once it is out of view, which is by design.
   - Still showing: "walk to the pit bay blocked after 14s; placed there" (parked issue). The `pit_side` shot is pressed against the van's flank.
+- **Pixel checks 2026-12-19 afternoon (desktop build; GoldenHour rain autoplay days 2-3, `done`, 0 exceptions).** Pictures are in `Builds/Device/checks/` and `Builds/Device/autoplay/` (not in git).
+  - **Frame rate.** With `-fps -uncapped`, dry, a cool phone and fixed `-view` cameras, every view held about 60 fps (the vsync limit): yard 59.6, north road end 59.5, south road end 59.9. The new spruce at the road ends costs nothing measurable on the Pixel. Low tier was not measured.
+  - **Rain.** The GoldenHour and NightStorm stills and 12 s clips from the stop show 0 exceptions, streaks and a wet car. The GoldenHour sky reads washed-out white behind the rain.
+  - **Close-up exit.** Works: the autoplay now logs `<preset> close-up ended as the car left`, or FAILED if the close-up stays open. Logged for the Trunk close-up. The window close-up was not exercised, because the autoplay leaves it before searching.
+  - **Torch aim and UV beam: not proven, likely a design issue.** The autoplay's new `torch_aimed` and `uv_beam_away` shots look the same as the unaimed ones, and the chalk X stays lit.
+    - The close-up beam is 64 degrees wide (half-angle 32), about as wide as the view itself. A swing within `aimLimit` (32, 24) therefore barely changes what is lit.
+    - The test swung the beam to the right, towards the mark, which itself is a flaw in the test.
+    - Next: swing away from the mark, or check `UvLights` with a logged angle. Consider a narrower close-up beam (for example 30-35 degrees) so that aiming matters. This is the owner's call: it changes how the search feels.
+  - **Back seat with a package:** not reached (the run played days 2-3). The cabin covers were shot in `LookInBays` (`auto_d2_33_bay_riverside88_cabin.png`).
+  - New autoplay checks in `ShiftAutoPlay`: a FAILED line when a close-up stays open after its car leaves, plus `torch_aimed` and `uv_beam_away` shots.
+- **Deep-audit brief for another agent:** `docs/briefs/FABLE_DEEP_AUDIT_PROMPT.md` (written for the owner to paste into a Fable session).
 - **Editor autoplay works again, unattended.** It had stalled at the decree because the ThermalGovernor static initialiser threw in the editor (fixed in `fe5116e`). After the fix it played days 6 and 7 in the background at 30-40 fps.
   - It went 8 of 10 right; the two misses were its deliberate wrong calls.
   - "Walk to the pit bay blocked after 14s" still shows; that issue was parked earlier.

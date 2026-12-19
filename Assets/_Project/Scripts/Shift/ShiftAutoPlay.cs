@@ -186,6 +186,10 @@ namespace BorderCheck.Shift
 
                 var call = car == 3 ? Wrong(t.Expected) : t.Expected;
                 if (car == 3) Log($"car {car + 1}: deliberately wrong call {call}");
+                // The verdict is stamped from inside the last close-up, as a player would; that close-up must end
+                // by itself once the car is released (OfficerActions.LeaveCloseUpWhenCarLeaves).
+                bool held = director.Mode == CameraMode.Inspect;
+                var heldPreset = director.InspectPreset;
                 ui.OpenPapers(DocumentsView.Page.Registration, CarSpot.Stop);
                 yield return new WaitForSeconds(0.4f);
                 ui.Documents.Slam(call);
@@ -194,6 +198,11 @@ namespace BorderCheck.Shift
                 yield return new WaitForSeconds(0.6f);
                 if (first || car == 3) yield return Shot($"car{car + 1}_verdict");
                 yield return new WaitForSeconds(Beat);
+                if (held)
+                {
+                    if (director.Mode == CameraMode.Inspect) Log($"FAILED: the {heldPreset} close-up stayed open after car {car + 1} left");
+                    else Log($"car {car + 1}: {heldPreset} close-up ended as the car left");
+                }
             }
 
             yield return Until(() => shift.State == ShiftState.Summary, "the end-of-shift summary");
@@ -258,6 +267,14 @@ namespace BorderCheck.Shift
                 if (!stash.Lidless && !Tap(stash.transform, $"the {part} lid")) stash.ToggleOpen();
                 yield return new WaitForSeconds(0.9f);
                 yield return Shot($"{part}_open");
+                // A drag in a close-up swings the beam (InspectionTorch.AimBy); shoot it once swung, then swing it back.
+                if (!_taken.Contains("torch_aimed") && InspectionTorch.Instance != null)
+                {
+                    InspectionTorch.Instance.AimBy(new Vector2(0.3f, -0.15f));
+                    yield return new WaitForSeconds(0.2f);
+                    yield return Shot("torch_aimed");
+                    InspectionTorch.Instance.AimBy(new Vector2(-0.3f, 0.15f));
+                }
                 Transform package = null;
                 foreach (Transform child in vehicle.transform)
                     if (child.name.StartsWith("Contraband_") && child.name.EndsWith("_" + stash.stashId)) package = child;
@@ -266,7 +283,15 @@ namespace BorderCheck.Shift
                 {
                     InspectionTorch.Instance?.Set(TorchMode.Uv);
                     yield return new WaitForSeconds(0.3f);
-                    if (!_taken.Contains("uv_mark")) yield return Shot("uv_mark");
+                    if (!_taken.Contains("uv_mark"))
+                    {
+                        yield return Shot("uv_mark");
+                        // Chalk marks glow only inside the UV beam: swing it away and the mark must go dark.
+                        InspectionTorch.Instance?.AimBy(new Vector2(0.45f, 0f));
+                        yield return new WaitForSeconds(0.2f);
+                        yield return Shot("uv_beam_away");
+                        InspectionTorch.Instance?.AimBy(new Vector2(-0.45f, 0f));
+                    }
                     InspectionTorch.Instance?.Set(TorchMode.Torch);
                     // Check the places one by one, as a player without a hunch would, until the package shows.
                     foreach (var cover in covers.Covers)
