@@ -178,6 +178,7 @@ namespace BorderCheck.EditorTools
             exclusions.GetArrayElementAtIndex(0).vector4Value = new Vector4(PitMin.x - 0.4f, PitMin.y - 0.4f, PitMax.x + 0.4f, PitMax.y + 0.4f);
             exclusions.GetArrayElementAtIndex(1).vector4Value = new Vector4(cx0, cz0, cx1, cz1);
             WireWetGround(weatherSo, environment.transform);
+            SetArray(weatherSo.FindProperty("groundMist"), BuildGroundMist(environment.transform));
             weatherSo.ApplyModifiedPropertiesWithoutUndo();
 
             BuildShiftAtmosphere(managers.transform, lighting.transform, environment.transform, weather, mats);
@@ -239,7 +240,8 @@ namespace BorderCheck.EditorTools
                 bool isGenerated = path.Contains("/Generated/");
                 // URP multiplies a detail albedo map x2 in linear space and expects it imported linear (sRGB off);
                 // as sRGB, mid grey 0.5 samples as 0.21 and the x2 layer darkens the surface by more than half.
-                bool isLinearDetail = ContainsAny(path, "AsphaltDetail", "EnvTile_DetailMacro", "EnvTile_PaintWear");
+                // Wet-road gloss maps hold smoothness, not colour, so they are linear too.
+                bool isLinearDetail = ContainsAny(path, "AsphaltDetail", "EnvTile_DetailMacro", "EnvTile_PaintWear", "_WetGloss");
                 bool isColor = (path.EndsWith("_Color.jpg") || isGenerated) && !isLinearDetail;
                 bool changed = false;
 
@@ -639,9 +641,11 @@ namespace BorderCheck.EditorTools
 
         /// <summary>
         /// Hands the weather the ground that gets wet in the rain (road tiles, aprons, island) and a wet twin of each of
-        /// their materials. A twin is a copy with a constant smoothness: the road takes its smoothness from its texture's
-        /// alpha, which is already at full strength, so only a twin can make it glossier. The weather tunes runtime
-        /// copies of the twins, so these assets never change while playing.
+        /// their materials. The road takes its smoothness from its texture's alpha, which is already at full strength, so
+        /// only a twin can make it glossier. A road twin reads its smoothness from that layout's wet gloss map
+        /// (<c>Tools/TextureGen/generate_wet_road_gloss.py</c>: puddles near a mirror, the rest satin), so the puddle
+        /// pattern survives the rain; the other twins use a constant smoothness. The weather tunes runtime copies of the
+        /// twins, so these assets never change while playing.
         /// </summary>
         private static void WireWetGround(SerializedObject weatherSo, Transform environment)
         {
@@ -656,6 +660,13 @@ namespace BorderCheck.EditorTools
                 wet.CopyPropertiesFromMaterial(dry);
                 wet.SetFloat("_SmoothnessTextureChannel", 0f);
                 SetKeyword(wet, "_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A", false);
+                var gloss = dry.name.StartsWith("M_Road_")
+                    ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/Generated/Road/T_RoadMacro_{dry.name.Substring("M_Road_".Length)}_WetGloss.png")
+                    : null;
+                if (dry.name.StartsWith("M_Road_") && gloss == null)
+                    Debug.LogWarning($"[BorderCheck] No wet gloss map for {dry.name}; its wet twin uses a constant smoothness");
+                wet.SetTexture("_MetallicGlossMap", gloss);
+                SetKeyword(wet, "_METALLICSPECGLOSSMAP", gloss != null);
                 EditorUtility.SetDirty(wet);
                 pairs.Add(dry);
                 pairs.Add(wet);
@@ -1983,12 +1994,15 @@ namespace BorderCheck.EditorTools
             shape.shapeType = ParticleSystemShapeType.Box;
             // Reaches the inner rain sheet (8 m) to the sides; the weather sets the rate.
             shape.scale = new Vector3(18f, 0.1f, 15f);
+            // One slant for all drops, a random speed per drop: the weather moves the slant with the gusts
+            // (WeatherController.Gust); these are its lull values.
             var vel = ps.velocityOverLifetime;
             vel.enabled = true;
             vel.space = ParticleSystemSimulationSpace.World;
-            vel.x = new ParticleSystem.MinMaxCurve(-1.4f, -0.8f);
-            vel.y = new ParticleSystem.MinMaxCurve(-14f, -11f);
-            vel.z = new ParticleSystem.MinMaxCurve(0.3f, 0.7f);
+            vel.x = new ParticleSystem.MinMaxCurve(-0.97f);
+            vel.y = new ParticleSystem.MinMaxCurve(-12f);
+            vel.z = new ParticleSystem.MinMaxCurve(0.4f);
+            vel.speedModifier = new ParticleSystem.MinMaxCurve(0.75f, 1.25f);
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.renderMode = ParticleSystemRenderMode.Stretch;
             r.velocityScale = 0.028f;
@@ -2032,6 +2046,66 @@ namespace BorderCheck.EditorTools
             r.enabled = false;
             go.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
             return r;
+        }
+
+        /// <summary>
+        /// Splash mist on the wet road under each street lamp: soft standing puffs, lamp-coloured, drifting with the
+        /// wind. The weather shows them only in the rain after dark. Medium tier and up.
+        /// </summary>
+        private static ParticleSystem[] BuildGroundMist(Transform environment)
+        {
+            var lamps = environment.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "StreetLamps");
+            if (lamps == null) { Debug.LogWarning("[BorderCheck] No StreetLamps: no ground mist"); return new ParticleSystem[0]; }
+            var mat = Transparent("M_RainMist", "Universal Render Pipeline/Particles/Unlit", Color.white, RainLook.MistTexture());
+            var mists = new List<ParticleSystem>();
+            foreach (Transform lamp in lamps)
+            {
+                var light = lamp.GetComponentInChildren<Light>(true);
+                if (light == null) continue;
+                var go = new GameObject("RainMist");
+                go.transform.SetParent(lamp, true);
+                // Puffs stand 1.6 m tall with their centre at 0.82 m, so their clear foot sits just above the road.
+                go.transform.position = new Vector3(light.transform.position.x, 0.82f, light.transform.position.z);
+                var ps = go.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(4f, 6f);
+                main.startSpeed = 0f;
+                main.startSize = new ParticleSystem.MinMaxCurve(1.5f, 1.65f);
+                main.startRotation = 0f;
+                main.maxParticles = 30;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                // The lamp's colour; the weather sets the strength (alpha) from the weather and how dark it is.
+                var c = light.color;
+                main.startColor = new Color(c.r, c.g, c.b, 0.16f);
+                main.playOnAwake = false;
+                var emission = ps.emission;
+                emission.rateOverTime = 4f;
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Box;
+                shape.scale = new Vector3(3f, 0f, 3f);
+                var vel = ps.velocityOverLifetime;
+                vel.enabled = true;
+                vel.space = ParticleSystemSimulationSpace.World;
+                vel.x = new ParticleSystem.MinMaxCurve(-0.25f, -0.1f);
+                vel.y = new ParticleSystem.MinMaxCurve(0f, 0f);
+                vel.z = new ParticleSystem.MinMaxCurve(0.02f, 0.12f);
+                var colour = ps.colorOverLifetime;
+                colour.enabled = true;
+                var fade = new Gradient();
+                fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(1f, 0.65f), new GradientAlphaKey(0f, 1f) });
+                colour.color = fade;
+                var r = go.GetComponent<ParticleSystemRenderer>();
+                r.renderMode = ParticleSystemRenderMode.VerticalBillboard;
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                go.AddComponent<TierOptional>().MinimumTier = QualityTier.Medium;
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                mists.Add(ps);
+            }
+            Debug.Log($"[BorderCheck] Ground mist under {mists.Count} street lamps");
+            return mists.ToArray();
         }
 
         /// <summary>

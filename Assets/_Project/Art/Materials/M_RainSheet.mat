@@ -33,5 +33,6 @@ Material:
     - _Speed: 1.6
     m_Colors:
     - _Color: {r: 0.6, g: 0.65, b: 0.7, a: 1}
+    - _Wind: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

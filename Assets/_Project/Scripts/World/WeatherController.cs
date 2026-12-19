@@ -55,6 +55,24 @@ namespace BorderCheck.World
         [Tooltip("Ground rectangles (x0, z0, x1, z1) that never get ripples: the pit, ground under roofs.")]
         [SerializeField] private Vector4[] rippleExclusions;
 
+        [Header("Splash mist under the street lamps (Medium tier and up)")]
+        [Tooltip("Mist emitters on the road under the street lamps; their start colour is the lamp's, at full strength.")]
+        [SerializeField] private ParticleSystem[] groundMist;
+        [Tooltip("Strength of the mist after dark: drizzle, rain. Daylight fades it out (lamps light little by day).")]
+        [SerializeField] private Vector2 mistStrength = new Vector2(0.5f, 1f);
+
+        [Header("Wind")]
+        [Tooltip("Slant of the rain from vertical in degrees: in a lull, in a full gust.")]
+        [SerializeField] private Vector2 windSlant = new Vector2(5f, 12f);
+        [Tooltip("How fast the gusts come and go (noise cycles per second).")]
+        [SerializeField] private float gustRate = 0.11f;
+        [Tooltip("Ground-plane direction the wind blows the rain towards (x, z).")]
+        [SerializeField] private Vector2 windDirection = new Vector2(-0.92f, 0.38f);
+        [Tooltip("Share of the near drops that thin out in a lull (0 none): the rain comes in waves with the gusts.")]
+        [SerializeField] private float lullThinning = 0.3f;
+        [Tooltip("Fall speed of the near drops in m/s (min, max): their streak length follows it.")]
+        [SerializeField] private Vector2 fallSpeed = new Vector2(9f, 15f);
+
         [Header("Wet ground")]
         [Tooltip("Ground renderers (road, aprons, island) that get wet when it rains.")]
         [SerializeField] private Renderer[] wetGround;
@@ -63,6 +81,9 @@ namespace BorderCheck.World
         [SerializeField] private Material[] wetPairs;
         [Tooltip("Smoothness of the wet ground: drizzle, rain. Kept below mirror-like so the detail normals do not sparkle.")]
         [SerializeField] private Vector2 wetSmoothness = new Vector2(0.55f, 0.72f);
+        [Tooltip("Scale on the road's wet gloss map (puddles near a mirror, the rest satin): drizzle, rain. Used instead " +
+                 "of the constant smoothness by twins that carry a gloss map.")]
+        [SerializeField] private Vector2 wetGlossScale = new Vector2(0.85f, 1f);
         [Tooltip("Albedo multiplier of the wet ground (water darkens it): drizzle, rain.")]
         [SerializeField] private Vector2 wetDarken = new Vector2(0.82f, 0.68f);
         [Tooltip("Normal strength of the wet ground (water fills the fine grain): drizzle, rain.")]
@@ -75,9 +96,13 @@ namespace BorderCheck.World
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
+        private static readonly int WindId = Shader.PropertyToID("_Wind");
 
         private float _baseFogDensity;
         private float _rippleDebt;
+        private float _rainRate;
+        private Color[] _mistColours;
+        private float _windTime;
         private MaterialPropertyBlock _rainBlock;
         private Transform _camera;
         private bool _hasBaseFog;
@@ -144,7 +169,8 @@ namespace BorderCheck.World
                 var emission = rain.emission;
                 // Low-tier phones get about a third of the drops (DeviceQuality's particle cut would be undone here).
                 float tierScale = BorderCheck.Core.DeviceQuality.Current == BorderCheck.Core.QualityTier.Low ? 0.35f : 1f;
-                emission.rateOverTime = (weather == Weather.Rain ? rainRate : drizzleRate) * tierScale;
+                _rainRate = (weather == Weather.Rain ? rainRate : drizzleRate) * tierScale;
+                emission.rateOverTime = _rainRate;
                 if (weather == Weather.Dry)
                     rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 else if (!rain.isPlaying)
@@ -178,6 +204,7 @@ namespace BorderCheck.World
         public void Advance(Vector3 cameraPosition, float deltaTime)
         {
             if (followCamera != null) followCamera.position = new Vector3(cameraPosition.x, 0f, cameraPosition.z);
+            Vector3 wind = Gust(deltaTime);
 
             // Rain catches the sky's light: a pale grey-blue lifted towards the fog colour of the mood.
             Color fog = RenderSettings.fogColor;
@@ -188,6 +215,7 @@ namespace BorderCheck.World
                 if (sheet == null || !sheet.enabled || !sheet.gameObject.activeInHierarchy) continue;
                 sheet.GetPropertyBlock(_rainBlock);
                 _rainBlock.SetColor(ColorId, tint);
+                _rainBlock.SetVector(WindId, wind);
                 sheet.SetPropertyBlock(_rainBlock);
             }
 
@@ -204,6 +232,36 @@ namespace BorderCheck.World
                 ripples.Emit(emit, 1);
             }
             if (!Application.isPlaying) ripples.Simulate(deltaTime, true, false, false);
+        }
+
+        /// <summary>
+        /// Moves the gusts on by <paramref name="deltaTime"/> and slants the near drops with them; returns the
+        /// horizontal drift per metre of fall for the rain sheets. Between gusts the near drops thin out a little.
+        /// </summary>
+        private Vector3 Gust(float deltaTime)
+        {
+            _windTime += deltaTime;
+            float gust = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.75f, Mathf.PerlinNoise(_windTime * gustRate, 0.37f)));
+            float slant = Mathf.Tan(Mathf.Lerp(windSlant.x, windSlant.y, gust) * Mathf.Deg2Rad);
+            Vector2 dir = windDirection.sqrMagnitude > 0f ? windDirection.normalized : Vector2.left;
+            var wind = new Vector3(dir.x * slant, 0f, dir.y * slant);
+            if (rain != null)
+            {
+                // One direction for every drop and a random speed per drop (the speed modifier scales all three axes
+                // alike), so all streaks share the slant and differ only in length.
+                float mid = (fallSpeed.x + fallSpeed.y) * 0.5f;
+                var vel = rain.velocityOverLifetime;
+                vel.x = new ParticleSystem.MinMaxCurve(wind.x * mid);
+                vel.y = new ParticleSystem.MinMaxCurve(-mid);
+                vel.z = new ParticleSystem.MinMaxCurve(wind.z * mid);
+                vel.speedModifier = new ParticleSystem.MinMaxCurve(fallSpeed.x / mid, fallSpeed.y / mid);
+                if (_rainRate > 0f)
+                {
+                    var emission = rain.emission;
+                    emission.rateOverTime = _rainRate * Mathf.Lerp(1f - lullThinning, 1f, gust);
+                }
+            }
+            return wind;
         }
 
         /// <summary>
@@ -238,12 +296,34 @@ namespace BorderCheck.World
             float intensity = (weather == Weather.Rain ? sheetIntensity.y : sheetIntensity.x) * (1f - daylightThinning * daylight);
             SetSheet(rainSheet, wet, intensity);
             SetSheet(rainSheetMid, wet, intensity * midSheetShare);
+            SetMist(wet ? (weather == Weather.Rain ? mistStrength.y : mistStrength.x) * (1f - daylight) : 0f);
             if (ripples != null)
             {
                 if (wet && !ripples.isPlaying) ripples.Play(true);
                 if (!wet) ripples.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
             _rippleDebt = 0f;
+        }
+
+        /// <summary>Shows the splash mist at <paramref name="strength"/> (0 to 1) of its built colour, or clears it.</summary>
+        private void SetMist(float strength)
+        {
+            if (groundMist == null) return;
+            _mistColours ??= Array.ConvertAll(groundMist, m => m != null ? m.main.startColor.color : Color.clear);
+            for (int i = 0; i < groundMist.Length; i++)
+            {
+                var mist = groundMist[i];
+                if (mist == null) continue;
+                if (strength < 0.05f)
+                {
+                    mist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    continue;
+                }
+                var main = mist.main;
+                var c = _mistColours[i];
+                main.startColor = new Color(c.r, c.g, c.b, c.a * strength);
+                if (!mist.isPlaying) mist.Play(true);
+            }
         }
 
         private void SetSheet(Renderer sheet, bool wet, float intensity)
@@ -283,7 +363,8 @@ namespace BorderCheck.World
             int k = weather == Weather.Rain ? 1 : 0;
             foreach (var copy in WetCopies())
             {
-                copy.Value.SetFloat(SmoothnessId, wetSmoothness[k]);
+                bool glossMap = copy.Key.IsKeywordEnabled("_METALLICSPECGLOSSMAP");
+                copy.Value.SetFloat(SmoothnessId, glossMap ? wetGlossScale[k] : wetSmoothness[k]);
                 copy.Value.SetColor(BaseColorId, copy.Key.GetColor(BaseColorId) * new Color(wetDarken[k], wetDarken[k], wetDarken[k], 1f));
                 copy.Value.SetFloat(BumpScaleId, copy.Key.GetFloat(BumpScaleId) * wetNormal[k]);
                 copy.Value.SetFloat(DetailNormalScaleId, copy.Key.GetFloat(DetailNormalScaleId) * wetNormal[k]);

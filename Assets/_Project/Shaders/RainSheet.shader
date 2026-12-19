@@ -2,6 +2,8 @@
 // different speeds and scales. Additive, no depth write, so buildings closer than the cylinder hide it and the rain
 // reads as depth beyond them. One draw, about one layer of fill: far cheaper than big particle sheets.
 // Tint and strength come from WeatherController (the tint follows the mood's fog, so night rain is dim, not white).
+// The wind (_Wind.xz: horizontal metres a drop drifts per metre it falls) skews the streaks along the cylinder, so
+// the distant rain slants and drifts the same way as the near drops.
 Shader "BorderCheck/RainSheet"
 {
     Properties
@@ -10,6 +12,7 @@ Shader "BorderCheck/RainSheet"
         _Color ("Tint", Color) = (0.6, 0.65, 0.7, 1)
         _Intensity ("Intensity", Range(0, 1)) = 0
         _Speed ("Fall speed, sheet heights per second", Float) = 1.6
+        _Wind ("Wind drift per metre of fall (xz)", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -38,6 +41,7 @@ Shader "BorderCheck/RainSheet"
                 half4 _Color;
                 half _Intensity;
                 float _Speed;
+                float4 _Wind;
             CBUFFER_END
 
             struct Attributes
@@ -56,7 +60,13 @@ Shader "BorderCheck/RainSheet"
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-                output.uv = input.uv;
+                // Skew the texture round the cylinder by how far a drop drifts while falling to this height: uv.x runs
+                // 0 to 6 round a circumference of 2 pi R, uv.y 0 to 1 up a height of H.
+                float radius = length(float3(UNITY_MATRIX_M._m00, UNITY_MATRIX_M._m10, UNITY_MATRIX_M._m20));
+                float height = length(float3(UNITY_MATRIX_M._m01, UNITY_MATRIX_M._m11, UNITY_MATRIX_M._m21));
+                float2 tangent = normalize(float2(-input.positionOS.z, input.positionOS.x));
+                float drift = dot(_Wind.xz, tangent) * input.uv.y * height;
+                output.uv = float2(input.uv.x + drift * 6.0 / (6.2831853 * radius), input.uv.y);
                 return output;
             }
 

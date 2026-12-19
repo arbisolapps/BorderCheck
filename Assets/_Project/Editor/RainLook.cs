@@ -60,6 +60,26 @@ namespace BorderCheck.EditorTools
             return Write($"{TexRoot}/T_RainSheet.png", w, h, px, TextureWrapMode.Repeat);
         }
 
+        /// <summary>
+        /// A soft standing puff of splash mist: densest a little above its foot, fading out sideways and upwards, and
+        /// clear along the bottom edge so it never shows a line where it meets the ground.
+        /// </summary>
+        public static Texture2D MistTexture()
+        {
+            const int s = 64;
+            var px = new Color32[s * s];
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float across = (x + 0.5f) / s * 2f - 1f;
+                float up = (y + 0.5f) / s;
+                float width = Mathf.Exp(-across * across * 3f) * (1f - Mathf.SmoothStep(0.75f, 1f, Mathf.Abs(across)));
+                float height = Mathf.SmoothStep(0f, 1f, up / 0.18f) * Mathf.Pow(1f - up, 2.2f);
+                px[y * s + x] = new Color32(255, 255, 255, To8(width * height * 1.6f));
+            }
+            return Write($"{TexRoot}/T_RainMist.png", s, s, px, TextureWrapMode.Clamp);
+        }
+
         /// <summary>A thin soft ring for a raindrop's ripple, seen from above.</summary>
         public static Texture2D RingTexture()
         {
