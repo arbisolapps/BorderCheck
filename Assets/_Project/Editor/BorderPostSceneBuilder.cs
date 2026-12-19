@@ -991,8 +991,10 @@ namespace BorderCheck.EditorTools
             {
                 new Vector3(Apron.z - 0.4f, 0.02f, Apron.y + 0.5f),
                 new Vector3(Apron.z + 0.4f, 0.02f, Apron.w - 0.5f),
-                new Vector3(5.3f, 0.06f, PitMin.y - 0.5f),
-                new Vector3(8.4f, 0.06f, PitMin.y - 0.5f),
+                // Pit cones stand clear of every car's swept body on the pit paths and of the props round them (0.3 m or
+                // more, Tools/Dev/real_clear.py): beside the pit's west lip, and off the pit bay's east side.
+                new Vector3(5.2f, 0.06f, PitMin.y + 1.0f),
+                new Vector3(10.2f, 0.06f, PitMin.y - 0.6f),
                 new Vector3(5.0f, 0.06f, (PitMin.y + PitMax.y) * 0.5f),
             };
             for (int i = 0; i < coneSpots.Length; i++)
@@ -1819,7 +1821,9 @@ namespace BorderCheck.EditorTools
 
             var sign = new GameObject("Sign_Inspection").transform;
             sign.SetParent(bay);
-            sign.position = new Vector3(pc.x + 1.5f, 0f, PitMin.y - 1.3f);
+            // South of the cars' swing into the pit (a long van's corner came within 0.06 m of the old spot) and clear of
+            // the apron cone and the flag pole.
+            sign.position = new Vector3(pc.x + 1.9f, 0f, PitMin.y - 2.8f);
             Box("Post", sign, new Vector3(0f, 1.1f, 0.085f), new Vector3(0.07f, 2.2f, 0.07f), m.PaintedMetal);
             Box("Board", sign, new Vector3(0f, 2.0f, 0.03f), new Vector3(1.0f, 0.52f, 0.03f), m.PaintedMetal);
             Quad("Face", sign, new Vector3(0f, 2.0f, 0.01f), new Vector2(0.98f, 0.5f), 0f, m.SignInspection);
@@ -2163,13 +2167,11 @@ namespace BorderCheck.EditorTools
             qp.Enter = Path(parent, "Waypoints_Enter", new[] { ("P0_InspectionStop", new Vector3(LaneX, 0f, 0.3f)) });
             qp.LetIn = Path(parent, "Waypoints_LetIn", new[] { ("P0_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)) });
             Vector2 pit = (PitMin + PitMax) * 0.5f;
-            // To the pit and back: S-bends of two equal arcs, so a car leaves the stop and lines up over the pit, then
-            // leaves the pit and rejoins the lane before the exit barrier, without pivoting (radius ~4.4 m). The way in
-            // straightens 1.2 m short of the pit (radius ~3.9 m): VehiclePathMover keeps the rear axle on the path, so a
-            // short straight run-in is what lets the car stop square over the pit. Checked with Tools/Dev/drive_sim.py.
+            // To the pit: an S-bend of two equal arcs, so a car leaves the stop and lines up over the pit without
+            // pivoting. It straightens 1.2 m short of the pit (radius ~3.9 m): VehiclePathMover keeps the rear axle on
+            // the path, so a short straight run-in is what lets the car stop square over the pit. Checked with
+            // Tools/Dev/drive_sim.py and Tools/Dev/real_clear.py.
             float side = pit.x - LaneX, run = pit.y - 0.3f;
-            float turn = 2f * Mathf.Atan2(side, run) * Mathf.Rad2Deg;
-            float r = run / (2f * Mathf.Sin(turn * Mathf.Deg2Rad));
             const float runIn = 1.2f;
             float inTurn = 2f * Mathf.Atan2(side, run - runIn) * Mathf.Rad2Deg;
             float inR = (run - runIn) / (2f * Mathf.Sin(inTurn * Mathf.Deg2Rad));
@@ -2178,10 +2180,18 @@ namespace BorderCheck.EditorTools
             toPit.AddRange(ArcPoints("P_LineUp", pit.x - inR, pit.y - runIn, inR, -inTurn, 0f, 8, skipFirst: true));
             toPit.Add(("P_OverPit", new Vector3(pit.x, 0f, pit.y)));
             qp.Pit = Path(parent, "Waypoints_ToPit", toPit.ToArray());
-            float mergeZ = pit.y + run;
+            // Out of the pit: a tighter left bend, then a right bend 1.7 times wider (54 degrees each) that ends 0.6 m right
+            // of the lane line, past the exit barrier, and eases onto the lane. With the rear axle on the path the nose
+            // swings out to the left on a right-hand bend: an equal-arc S that rejoined the lane at the barrier put every
+            // car's front corner into the barrier's rest post. Clears every car by 0.33 m at 43 degrees of steering
+            // (Tools/Dev/real_clear.py, drive_sim.py).
+            const float exitTurn = 54f, exitRatio = 1.7f, exitX = LaneX + 0.6f;
+            float exitSum = (pit.x - exitX) / (1f - Mathf.Cos(exitTurn * Mathf.Deg2Rad));
+            float pullR = exitSum / (1f + exitRatio), mergeR = exitSum - pullR;
+            float mergeZ = pit.y + exitSum * Mathf.Sin(exitTurn * Mathf.Deg2Rad);
             var pitExit = new System.Collections.Generic.List<(string, Vector3)>();
-            pitExit.AddRange(ArcPoints("P_PullOut", pit.x - r, pit.y, r, 0f, turn, 6, skipFirst: true));
-            pitExit.AddRange(ArcPoints("P_Merge", LaneX + r, mergeZ, r, 180f + turn, 180f, 6, skipFirst: true));
+            pitExit.AddRange(ArcPoints("P_PullOut", pit.x - pullR, pit.y, pullR, 0f, exitTurn, 6, skipFirst: true));
+            pitExit.AddRange(ArcPoints("P_Merge", exitX + mergeR, mergeZ, mergeR, 180f + exitTurn, 180f, 6, skipFirst: true));
             pitExit.Add(("P_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)));
             qp.PitExit = Path(parent, "Waypoints_PitExit", pitExit.ToArray());
             qp.Depart = Path(parent, "Waypoints_Depart", new[] { ("P0_Despawn", new Vector3(LaneX, 0f, 95f)) });

@@ -57,6 +57,11 @@ def arc(cx, cz, r, a0, a1, n):
 LEG_X = 13.0
 # S-bend from the stop (x 2, z 0.3) to the pit (x 7, z 8.2): two arcs of radius R turning through T degrees each.
 PIT_T = math.degrees(2 * math.atan2(5.0, 7.9)); PIT_R = 7.9 / (2 * math.sin(math.radians(PIT_T)))
+# Pit exit: a left arc of radius EXIT_R1 and a right arc 1.7 times wider, 54 degrees each, ending at x 2.6 (0.6 m right of
+# the lane) at z EXIT_MZ, then onto the lane at (2, 19). As BorderPostSceneBuilder lays it out.
+EXIT_T = 54.0
+_EXIT_SUM = (7.0 - 2.6) / (1 - math.cos(math.radians(EXIT_T)))
+EXIT_R1 = _EXIT_SUM / 2.7; EXIT_R2 = _EXIT_SUM - EXIT_R1; EXIT_MZ = 8.2 + _EXIT_SUM * math.sin(math.radians(EXIT_T))
 SOUTH_LEG = [(LEG_X, 4.0), (LEG_X, -5.0)]  # ends at the impound gate; each bay has its own approach
 OBSTACLES = {  # x0, z0, x1, z1 (renderer bounds in the generated scene; re-measured 2026-12-19 after the yard layout fix)
     "Booth": (-5.35, -1.8, -2.35, 2.4), "Island": (-5.6, -4.1, 0.0, 4.7), "ColNW": (-5.63, 2.57, -5.07, 3.13), "Pit": (6.4, 6.05, 7.6, 10.35),
@@ -80,7 +85,7 @@ MOVED = {}
 PATHS = {  # name: (start, heading deg, waypoints)
     "Arrest(old)": ((2, 0.3), 0, [(2.5, 4.4), (5.2, 4.0), (8.4, 0.6), (6.7, -2.0), (8.09, -2.5)]),
     "ToPit": ((2, 0.3), 0, arc(2 + PIT_R, 0.3, PIT_R, 180, 180 - PIT_T, 6)[1:] + arc(7 - PIT_R, 8.2, PIT_R, -PIT_T, 0, 6)[1:]),
-    "PitExit": ((7.0, 8.2), 0, arc(7 - PIT_R, 8.2, PIT_R, 0, PIT_T, 6)[1:] + arc(2 + PIT_R, 16.1, PIT_R, 180 + PIT_T, 180, 6)[1:] + [(2, 19.0)]),
+    "PitExit": ((7.0, 8.2), 0, arc(7 - EXIT_R1, 8.2, EXIT_R1, 0, EXIT_T, 6)[1:] + arc(2.6 + EXIT_R2, EXIT_MZ, EXIT_R2, 180 + EXIT_T, 180, 6)[1:] + [(2, 19.0)]),
     "Arrest": ((2, 0.3), 0, [(2, 4.0)] + arc(7.5, 8.5, 5.5, 180, 0, 6) + SOUTH_LEG),
     "PitArrest": ((7, 8.2), 0, [(7, 9.5)] + arc(10.0, 11.0, 3.0, 180, 0, 4) + SOUTH_LEG),
     "Bay0": (SOUTH_LEG[-1], 120, [(22.8, -12.8)]),
