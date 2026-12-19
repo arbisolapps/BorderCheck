@@ -222,7 +222,7 @@ namespace BorderCheck.EditorTools
                 BuildContactShadow(root.transform, body);
                 BuildExhaustVapor(root.transform, body);
                 BuildDriverSilhouette(spec, root.transform, body, steering);
-                ApplyTierOptional(clone.transform);
+                ApplyTierOptional(clone.transform, root.transform.Find(SearchCovers.CabinSpotName) != null);
                 ApplyShadows(renderers, kinds);
 
                 BuildBodyCollider(root.transform, body);
@@ -892,19 +892,96 @@ namespace BorderCheck.EditorTools
             so.FindProperty("openLocalEulerOffset").vector3Value = Vector3.zero;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            // Leaning in at the rear door: the head just inside the glass line, about 0.7 m over the front edge of
-            // the cushion, looking steeply down across the seat, so the three places along it stack up the frame
-            // instead of hiding behind each other.
+            // Leaning in at the rear door: the head just inside the glass line, about 0.75 m over the cushion and
+            // looking steeply down across the seat. Door pillars and front seats sit differently in every car, so the
+            // eye is picked from a few spots by line of sight and framing.
             float sideX = body.min.x + 0.12f;
             var glass = FindDriverGlass(root, body);
             if (glass != null && TryBounds(glass, out var gb)) sideX = gb.min.x;
-            var eye = new Vector3(sideX + 0.18f, seat.y + 0.8f, seat.z + 0.05f);
-            Anchor(root, "CamAnchor_Cabin", eye, new Vector3(seat.x - 0.14f, seat.y, seat.z - 0.05f));
+            var aim = new Vector3(seat.x - 0.05f, seat.y, seat.z - 0.05f);
+            var eye = ChooseCabinEye(spec, root, seat, sideX, aim);
+            Anchor(root, "CamAnchor_Cabin", eye, aim);
             var stand = new GameObject("Hotspot_Cabin").transform;
             stand.SetParent(root, false);
             stand.position = new Vector3(body.min.x - 0.6f, 0f, seat.z);
             Debug.Log($"[BorderCheck] {spec.Name}: back seat at height {seat.y - body.min.y:F2} m, {steering.Value.z - seat.z:F2} m behind the wheel.");
         }
+
+        /// <summary>
+        /// Picks the back-seat eye: the first of a few spots along the rear door opening from which all three cover
+        /// tops are in clear sight (no body, pillar, seat or interior part in the way; the glass is ignored, as the
+        /// officer leans in past it) and sit inside the band of the frame clear of the HUD row and the action bar, on a
+        /// 20:9 phone at the close-up lens. Failing that, a middle spot, with a warning.
+        /// </summary>
+        private static Vector3 ChooseCabinEye(Spec spec, Transform root, Vector3 seat, float sideX, Vector3 aim)
+        {
+            var colliders = new List<MeshCollider>();
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                string n = mf.name.ToLowerInvariant();
+                if (n.Contains("glass") || n.Contains("windshield") || n.Contains("window")) continue;
+                var mc = mf.gameObject.AddComponent<MeshCollider>();
+                mc.sharedMesh = mf.sharedMesh;
+                colliders.Add(mc);
+            }
+            Physics.SyncTransforms();
+            var own = new HashSet<Collider>(colliders);
+            var camGo = new GameObject("CabinEyeProbe") { hideFlags = HideFlags.HideAndDontSave };
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = CloseUpFov;
+            cam.aspect = 20f / 9f;
+            cam.enabled = false;
+            // The three cover tops, as SearchCovers lays them along the bench (the marker's forward is car +x).
+            var tops = new[] { -1, 0, 1 }.Select(i => seat + new Vector3(i * CabinSpreadAlongBench, 0.12f, 0f)).ToArray();
+            // The fallback: a middle spot that framed every car well by eye in the 2026-12-19 shots.
+            var fallback = new Vector3(sideX + 0.1f, seat.y + 0.78f, seat.z + 0.2f);
+            try
+            {
+                foreach (float dz in new[] { 0.28f, 0.2f, 0.12f, 0.36f, 0.05f })
+                foreach (float dx in new[] { 0.06f, 0.12f, 0.18f, 0.24f, 0.3f })
+                foreach (float dy in new[] { 0.8f, 0.74f })
+                {
+                    var eye = new Vector3(sideX + dx, seat.y + dy, seat.z + dz);
+                    // A little room around the head, so the eye is never inside a part of the car.
+                    if (Physics.OverlapSphere(eye, 0.06f).Any(own.Contains)) continue;
+                    camGo.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(aim - eye, Vector3.up));
+                    int seen = 0;
+                    float worst = 1f;
+                    foreach (var t in tops)
+                    {
+                        var to = t - eye;
+                        // Only the car's own parts count (not the bay tap boxes or anything else in the scene), and
+                        // not the last few centimetres, where a lumpy cushion can rise to meet the cover.
+                        float reach = to.magnitude - 0.1f;
+                        if (!Physics.RaycastAll(eye, to, reach).Any(h => own.Contains(h.collider))) seen++;
+                        var v = cam.WorldToViewportPoint(t);
+                        // How far inside the safe band (y 0.2-0.82, x 0.1-0.9) the top sits; negative when outside.
+                        worst = Mathf.Min(worst, Mathf.Min(Mathf.Min(v.y - 0.2f, 0.82f - v.y), Mathf.Min(v.x - 0.1f, 0.9f - v.x)));
+                    }
+                    if (seen == tops.Length && worst >= 0f)
+                    {
+                        Debug.Log($"[BorderCheck] {spec.Name}: back-seat eye {dx:F2} in from the glass, {dz:F2} forward, {dy:F2} up; all three places in sight.");
+                        return eye;
+                    }
+                }
+                // The sight check can be fooled by a body shell that runs inside the door; a spot that sees only
+                // part of the seat is worse than the tried middle one.
+                Debug.LogWarning($"[BorderCheck] {spec.Name}: no back-seat eye passed the sight check; using the middle spot. Check its close-up shot.");
+                return fallback;
+            }
+            finally
+            {
+                Object.DestroyImmediate(camGo);
+                foreach (var c in colliders) Object.DestroyImmediate(c);
+            }
+        }
+
+        /// <summary>The close-up lens (the main camera's field of view).</summary>
+        private const float CloseUpFov = 55f;
+
+        /// <summary>SearchCovers.CabinSpread: spacing of the three back-seat places along the bench.</summary>
+        private const float CabinSpreadAlongBench = 0.38f;
 
         /// <summary>Half the span of the three back-seat covers along the bench (two 0.38 m gaps plus a package's half depth).</summary>
         private const float CabinHalfSpan = 0.38f + PackHalfZ * 1.2f;
@@ -1638,15 +1715,15 @@ namespace BorderCheck.EditorTools
             box.size = body.size;
         }
 
-        private static void ApplyTierOptional(Transform clone)
+        private static void ApplyTierOptional(Transform clone, bool interiorSearched)
         {
             foreach (var t in clone.GetComponentsInChildren<Transform>(true))
             {
                 if (t == clone) continue;
                 if (!IsLowPriorityName(t.name, false)) continue;
-                // The interior is searched (the back seat close-up), so it shows on every tier; the LOD group still
-                // drops it at a distance.
-                if (t.name.ToLowerInvariant().Contains("interior")) continue;
+                // A searched interior (the back seat close-up) shows on every tier; the LOD group still drops it at a
+                // distance. Cars without a back seat to search keep it optional.
+                if (interiorSearched && t.name.ToLowerInvariant().Contains("interior")) continue;
                 if (t.parent != null && t.parent.GetComponentInParent<TierOptional>() != null) continue;
                 if (t.GetComponentInChildren<Renderer>(true) == null) continue;
                 var opt = t.gameObject.AddComponent<TierOptional>();

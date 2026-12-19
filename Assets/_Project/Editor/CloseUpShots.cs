@@ -115,6 +115,7 @@ namespace BorderCheck.EditorTools
                     {
                         var a = car.transform.Find(anchor);
                         if (a != null) Snap($"{name}_{anchor.Substring(10).ToLowerInvariant()}", a);
+                        if (a != null && anchor == "CamAnchor_Cabin") LogFrame(name, cam, car.transform);
                     }
                     Object.DestroyImmediate(car);
                 }
@@ -240,6 +241,30 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>Lids up as the game opens them, a package in each bay, and the driver's glass wound down.</summary>
+        /// <summary>
+        /// Where the back-seat stand-ins fall in the frame (viewport 0-1, bottom to top), so a framing change can be
+        /// checked against the HUD row at the top and the action bar along the bottom.
+        /// </summary>
+        private static void LogFrame(string carName, Camera cam, Transform car)
+        {
+            var parts = new List<string>();
+            foreach (Transform t in car)
+            {
+                if (t.name != "CabinStandIn") continue;
+                var b = t.GetComponent<Renderer>().bounds;
+                float lo = 1f, hi = 0f, left = 1f, right = 0f;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var v = cam.WorldToViewportPoint(corner);
+                    lo = Mathf.Min(lo, v.y); hi = Mathf.Max(hi, v.y);
+                    left = Mathf.Min(left, v.x); right = Mathf.Max(right, v.x);
+                }
+                parts.Add($"y {lo:F2}-{hi:F2} x {left:F2}-{right:F2}");
+            }
+            Debug.Log($"[BorderCheck] {carName} back seat in frame: {string.Join(" | ", parts)}");
+        }
+
         private static void OpenEverything(GameObject car, GameObject[] props)
         {
             int i = 0;
@@ -259,6 +284,7 @@ namespace BorderCheck.EditorTools
                     foreach (var at in BorderCheck.Contraband.SearchCovers.Places(spot))
                     {
                         var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        c.name = "CabinStandIn";
                         Object.DestroyImmediate(c.GetComponent<Collider>());
                         c.transform.SetParent(car.transform, true);
                         c.transform.SetPositionAndRotation(at + spot.up * 0.08f, spot.rotation);

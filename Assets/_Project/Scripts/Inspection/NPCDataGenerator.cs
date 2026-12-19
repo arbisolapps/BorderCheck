@@ -83,7 +83,9 @@ namespace BorderCheck.Inspection
                 decree.hasBannedReason = true;
                 decree.bannedReason = BannableReasons[rng.Next(BannableReasons.Length)];
                 decree.rules.Add($"No entry for {ReasonText(decree.bannedReason).ToUpperInvariant()}.");
-                decree.rules.Add("Search bonnets and boots. Arrest anyone carrying contraband or named on the radio.");
+                decree.rules.Add(day >= CabinFromDay
+                    ? "Search bonnets, boots and back seats. Arrest anyone carrying contraband or named on the radio."
+                    : "Search bonnets and boots. Arrest anyone carrying contraband or named on the radio.");
             }
             if (day >= 3)
             {

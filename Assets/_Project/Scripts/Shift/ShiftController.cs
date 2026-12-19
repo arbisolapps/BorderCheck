@@ -279,7 +279,8 @@ namespace BorderCheck.Shift
             if (ForceSearchCar && !_forcedSearch && Decree.searchesAllowed && ids.Contains("Hood") && ids.Contains("Trunk"))
             {
                 _forcedSearch = true;
-                foreach (var id in ids)
+                // Bonnet and boot only: the back seat waits for its own day (NPCDataGenerator.CabinFromDay).
+                foreach (var id in new[] { "Hood", "Trunk" })
                     if (!t.contraband.Exists(c => c.stashId == id))
                         t.contraband.Add(new ContrabandEntry { type = id == "Hood" ? ContrabandType.Cash : ContrabandType.Alcohol, stashId = id });
                 t.violations |= Violation.Contraband;

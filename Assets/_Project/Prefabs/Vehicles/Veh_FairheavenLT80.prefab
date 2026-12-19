@@ -775,8 +775,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 754464051155691663}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.3238562, y: 0.67190874, z: -0.42276952, w: 0.51470554}
-  m_LocalPosition: {x: -0.54310817, y: 1.2674022, z: -0.74273676}
+  m_LocalRotation: {x: 0.20429122, y: 0.7897959, z: -0.3510417, w: 0.4596274}
+  m_LocalPosition: {x: -0.66310817, y: 1.2074021, z: -0.5127368}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1460,6 +1460,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1370511375889496924
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6937494205641964249}
+  m_Layer: 0
+  m_Name: PlateMount
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6937494205641964249
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370511375889496924}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.005689179, y: 0.9941227, z: 0.08552707, w: -0.066128075}
+  m_LocalPosition: {x: 0.59022874, y: 0.37652403, z: 2.266684}
+  m_LocalScale: {x: 0.30283743, y: 0.15626265, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6430102631927163845}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1478531389950408419
 GameObject:
   m_ObjectHideFlags: 0
@@ -8114,37 +8145,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &8121051878854253750
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 378069996884250617}
-  m_Layer: 0
-  m_Name: PlateMount
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &378069996884250617
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8121051878854253750}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.005689179, y: 0.9941227, z: 0.08552707, w: -0.066128075}
-  m_LocalPosition: {x: 0.59022874, y: 0.37652403, z: 2.266684}
-  m_LocalScale: {x: 0.30283743, y: 0.15626265, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 6430102631927163845}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8222300900425139384
 GameObject:
   m_ObjectHideFlags: 0
@@ -8755,7 +8755,7 @@ Transform:
   - {fileID: 4161642941643832963}
   - {fileID: 6700972047615405032}
   - {fileID: 5163788039938705352}
-  - {fileID: 378069996884250617}
+  - {fileID: 6937494205641964249}
   - {fileID: 1734324290875467351}
   - {fileID: 8998633020774827227}
   - {fileID: 7173275006168814506}

@@ -134,7 +134,10 @@ namespace BorderCheck.UI
             if (d.questioning) sb.Append("question the driver, ");
             sb.Append(d.permitsRequired ? "read the passport, card and permit, " : "read the papers, ");
             if (d.sealRequired) sb.Append("check the seal under the UV lamp, ");
-            sb.Append(d.searchesAllowed ? "search the bonnet and boot place by place (the UV torch shows smugglers' chalk), " : "check the plate on the car, ");
+            if (!d.searchesAllowed) sb.Append("check the plate on the car, ");
+            else if (d.day >= NPCDataGenerator.CabinFromDay)
+                sb.Append("search the bonnet, boot and back seat place by place (the UV torch shows smugglers' chalk), ");
+            else sb.Append("search the bonnet and boot place by place (the UV torch shows smugglers' chalk), ");
             sb.Append("then stamp your decision.");
             if (d.bulletins.Count > 0) sb.Append(" Listen to the radio for wanted smugglers.");
             sb.Append("</i></size>");
