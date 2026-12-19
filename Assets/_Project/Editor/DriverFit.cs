@@ -179,6 +179,8 @@ namespace BorderCheck.EditorTools
             if (clips == null || clips.Length == 0 || bone == null) return;
             clips[0].SampleAnimation(model, clips[0].length * 0.5f);
             model.transform.SetPositionAndRotation(model.transform.position, facing);
+            // The same leg bend DriverSeat applies over the animation at runtime.
+            if (animator.isHuman) DriverSeat.LegsForward(animator, facing);
             model.transform.position += head - bone.position;
         }
 

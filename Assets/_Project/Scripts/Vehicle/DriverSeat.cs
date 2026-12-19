@@ -25,6 +25,8 @@ namespace BorderCheck.Vehicle
         private GameObject _driver;
         private Animator _animator;
         private DriverLook _look;
+        private Renderer[] _renderers;
+        private bool _hiddenFromBelow;
         private bool _featured, _shown;
         /// <summary>Frames left to re-check the head height once the seated pose is really playing.</summary>
         private int _settle;
@@ -67,6 +69,15 @@ namespace BorderCheck.Vehicle
             {
                 var cam = Camera.main;
                 if (cam == null) return;
+                // From the inspection pit the camera is below the road. No car model has a sealed floor under every
+                // seat and footwell, so a seated body would show through the gaps; nobody looks at the driver from
+                // there, so the driver is simply not drawn while the camera is below the car.
+                bool below = cam.transform.position.y < transform.position.y;
+                if (below != _hiddenFromBelow)
+                {
+                    _hiddenFromBelow = below;
+                    if (_renderers != null) foreach (var r in _renderers) if (r != null) r.enabled = !below;
+                }
                 float distance = Vector3.Distance(cam.transform.position, transform.TransformPoint(headLocal));
                 bool talking = distance < LookDistance && (window == null || window.IsDown);
                 _look.Target = talking ? cam.transform.position : (Vector3?)null;
@@ -87,7 +98,9 @@ namespace BorderCheck.Vehicle
             _driver = Instantiate(model, transform);
             _driver.name = "Driver";
             DriverRoster.ApplyTint(_driver, tint);
-            foreach (var r in _driver.GetComponentsInChildren<Renderer>(true))
+            _renderers = _driver.GetComponentsInChildren<Renderer>(true);
+            _hiddenFromBelow = false;
+            foreach (var r in _renderers)
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             _animator = _driver.GetComponent<Animator>();
@@ -103,13 +116,48 @@ namespace BorderCheck.Vehicle
             _settle = 2;
         }
 
+        private Quaternion _bentShin;
+
         private void LateUpdate()
         {
+            if (_driver != null && _driver.activeSelf && _animator != null && _animator.isHuman)
+            {
+                // Only over a fresh animation pose: on a frame the animator did not write (paused), the bend would stack.
+                var shin = _animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                if (shin == null || shin.localRotation != _bentShin)
+                {
+                    LegsForward(_animator, transform.rotation);
+                    if (shin != null) _bentShin = shin.localRotation;
+                }
+            }
             // The first animated frames can differ from the pose sampled at spawn; nudge the head back onto its mark.
             if (_settle <= 0 || _driver == null || !_driver.activeSelf || _animator == null || !_animator.isHuman) return;
             _settle--;
             var bone = _animator.GetBoneTransform(HumanBodyBones.Head);
             if (bone != null) _driver.transform.position += transform.TransformPoint(headLocal) - bone.position;
+        }
+
+        /// <summary>Knee lift and shin swing (degrees) that turn the chair pose of the seated clip into a driving pose.</summary>
+        public const float ThighLift = 22f, ShinForward = 70f;
+
+        /// <summary>
+        /// The seated clip is a chair pose: thighs level, shins straight down. Seated by the head at a car's window,
+        /// those shins went through the floor (and on low cars below the road), which shows from the inspection pit.
+        /// Lifts the knees and swings the shins forward, about the car's side axis, after the animation has posed
+        /// the skeleton, so the feet reach for the pedals instead. Also used by the editor's seat fitting.
+        /// </summary>
+        public static void LegsForward(Animator animator, Quaternion carRotation)
+        {
+            var side = carRotation * Vector3.right;
+            Bend(animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg), side, -ThighLift);
+            Bend(animator.GetBoneTransform(HumanBodyBones.RightUpperLeg), side, -ThighLift);
+            Bend(animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg), side, -ShinForward);
+            Bend(animator.GetBoneTransform(HumanBodyBones.RightLowerLeg), side, -ShinForward);
+        }
+
+        private static void Bend(Transform bone, Vector3 axis, float degrees)
+        {
+            if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
         }
 
         /// <summary>
