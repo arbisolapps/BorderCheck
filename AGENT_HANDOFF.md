@@ -8,7 +8,7 @@
 
 ## Visual pass: progress (branch `visual-pass`, desktop)
 - **Owner decision (2026-12-19): GoldenHour is dry** (plan D3). Rain comes with Dusk and NightStorm.
-- **Owner rule (2026-12-19): most of the time there is no rain.** Dry is the normal look; rain is the exception. Judge every look change on the dry views first. Today the day rotation (`ShiftController.MoodFor`) is GoldenHour dry, Morning dry, Dusk drizzle, NightStorm rain, so half the days are still wet: waiting on the owner whether to cut that.
+- **Owner rule (2026-12-19): most of the time there is no rain.** Dry is the normal look; rain is the exception. Judge every look change on the dry views first. Today the day rotation (`ShiftController.MoodFor`) is GoldenHour dry, Morning dry, Dusk drizzle, NightStorm rain, so half the days are wet; the owner chose to keep Dusk's drizzle (2026-12-19), so the rotation stays as it is.
 - **Batch 0: done.** Commits `5528612` (plan docs), `856d686` (tools), plus the batch 0 notes commit.
   - **Checked:**
     - `BorderCheck/Dev/Export Prop Bounds` writes `Builds/prop_bounds.csv` (1076 rows) and `Builds/paths.csv` (113 waypoints).
