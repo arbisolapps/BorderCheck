@@ -55,6 +55,8 @@ Also in this decision: find the source of the warm close-up glare (torch off aga
 
 **D3. GoldenHour is dry (owner, 2026-12-19).** GoldenHour days are dry, so the sunny look shows in play; rain comes with Dusk and NightStorm. `-weather` still overrides, and D2 still applies to a forced wet GoldenHour.
 
+**D3a. Most of the time there is no rain (owner, 2026-12-19).** Dry is the game's normal look and rain the exception: dry views are the first measure of every look change, and wet-weather work must never cost the dry look.
+
 **D4. Far road.** First prove the cause: with the probe box widened to cover the whole road in a test build, the slab should go. Then fix it the cheaper way: far tiles get a lower wet smoothness (start at 0.45) or the probe box covers them. Pass line: `farroad_goldenhour_rain` shows no straight tonal edge across the road.
 
 **D5. A cloud layer.** One generated tileable cloud texture (1024, ASTC 6×6) on a dome above the tree line, two scrolling layers, unlit, one draw call, tinted and thickened per mood and by the overcast amount. The HDRI stays for ambient light. Lightning brightens it. All tiers get it (it replaces a blank sky, and one unlit dome is cheap); Low uses one layer.
