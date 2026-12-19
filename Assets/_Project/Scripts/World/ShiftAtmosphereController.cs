@@ -21,7 +21,8 @@ namespace BorderCheck.World
     /// The mood is the time of day only: the shift's weather is rolled separately (<c>ShiftController.WeatherFor</c>)
     /// and is dry most days. When it rains, Dusk drizzles and the other moods get steady rain (<see cref="WetWeatherFor"/>).
     /// Launch argument override: <c>-mood morning|goldenhour|dusk|nightstorm</c> (dry unless <c>-weather</c> is given too).
-    /// <c>-goldensun</c> shows the GoldenHour sun variant (visual pass D8) for pictures only; it is not approved.
+    /// GoldenHour has a low warm sun (visual pass D8, approved by the owner 2026-12-19); <c>-goldengrey</c> brings back
+    /// the earlier grey overcast GoldenHour for before-and-after pictures only.
     /// </summary>
     public class ShiftAtmosphereController : MonoBehaviour
     {
@@ -52,8 +53,8 @@ namespace BorderCheck.World
 
         public ShiftMood CurrentMood { get; private set; }
 
-        /// <summary>Launch switch for the GoldenHour sun variant (D8): pictures for the owner, never the default.</summary>
-        public const string GoldenSunSwitch = "-goldensun";
+        /// <summary>Launch switch for the earlier grey overcast GoldenHour (before D8): comparison pictures only.</summary>
+        public const string GoldenGreySwitch = "-goldengrey";
         public event Action<ShiftMood> MoodChanged;
 
         private Coroutine _lightningRoutine;
@@ -64,7 +65,7 @@ namespace BorderCheck.World
         private bool _listening;
         // Read in ApplyMood, never in a field initialiser: in the editor LaunchArgs reads SessionState, which Unity
         // refuses while a MonoBehaviour is being constructed.
-        private bool _goldenSunVariant;
+        private bool _warmGoldenSun;
 
         // The builder's lit-window albedo (BorderPostSceneBuilder.LitWindowMaterial), the dusk glow at which it is
         // reached, and a dark interior seen through glass by day.
@@ -108,7 +109,7 @@ namespace BorderCheck.World
         public void ApplyMood(ShiftMood mood, Weather shiftWeather = Weather.Dry, bool updateWeather = true)
         {
             CurrentMood = mood;
-            _goldenSunVariant = mood == ShiftMood.GoldenHour && LaunchArgs.Has(GoldenSunSwitch);
+            _warmGoldenSun = mood == ShiftMood.GoldenHour && !LaunchArgs.Has(GoldenGreySwitch);
 
             if (_lightningRoutine != null)
             {
@@ -118,10 +119,10 @@ namespace BorderCheck.World
 
             switch (mood)
             {
-                case ShiftMood.GoldenHour when _goldenSunVariant:
-                    // D8 variant, shown to the owner and not shipped: the sun 6 degrees lower and warmer, so shadows run
-                    // about twice as long, with a warm haze instead of the grey overcast. The approved values below stay
-                    // the default; this case is reached only with -goldensun.
+                case ShiftMood.GoldenHour when _warmGoldenSun:
+                    // D8, approved by the owner 2026-12-19: the sun 6 degrees lower than the grey look below and warmer,
+                    // so shadows run about twice as long, with a warm haze instead of the grey overcast. Starting values,
+                    // to be tuned on the Pixel.
                     ApplyLighting(
                         sunColor: Hex("#FFAE6B"),
                         sunIntensity: 2.3f,
@@ -137,7 +138,7 @@ namespace BorderCheck.World
                         nightVisualsOn: false,
                         windowEmissionScale: 0.3f
                     );
-                    Debug.Log("[BorderCheck] GoldenHour sun variant (D8, -goldensun): not the approved look");
+                    Debug.Log("[BorderCheck] GoldenHour: low warm sun (D8)");
                     break;
 
                 case ShiftMood.Morning:
@@ -161,6 +162,9 @@ namespace BorderCheck.World
                     break;
 
                 case ShiftMood.GoldenHour:
+                    // The grey overcast GoldenHour approved on 18 Dec, before D8. Reached only with -goldengrey, for
+                    // before-and-after pictures.
+                    Debug.Log("[BorderCheck] GoldenHour: grey look from before D8 (-goldengrey), comparison only");
                     ApplyLighting(
                         // Low warm sun under a grey sky: the warmth sits in the sunlit faces only. An orange sky tint
                         // turned the HDRI clouds into brown smoke and, through the ambient, tinted every surface.
@@ -266,10 +270,11 @@ namespace BorderCheck.World
         // Restrained, filmic grades on the Neutral tonemapper: saturation near neutral, a small black lift so
         // shadows never crush, cool shadows against warm practicals, and white balance doing the mood work instead of
         // saturation. All of it bakes into the colour-grading LUT, so it costs nothing per pixel on the phone.
-        private static Grade GradeFor(ShiftMood mood, bool goldenSunVariant) => mood switch
+        private static Grade GradeFor(ShiftMood mood, bool warmGoldenSun) => mood switch
         {
-            // D8 variant only (-goldensun): warmer white balance and a little more saturation for the low sun.
-            ShiftMood.GoldenHour when goldenSunVariant => new Grade(6f, 24f, -0.2f, 6f, 2f, Color.white,
+            // GoldenHour's low warm sun (D8): warmer white balance and a little more saturation. The plain GoldenHour
+            // grade below belongs to the grey look (-goldengrey).
+            ShiftMood.GoldenHour when warmGoldenSun => new Grade(6f, 24f, -0.2f, 6f, 2f, Color.white,
                 new Vector4(0.99f, 1f, 1.012f, 0.002f), new Vector4(1.02f, 1f, 0.98f, 0f)),
             ShiftMood.Morning => new Grade(-6f, 16f, -0.15f, -3f, 0f, new Color(1f, 0.975f, 0.94f),
                 new Vector4(1f, 1f, 1f, 0.0015f), new Vector4(1f, 1f, 1f, 0f)),
@@ -294,7 +299,7 @@ namespace BorderCheck.World
             var profile = _gradeVolume.profile;
             if (profile == null) return;
 
-            var g = GradeFor(mood, _goldenSunVariant);
+            var g = GradeFor(mood, _warmGoldenSun);
             if (profile.TryGet(out ColorAdjustments adjust))
             {
                 adjust.saturation.Override(g.Saturation);
@@ -431,7 +436,7 @@ namespace BorderCheck.World
             // The clouds close over in every mood when it is wet, Dusk and NightStorm included: only their light is
             // kept as approved, not their sky.
             if (cloudDome != null)
-                cloudDome.Apply(CurrentMood, weather != null ? WeatherController.OvercastFor(weather.Current) : 0f, _goldenSunVariant);
+                cloudDome.Apply(CurrentMood, weather != null ? WeatherController.OvercastFor(weather.Current) : 0f, _warmGoldenSun);
             DynamicGI.UpdateEnvironment();
         }
 

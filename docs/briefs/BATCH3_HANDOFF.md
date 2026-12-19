@@ -2,7 +2,7 @@
 
 Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. Plan: `docs/PLAN_VISUAL_PASS.md` (batch 3), brief: `docs/briefs/VISUAL_PASS_WORKER_HANDOFF.md` (batch 3).
 
-**Now:** D5, D6 and D8 written and committed, none compiled. Next: the fixer merges this branch after batch 2, compiles, runs the steps below on the Pixel, and the owner decides D8.
+**Now:** D5, D6 and D8 written and committed, none compiled. The owner took all three recommendations on 2026-12-19 (see "Owner decisions"): GoldenHour now has the low warm sun by default. Next: the fixer merges this branch after batch 2, compiles, runs the steps below on the Pixel, and tunes the warm GoldenHour against the grey one.
 
 **Written in write-only mode.** Batch 2 was being built in parallel in the main checkout, which held the only Unity editor and the Pixel. Nothing here has been compiled, imported or run in Unity. The cloud texture generator was run (Python only).
 
@@ -25,12 +25,14 @@ Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. 
    - `ReviewShots`: the `*_nopost` editor shots (stand-ins for Low tier) zero the SSAO intensity in memory around the two snaps and restore it.
    - The builder is not touched for D6.
 
-4. **GoldenHour sun variant (D8), not shipped.**
+4. **GoldenHour sun variant (D8), first built behind `-goldensun`.** Superseded by commit 7 below: it is now the default.
    - `ShiftAtmosphereController`: a `case ShiftMood.GoldenHour when _goldenSunVariant:` arm in front of the approved GoldenHour case, which is untouched and stays the default. Reached only with the launch switch **`-goldensun`** (`GoldenSunSwitch`), read in `ApplyMood`. Variant: sun `#FFAE6B` at 2.3, elevation 7 degrees instead of 13 (shadows about 1.9 times as long, same direction), shadow strength 0.85, sky exposure 0.66, warm sky tint (0.95, 0.88, 0.80), ambient 0.72, warm haze fog `#9A8E80` at 0.0078; lamps and windows as approved. Its own grade (`GradeFor(mood, goldenSunVariant)`: white balance +6, saturation +6) and its own clouds (`CloudDome.LookFor`: warm-lit, less cover, stronger sun glow). It logs `GoldenHour sun variant (D8, -goldensun): not the approved look`. Rain over it still dims the sun as in batch 1.
    - `Editor/GoldenSunVariantMenu.cs`: **BorderCheck/Dev/GoldenHour Sun Variant (D8, not approved)**, a tick that adds or removes `-goldensun` in this editor session's launch arguments, so Capture Review Shots, Capture Close-up Shots and Play mode show the variant. `BorderCheck/Dev/Autoplay In Editor` and `Stop Editor Autoplay` overwrite or erase those arguments, so tick it again after using them.
 
 5. **Review fixes.** `1a8748c`: the `*_nopost` AO swap now changes the profile the scene volume renders with (once the mood grade reads `Volume.profile`, in edit mode too, the volume ignores the asset). `8d6b262`: a mood or weather change ends a cloud flash that a stopped lightning routine would have left on.
 6. **`Tools/Dev/ao_fps.ps1`** (written, parse-checked, never run): the D6 frame-rate A/B on the fixed views, each launched with and without `-noao`, uncapped and dry; prints the median of the `FPS avg` lines per view and run, and the AO log line, and appends to `Builds/Device/ao_fps.txt`.
+
+7. **Owner decision D8: the warm GoldenHour is the default.** `ShiftAtmosphereController` now takes the low warm sun case whenever the mood is GoldenHour (day 1, `-mood goldenhour`, the review shots); `-goldengrey` (`GoldenGreySwitch`) brings back the grey look from 18 Dec, values unchanged, for before-and-after pictures only. `-goldensun` is gone. `CloudDome.Apply` and `LookFor` take `warmGoldenSun`. The editor tick is now **BorderCheck/Dev/GoldenHour Grey Look (before D8)** (`Editor/GoldenHourGreyLookMenu.cs`, renamed with its meta, same GUID). Logs: `GoldenHour: low warm sun (D8)` or `grey look from before D8 (-goldengrey)`. The warm values are still the untuned starting values from commit 4: nobody has seen them rendered.
 
 ## Not sure of (cannot compile here)
 
@@ -46,8 +48,8 @@ Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. 
 
 - Read in the package source and relied on: the SSAO override's public setters only set `.value` (so `SetAllOverridesTo(true)` is needed and is called); `Volume.profile` copies the shared profile on first read and the volume then renders from the copy (`profileRef`).
 - Used without reading their source: `TextureImporter.alphaSource = None` on an RGB PNG; `MotionVectorGenerationMode.ForceNoMotion` and `allowOcclusionWhenDynamic` on the dome renderer; `SerializedProperty.DeleteArrayElementAtIndex` on an object-reference array after nulling the element (the Remove menu); `VolumeProfile.Remove<T>` followed by `DestroyImmediate(component, true)` on the sub-asset; the `"Queue" = "Transparent-400"` tag form; a minimal two-line `.meta` (format and GUID only) for the new PNG, scripts and shader, which Unity should complete on import keeping the GUID.
-- `case ShiftMood.GoldenHour when _goldenSunVariant:` (a guarded case on an enum constant in a switch statement) ahead of the plain `case ShiftMood.GoldenHour:`.
-- `Menu.SetChecked` inside the validate function of `GoldenSunVariantMenu` (common Unity pattern, not used elsewhere in this project).
+- `case ShiftMood.GoldenHour when _warmGoldenSun:` (a guarded case on an enum constant in a switch statement) ahead of the plain `case ShiftMood.GoldenHour:`.
+- `Menu.SetChecked` inside the validate function of `GoldenHourGreyLookMenu` (common Unity pattern, not used elsewhere in this project).
 - A sun at 7 degrees with 36 m shadow distance may show the shadow-distance edge or acne on the apron; check the variant's `stop` and `yard` pictures.
 
 ## What the fixer must run and capture
@@ -73,14 +75,18 @@ Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. 
 - **Baselines the clouds change.** Every view with sky in it changes, dry ones included: the `lum.py` figures in `AGENT_HANDOFF.md` (GoldenHour lane luma 82 and so on), the `docs/scene/` reference pictures (D17), and batch 1's line that wet Dusk and NightStorm match `visual_before`. Compare those on crops of ground and buildings (no sky) and record new whole-frame figures as the new baseline. The editor `mood_*` shots will also differ in the sky.
 - **Heat:** a cold-start normal-tier `-autoplay -fps` run must reach `Thermal level 1` no sooner than batch 0's 172 s.
 - **Lightning:** one NightStorm rain view filmed for 30 s; the clouds flash with the sun.
-- **D8 pictures (do not ship):** today's look and the variant side by side in two folders:
-  - `fixed_views.ps1 -Out visual_goldenhour_variant\today -Serial <serial> -Views stop,farroad -Sets goldenhour_dry`
-  - `fixed_views.ps1 -Out visual_goldenhour_variant\variant -Serial <serial> -Views stop,farroad -Sets goldenhour_dry -Extra "-goldensun"`
-  - Editor: tick **BorderCheck/Dev/GoldenHour Sun Variant**, run Capture Review Shots, copy the GoldenHour shots into `Builds/Device/visual_goldenhour_variant/editor_variant/`, untick it and capture again for `editor_today/`.
-  - Logcat of the variant run must show `GoldenHour sun variant (D8, -goldensun)`. Then tell the owner the pictures are ready. Nothing to restore: the approved values were never changed.
+- **D8, the warm GoldenHour (now the default):** before and after side by side in two folders, all five views, dry and rain:
+  - `fixed_views.ps1 -Out visual_goldenhour_variant\grey -Serial <serial> -Sets goldenhour_dry,goldenhour_rain -Extra "-goldengrey"`
+  - `fixed_views.ps1 -Out visual_goldenhour_variant\warm -Serial <serial> -Sets goldenhour_dry,goldenhour_rain`
+  - Editor: run Capture Review Shots (warm), copy the GoldenHour shots into `Builds/Device/visual_goldenhour_variant/editor_warm/`; tick **BorderCheck/Dev/GoldenHour Grey Look (before D8)**, capture again for `editor_grey/`, untick it.
+  - Logcat: `GoldenHour: low warm sun (D8)` by default, `grey look from before D8` with `-goldengrey`.
+  - Tune the warm values (mood table, `GradeFor`, `CloudDome.LookFor`) on these. Check for a hard shadow-distance edge or shadow acne from the 7 degree sun on `stop` and `yard`; raise the sun a few degrees if so. Wet GoldenHour must still show no cast sun shadow (batch 1's pass line).
+  - Record new GoldenHour `lum.py` figures in `AGENT_HANDOFF.md` in place of luma 82 / saturation 0.17-0.18 / red-blue 1.05-1.06.
 
-## Questions for the owner
+## Owner decisions (2026-12-19: "ok do as you recommend")
 
-1. **Clouds on Low-tier phones.** The plan gives every tier the clouds (D5, one layer on Low); the standing rule puts every decoration behind `TierOptional`, which by default removes it on Low. I gave the dome `TierOptional` with its minimum set to Low, so it shows everywhere and can be raised to Medium in one place. **Recommendation:** keep it on Low (one cheap draw that replaces a blank sky) unless the Low budget run says otherwise.
-2. **GoldenHour sun (D8, from the plan).** Keep the grey overcast GoldenHour, or ship the low warm sun once the pictures are ready? **Recommendation (the planner's):** the warm sun, for GoldenHour only.
-3. **The sky in the approved pictures changes.** Clouds now cover part of every sky, so dry Morning, Dusk and NightStorm no longer match the sky in `docs/scene/scene_pass_2.jpg` and the `docs/scene/2026-12-19_*.jpg` set, and the wet Dusk and NightStorm skies close over (their light is unchanged). **Recommendation:** accept the new skies, judge them on the batch 3 pictures, and hold the ground and buildings to the old references; a flat sky was the fault F3 named.
+All three recommendations below were accepted. They win over the older notes.
+
+1. **Clouds on Low-tier phones.** The plan gives every tier the clouds (D5, one layer on Low); the standing rule puts every decoration behind `TierOptional`, which by default removes it on Low. I gave the dome `TierOptional` with its minimum set to Low, so it shows everywhere and can be raised to Medium in one place. **Decided:** keep it on Low (one cheap draw that replaces a blank sky) unless the Low budget run says otherwise.
+2. **GoldenHour sun (D8, from the plan).** Keep the grey overcast GoldenHour, or ship the low warm sun once the pictures are ready? **Decided:** the warm sun, for GoldenHour only. Built as the default in commit 7; the grey look stays reachable with `-goldengrey` for comparison and tuning.
+3. **The sky in the approved pictures changes.** Clouds now cover part of every sky, so dry Morning, Dusk and NightStorm no longer match the sky in `docs/scene/scene_pass_2.jpg` and the `docs/scene/2026-12-19_*.jpg` set, and the wet Dusk and NightStorm skies close over (their light is unchanged). **Decided:** accept the new skies, judge them on the batch 3 pictures, and hold the ground and buildings to the old references; a flat sky was the fault F3 named.

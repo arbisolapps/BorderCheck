@@ -42,7 +42,7 @@ namespace BorderCheck.World
         private MaterialPropertyBlock _block;
         private ShiftMood _mood = ShiftMood.GoldenHour;
         private float _overcast;
-        private bool _goldenSunVariant;
+        private bool _warmGoldenSun = true;
         private float _flash;
 
         /// <summary>One mood's clouds in a dry sky. Colours are gamma, like the mood table's.</summary>
@@ -61,13 +61,13 @@ namespace BorderCheck.World
         /// The dry clouds of each mood: starting values, to be tuned on the Pixel against the fixed views. Each mood keeps
         /// its clouds a little brighter than its sky at the zenith (night included), so the shapes read in every mood.
         /// </summary>
-        public static CloudLook LookFor(ShiftMood mood, bool goldenSunVariant) => mood switch
+        public static CloudLook LookFor(ShiftMood mood, bool warmGoldenSun) => mood switch
         {
             // Fair-weather morning: scattered white cloud with grey undersides.
             ShiftMood.Morning => new CloudLook(Hex("#EDEFF1"), Hex("#A3ACB7"), 0.42f, 0.0040f, 0.92f, 0.10f),
-            // GoldenHour variant (D8, not approved): low warm sun lighting broken cloud from the side.
-            ShiftMood.GoldenHour when goldenSunVariant => new CloudLook(Hex("#F0D3B4"), Hex("#8C7F78"), 0.46f, 0.0035f, 0.92f, 0.25f),
-            // Approved GoldenHour: a grey overcast day, more cloud, warmth only where the sun catches thin edges.
+            // GoldenHour (D8, approved 2026-12-19): a low warm sun lighting broken cloud from the side.
+            ShiftMood.GoldenHour when warmGoldenSun => new CloudLook(Hex("#F0D3B4"), Hex("#8C7F78"), 0.46f, 0.0035f, 0.92f, 0.25f),
+            // The grey GoldenHour from before D8 (-goldengrey): an overcast day, more cloud, warmth only on thin edges.
             ShiftMood.GoldenHour => new CloudLook(Hex("#C8C3BD"), Hex("#84817E"), 0.62f, 0.0035f, 0.90f, 0.14f),
             ShiftMood.Dusk => new CloudLook(Hex("#56688A"), Hex("#26324A"), 0.55f, 0.0045f, 0.85f, 0.08f),
             _ => new CloudLook(Hex("#35435B"), Hex("#121A27"), 0.60f, 0.0060f, 0.85f, 0.05f),
@@ -77,11 +77,11 @@ namespace BorderCheck.World
         /// Shows <paramref name="mood"/>'s clouds under <paramref name="overcast"/> (0 dry, 0.6 drizzle, 1 rain): wet
         /// weather closes the sky, darkens the clouds and moves them faster. Applies to all four moods.
         /// </summary>
-        public void Apply(ShiftMood mood, float overcast, bool goldenSunVariant)
+        public void Apply(ShiftMood mood, float overcast, bool warmGoldenSun)
         {
             _mood = mood;
             _overcast = Mathf.Clamp01(overcast);
-            _goldenSunVariant = goldenSunVariant;
+            _warmGoldenSun = warmGoldenSun;
             // A new mood or weather stops any lightning mid-flash (the sun is reset with it), so the flash ends here too.
             _flash = 0f;
             Push();
@@ -97,7 +97,7 @@ namespace BorderCheck.World
         private void Push()
         {
             if (dome == null) return;
-            var look = LookFor(_mood, _goldenSunVariant);
+            var look = LookFor(_mood, _warmGoldenSun);
             float cover = Mathf.Lerp(look.Cover, 1f, Mathf.Clamp01(_overcast / fullCoverAt));
             Color shade = look.Shade * (1f - overcastShadeCut * _overcast);
             shade.a = 1f;
