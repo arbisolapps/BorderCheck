@@ -261,6 +261,14 @@ namespace BorderCheck.Shift
                 InspectionTorch.Instance?.Set(TorchMode.Torch);
                 yield return new WaitForSeconds(MotionTokens.CameraBlend + 0.3f);
                 yield return Shot($"{part}_closed");
+                // Once per part, the same view with the torch off, so glare on wet paint can be told from the sun's.
+                if (!_taken.Contains($"{part}_closed_notorch") && InspectionTorch.Instance != null)
+                {
+                    InspectionTorch.Instance.Set(TorchMode.Off);
+                    yield return new WaitForSeconds(0.2f);
+                    yield return Shot($"{part}_closed_notorch");
+                    InspectionTorch.Instance.Set(TorchMode.Torch);
+                }
 
                 // Tap the lid, as a finger would, then look under the covers (the UV torch shows the marked one),
                 // then tap the package.
