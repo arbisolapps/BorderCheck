@@ -8,7 +8,10 @@
 
 ## Morning summary (2026-12-19, night run on the laptop)
 - **Pushed to `main`** (newest first):
-  - After the 06:20 reset: `2aa8240` back-seat search, then a ThermalGovernor editor fix.
+  - After the 06:20 reset:
+    - `2aa8240`: back-seat search.
+    - `fe5116e`: ThermalGovernor editor fix.
+    - `ee079ef`: back-seat framing, decree wording and tier gating.
   - `6e80d3e`, `0abe197`: follow-up fixes and reference pictures.
   - `e216171`: free-aim torch.
   - `9f00b18`: batch 3.
@@ -26,11 +29,15 @@
 - **Back-seat search, built (`2aa8240`).** It is framed from the rear door, since no car has a door mesh that opens.
   - Four cars have it: the Ukrainer, both Fairheavens and the Riverside. The vans and trucks have no rear seat.
   - A coat, a blanket and a string bag lie along the bench. A package can hide under one of them, from day 4.
-  - Close-up framing was checked in shots (`Builds/Shots/closeups/*_cabin.png`, not in the repo). The tap flow was never run.
-- **Editor autoplay stopped at the day 6 decree.** The cause is not confirmed; there are two candidates.
-  - Unity was in the background: it used about 0.4 s of CPU in 10 s, and play mode barely ticks without focus.
-  - The ThermalGovernor static initialiser threw in the editor, which broke every use of the governor. That bug is fixed in `fe5116e`, though that commit's message names it as the cause; the Pixel was not affected.
-  - Not rerun since the fix.
+  - The builder picks each car's eye by line of sight and framing. The Ukrainer fails that check and uses a fixed middle spot, which frames its seat cleanly.
+  - From day 4 the decree and briefing say "bonnets, boots and back seats".
+  - Checked:
+    - Close-up shots of all four cars: `docs/scene/2026-12-19_back_seat.jpg`.
+    - An editor autoplay of days 6 and 7: on day 7 a drugs package was found under the back-seat blanket and seized by a tap (`docs/scene/2026-12-19_back_seat_play.jpg`).
+  - The near cover sits partly under the hint and Back bar; its top is still tappable.
+- **Editor autoplay works again, unattended.** It had stalled at the decree because the ThermalGovernor static initialiser threw in the editor (fixed in `fe5116e`). After the fix it played days 6 and 7 in the background at 30-40 fps.
+  - It went 8 of 10 right; the two misses were its deliberate wrong calls.
+  - "Walk to the pit bay blocked after 14s" still shows; that issue was parked earlier.
 - **Waiting on the user:**
   - Pixel checks, listed in "Night run results".
   - Was the "far road" complaint the bare horizon? If not, what was it?
@@ -96,7 +103,7 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
   - Plan written: `docs/PLAN_SEARCH_GAMEPLAY.md`. It maps what exists against what is missing.
   - Built: free-aim torch. In a close-up, a drag swings the beam (`InspectionTorch.AimBy`), and chalk marks glow only inside the UV cone (`InspectionTorch.UvLights`).
   - Built: back-seat search (`2aa8240`). It runs through `VehiclePrefabs.BuildCabin`, `InspectionCameraPreset.Cabin` and the `Hotspot_Cabin` standing spot; the stash id is `Cabin`, from day 4.
-    - **Framing differs from plan decision 2:** the view is from the rear door, not the driver's window, because the driver's head blocks the back seat from there. The three things run along the bench, and the view looks steeply down on them.
+    - **Framing differs from plan decision 2:** the view is from the rear door, not the driver's window, because the driver's head blocks the back seat from there. The three things run along the bench, and the view looks steeply down on them. The eye is chosen per car by `ChooseCabinEye`.
     - **Covers differ from plan decision 2:** a coat, a blanket and a string bag lie on the seat, instead of a door card and a floor mat.
     - The interior meshes now show on the Low tier, because they are searched; the LOD group still drops them at a distance.
   - Still open from the plan: the spare wheel as a boot cover, and varied cargo per model.
@@ -406,7 +413,7 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
   - `desk_lamp_arm_01` was intentionally dropped (broken nested rig scale).
   - Unity `6000.7` may auto-add `com.unity.ai.*` packages to `Packages/manifest.json` — keep them removed before committing.
 - **Never `git checkout` the scene while Unity has it open.** Unity then shows a "modified externally" dialog, which blocks every command until someone presses Reload. To drop scene noise, rebuild it again instead, or close the scene first.
-- **The editor autoplay probably needs Unity focused.** With the editor in the background, play mode barely ticks, and `CommandFileRunner` skips commands during play. Use the Pixel for autoplay runs. To leave play mode from outside, use Edit > Play Mode > Play.
+- **Editor autoplay:** `BorderCheck/Dev/Autoplay In Editor` runs fine with Unity in the background. `CommandFileRunner` skips commands during play, so to leave play mode from outside, use Edit > Play Mode > Play. Shots go to `%USERPROFILE%/AppData/LocalLow/ArbiSol/BorderCheck`.
 - **2-PC Git Discipline (Desktop + Ryzen 5 7320U / 16 GB RAM Laptop):**
   - Always `git pull` before opening Unity; always commit `.meta` files together with assets; keep exact Unity `6000.7.0f1` on both machines.
 

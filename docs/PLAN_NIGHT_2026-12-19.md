@@ -64,6 +64,9 @@ Each batch is checked with shots and committed before the next starts.
 5. Morning summary at the top of `AGENT_HANDOFF.md` §0.
 
 ## Decided for you, not yet shown
+- Back seat: searched from the rear door, not the driver's window, because the driver's head is in the way there. A coat, a blanket and a string bag lie on the seat; there are no door cards or floor mats. Built on four of the seven cars; vans and trucks have no back seat.
+- Back-seat smuggling starts on day 4, and from then the decree says "bonnets, boots and back seats".
+- The interiors of the four searched cars now show on the Low tier too, so the seat can be searched there.
 - Window close-up exit: the view leaves the moment the car is released, with no delay added to the car (its pull-away covers about 0.2 m in the 0.38 s glide).
 - Far road: read as the bare horizon at both road ends and closed with spruce. The cause is not confirmed with you.
 - Pit view: you now stand under the car's rear third instead of at the end wall (`docs/scene/2026-12-19_pit_view.jpg`).
