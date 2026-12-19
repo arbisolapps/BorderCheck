@@ -32,6 +32,8 @@ namespace BorderCheck.World
         [SerializeField] private float[] nightLightBaseIntensities;
         [SerializeField] private GameObject[] nightOnlyVisuals;
         [SerializeField] private Material litWindowMaterial;
+        [Tooltip("The cloud layer over the skybox (D5); follows the mood and the weather.")]
+        [SerializeField] private CloudDome cloudDome;
 
         [Header("Default Mood")]
         [SerializeField] private ShiftMood defaultMood = ShiftMood.GoldenHour;
@@ -393,6 +395,10 @@ namespace BorderCheck.World
             }
             RenderSettings.ambientIntensity = _base.AmbientIntensity * (1f + overcastAmbientLift * overcast);
             if (overcast > 0f) Debug.Log($"[BorderCheck] Overcast {overcast:F1} over {CurrentMood}: sun x{1f - overcastSunCut * overcast:F2}, shadow x{1f - overcastShadowCut * overcast:F2}");
+            // The clouds close over in every mood when it is wet, Dusk and NightStorm included: only their light is
+            // kept as approved, not their sky.
+            if (cloudDome != null)
+                cloudDome.Apply(CurrentMood, weather != null ? WeatherController.OvercastFor(weather.Current) : 0f, goldenSunVariant: false);
             DynamicGI.UpdateEnvironment();
         }
 
@@ -429,14 +435,23 @@ namespace BorderCheck.World
                 Color origCol = keyLight.color;
                 keyLight.color = new Color(0.84f, 0.92f, 1f);
                 keyLight.intensity = 2.4f;
+                SetCloudFlash(2.2f);
                 yield return new WaitForSeconds(0.08f);
                 keyLight.intensity = origInt * 1.4f;
+                SetCloudFlash(0.6f);
                 yield return new WaitForSeconds(0.06f);
                 keyLight.intensity = 1.9f;
+                SetCloudFlash(1.6f);
                 yield return new WaitForSeconds(0.07f);
                 keyLight.color = origCol;
                 keyLight.intensity = origInt;
+                SetCloudFlash(0f);
             }
+        }
+
+        private void SetCloudFlash(float flash)
+        {
+            if (cloudDome != null) cloudDome.SetFlash(flash);
         }
 
         private static ShiftMood? ForcedMood()
