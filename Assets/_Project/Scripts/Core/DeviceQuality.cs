@@ -118,6 +118,9 @@ namespace BorderCheck.Core
 
             foreach (var optional in FindObjectsByType<TierOptional>(FindObjectsInactive.Include))
                 if (tier < optional.MinimumTier) optional.gameObject.SetActive(false);
+
+            // Ambient occlusion is High tier only (D6); the thermal governor turns it off again when the phone warms.
+            AmbientOcclusionSwitch.Refresh();
         }
     }
 }

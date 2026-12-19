@@ -7,7 +7,8 @@ namespace BorderCheck.Core
     /// <summary>
     /// Keeps the phone from heating up over a long shift. Every few seconds it reads Android's thermal status and
     /// thermal headroom (PowerManager, API 29/30) and steps the rendering cost down before the phone gets hot:
-    /// level 1 halves the frame rate, level 2 also lowers the render scale and shadow distance. It steps back up only
+    /// level 1 halves the frame rate and turns ambient occlusion off, level 2 also lowers the render scale and shadow
+    /// distance. It steps back up only
     /// after the phone has stayed cooler for a while, so it does not flicker between levels. Independently of heat,
     /// the frame rate also halves while a full-screen panel (papers, briefing, summary) covers the scene, where
     /// nothing moves. Added at runtime by <see cref="DeviceQuality"/>, which owns the tier's base settings.
@@ -187,6 +188,8 @@ namespace BorderCheck.Core
         private void Apply(int level, int status, float headroom)
         {
             Level = level;
+            // Ambient occlusion only at level 0 (D6): the first thing to go when the phone warms up.
+            AmbientOcclusionSwitch.Refresh();
             if (_urp != null)
             {
                 bool hot = level >= 2;
