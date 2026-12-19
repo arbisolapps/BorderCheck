@@ -55,7 +55,7 @@
     - Low tier (`-qualityTier low`, autoplay days 21-22): median 28.4 fps, p10 21.5; memory 610-636 MB PSS. **Both still just over their lines (29 fps, 625 MB)**, as in batch 1 (28.6, 646-665): not made worse. Note that autoplay plays the rolled moods, so `-mood nightstorm -weather rain` does not force the storm there; the Low storm figure needs a fixed-view run.
   - **Not checked:** the heat line (cold-start time to thermal level 1 against batch 0's 172 s); the lightning film; warm against grey GoldenHour side by side and new GoldenHour `lum.py` figures; the `*_nopost` editor shots; road probes reflecting the clouds.
 
-- **Next: batch 4 (rain quality, D14).** Owner, 2026-12-19: batches 2 and 3 merged into `main` locally (not pushed); go on with batch 4.
+- **Next: batch 4 (rain quality, D14), on the laptop.** Owner, 2026-12-19 evening: batches 2 and 3 merged into `main` and pushed (`main` and `visual-pass` are the same commit); the next batches continue on the other laptop. Start there with `git pull`, open Unity in Edit Mode, run `Tools/Dev/cycle.ps1 -NoShots` once (it rebuilds the scene and prefabs; their diffs are rebuild noise, never commit them).
 
 ## Visual pass (planned 2026-12-19 afternoon, desktop; nothing built yet)
 - **Now:** the owner asked for a visual pass before the next milestone: environment, lighting, weather and vehicle motion. Sound and progression wait for the next milestone.
