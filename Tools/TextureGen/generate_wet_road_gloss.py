@@ -2,7 +2,7 @@
 
 The road layouts (T_RoadMacro_A/B/C.png) keep their smoothness in alpha: dusty edges low, worn wheel tracks and
 sealed cracks higher, puddles near a mirror. In the rain the whole road is wet, so the wet twin of each road material
-needs more gloss everywhere, but it must keep the layout's pattern: the puddles go to a mirror, everything else to satin.
+needs more gloss everywhere, but it must keep the layout's pattern: the puddles go to a mirror, everything else to a wet sheen a little below it.
 
 For each layout this writes T_RoadMacro_<v>_WetGloss.png, a URP Lit metallic/smoothness map (R = metallic 0,
 A = remapped smoothness) at half the layout's size; the weather scales it by the material's smoothness value
@@ -23,8 +23,9 @@ def smoothstep(x, a, b):
 
 
 def wet_gloss(dry):
-    """Dry smoothness (0..1) to wet smoothness: satin 0.5-0.64 by how worn the surface is, puddles up to 0.95."""
-    satin = 0.5 + 0.14 * np.clip(dry / 0.72, 0.0, 1.0)
+    """Dry smoothness (0..1) to wet smoothness: 0.62-0.74 by how worn the surface is (the old constant 0.72 read
+    well as wet road under headlights), puddles up to 0.95."""
+    satin = 0.62 + 0.12 * np.clip(dry / 0.72, 0.0, 1.0)
     return satin + (0.95 - satin) * smoothstep(dry, 0.8, 0.93)
 
 
