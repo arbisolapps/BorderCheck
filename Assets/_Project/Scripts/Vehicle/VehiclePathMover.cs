@@ -92,6 +92,16 @@ namespace BorderCheck.Vehicle
         // over StartBlend.
         private Vector3 _startOffset;
         private float _startTurn;
+        // Lead-in: over the first _leadLength metres the rear axle runs on a curve that leaves from where it really is,
+        // along the car's real heading, and joins the path tangentially, so a car that starts a few degrees off its
+        // path steers onto it instead of turning on the spot. Used when the car is within LeadInMaxTurn of the path.
+        private bool _leadIn;
+        private float _leadLength;
+        private Vector3 _leadP0, _leadT0, _leadP1, _leadT1;
+        private const float LeadInMaxTurn = 60f;
+        // Near the end of a path that stops, a car pulls up beside the officer: it holds only for someone standing
+        // where its body will be (plus their own girth), not within the full officerRoom margin used on the way.
+        private const float HoldEndApproach = 1.5f, OfficerGirth = 0.25f;
         private float _steer, _steerTarget, _steerNeeded, _spin;
         private bool[] _frontWheel;
         private Quaternion[] _wheelRest;
@@ -185,10 +195,26 @@ namespace BorderCheck.Vehicle
             // Start from where the car really is: any gap to the path's own start pose eases away instead of jumping.
             _startOffset = Vector3.zero;
             _startTurn = 0f;
+            _leadIn = false;
             Vector3 carForward = _heading * Vector3.forward;
             PoseAt(0f, out Vector3 origin, out Quaternion heading, out _);
             _startOffset = Flat(transform.position) - origin;
             _startTurn = Vector3.SignedAngle(heading * Vector3.forward, carForward, Vector3.up);
+            if (Mathf.Abs(_startTurn) <= LeadInMaxTurn)
+            {
+                // Short paths end their lead-in at the end point, so the car still stops exactly on the waypoint.
+                _leadLength = Mathf.Min(StartBlend, _distance[_distance.Count - 1]);
+                if (_leadLength > 0.05f)
+                {
+                    _leadP0 = Flat(transform.position) + carForward * _rearAxleZ;
+                    _leadT0 = carForward * _leadLength;
+                    _leadP1 = PathPoint(_leadLength + _rearAxleZ);
+                    _leadT1 = Direction(_leadLength + _rearAxleZ) * _leadLength;
+                    _leadIn = true;
+                    _startOffset = Vector3.zero;
+                    _startTurn = 0f;
+                }
+            }
             IsMoving = true;
         }
 
@@ -363,18 +389,35 @@ namespace BorderCheck.Vehicle
         /// </summary>
         private void PoseAt(float s, out Vector3 origin, out Quaternion heading, out float curvature)
         {
-            float r = s + _rearAxleZ;
-            Vector3 rear = PathPoint(r);
-            Vector3 along = Direction(r);
+            Vector3 rear = RearTrack(s);
+            Vector3 along = RearDirection(s);
             heading = Quaternion.LookRotation(along, Vector3.up);
-            curvature = Vector3.SignedAngle(Direction(r - 0.5f), Direction(r + 0.5f), Vector3.up) * Mathf.Deg2Rad;
-            float blend = 1f - Mathf.SmoothStep(0f, 1f, s / StartBlend);
+            curvature = Vector3.SignedAngle(RearDirection(s - 0.5f), RearDirection(s + 0.5f), Vector3.up) * Mathf.Deg2Rad;
+            float blend = _leadIn ? 0f : 1f - Mathf.SmoothStep(0f, 1f, s / StartBlend);
             if (blend > 0f)
             {
                 heading = Quaternion.Euler(0f, _startTurn * blend, 0f) * heading;
                 curvature *= 1f - blend;
             }
             origin = rear - (heading * Vector3.forward) * _rearAxleZ + _startOffset * blend;
+        }
+
+        /// <summary>The rear axle's point when the car's origin is <paramref name="s"/> metres along: the lead-in curve
+        /// first, if there is one, then the path.</summary>
+        private Vector3 RearTrack(float s)
+        {
+            if (!_leadIn || s >= _leadLength) return PathPoint(s + _rearAxleZ);
+            if (s <= 0f) return _leadP0 + _leadT0.normalized * s;
+            // Cubic Hermite from the real rear axle (along the car's heading) to the path (along its direction).
+            float t = s / _leadLength, t2 = t * t, t3 = t2 * t;
+            return (2f * t3 - 3f * t2 + 1f) * _leadP0 + (t3 - 2f * t2 + t) * _leadT0
+                 + (-2f * t3 + 3f * t2) * _leadP1 + (t3 - t2) * _leadT1;
+        }
+
+        private Vector3 RearDirection(float s)
+        {
+            Vector3 d = RearTrack(s + 0.15f) - RearTrack(s - 0.15f);
+            return d.sqrMagnitude > 1e-8f ? d.normalized : _heading * Vector3.forward;
         }
 
         /// <summary>The path's direction at <paramref name="s"/>, over a short chord so sampling noise doesn't show.</summary>
@@ -436,8 +479,9 @@ namespace BorderCheck.Vehicle
                     float s = Mathf.Min(length, _travelled + d);
                     PoseAt(s, out Vector3 origin, out Quaternion heading, out _);
                     Vector3 local = Quaternion.Inverse(heading) * (p - origin);
-                    blocked = Mathf.Abs(local.x) < _halfWidth + officerRoom
-                              && local.z < _frontReach + officerRoom && local.z > _rearReach;
+                    float room = _stopAtEnd && length - s < HoldEndApproach ? OfficerGirth : officerRoom;
+                    blocked = Mathf.Abs(local.x) < _halfWidth + room
+                              && local.z < _frontReach + room && local.z > _rearReach;
                     if (s >= length) break;
                 }
             }
