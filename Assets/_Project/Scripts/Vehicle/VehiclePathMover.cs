@@ -425,15 +425,19 @@ namespace BorderCheck.Vehicle
             if (Officer != null && Officer.gameObject.activeInHierarchy)
             {
                 Vector3 p = Flat(Officer.position);
+                // Only the corridor ahead of the nose counts: an officer beside the door or behind the boot (talking
+                // to the driver, watching the car go) never stops it, as a driver would simply pull away.
+                PoseAt(_travelled, out Vector3 nowOrigin, out Quaternion nowHeading, out _);
+                bool ahead = (Quaternion.Inverse(nowHeading) * (p - nowOrigin)).z > _frontReach;
                 float reach = CurrentSpeed * CurrentSpeed / (2f * braking) + lookAhead;
                 float length = _distance[_distance.Count - 1];
-                for (float d = 0f; d <= reach + 0.01f && !blocked; d += 0.5f)
+                for (float d = 0.5f; ahead && d <= reach + 0.01f && !blocked; d += 0.5f)
                 {
                     float s = Mathf.Min(length, _travelled + d);
                     PoseAt(s, out Vector3 origin, out Quaternion heading, out _);
                     Vector3 local = Quaternion.Inverse(heading) * (p - origin);
                     blocked = Mathf.Abs(local.x) < _halfWidth + officerRoom
-                              && local.z < _frontReach + officerRoom && local.z > _rearReach - officerRoom;
+                              && local.z < _frontReach + officerRoom && local.z > _rearReach;
                     if (s >= length) break;
                 }
             }
