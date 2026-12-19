@@ -2,7 +2,7 @@
 
 Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. Plan: `docs/PLAN_VISUAL_PASS.md` (batch 3), brief: `docs/briefs/VISUAL_PASS_WORKER_HANDOFF.md` (batch 3).
 
-**Now:** D5 and D6 written; next the D8 GoldenHour sun variant.
+**Now:** D5, D6 and D8 written and committed, none compiled. Next: the fixer merges this branch after batch 2, compiles, runs the steps below on the Pixel, and the owner decides D8.
 
 **Written in write-only mode.** Batch 2 was being built in parallel in the main checkout, which held the only Unity editor and the Pixel. Nothing here has been compiled, imported or run in Unity. The cloud texture generator was run (Python only).
 
@@ -25,6 +25,10 @@ Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. 
    - `ReviewShots`: the `*_nopost` editor shots (stand-ins for Low tier) zero the SSAO intensity in memory around the two snaps and restore it.
    - The builder is not touched for D6.
 
+4. **GoldenHour sun variant (D8), not shipped.**
+   - `ShiftAtmosphereController`: a `case ShiftMood.GoldenHour when _goldenSunVariant:` arm in front of the approved GoldenHour case, which is untouched and stays the default. Reached only with the launch switch **`-goldensun`** (`GoldenSunSwitch`), read in `ApplyMood`. Variant: sun `#FFAE6B` at 2.3, elevation 7 degrees instead of 13 (shadows about 1.9 times as long, same direction), shadow strength 0.85, sky exposure 0.66, warm sky tint (0.95, 0.88, 0.80), ambient 0.72, warm haze fog `#9A8E80` at 0.0078; lamps and windows as approved. Its own grade (`GradeFor(mood, goldenSunVariant)`: white balance +6, saturation +6) and its own clouds (`CloudDome.LookFor`: warm-lit, less cover, stronger sun glow). It logs `GoldenHour sun variant (D8, -goldensun): not the approved look`. Rain over it still dims the sun as in batch 1.
+   - `Editor/GoldenSunVariantMenu.cs`: **BorderCheck/Dev/GoldenHour Sun Variant (D8, not approved)**, a tick that adds or removes `-goldensun` in this editor session's launch arguments, so Capture Review Shots, Capture Close-up Shots and Play mode show the variant. `BorderCheck/Dev/Autoplay In Editor` and `Stop Editor Autoplay` overwrite or erase those arguments, so tick it again after using them.
+
 ## Not sure of (cannot compile here)
 
 - `MaterialPropertyBlock.SetColor` converting gamma colours to linear in a linear project (the rain-sheet tint already relies on it). If the clouds look washed out, that is the first suspect.
@@ -37,6 +41,40 @@ Branch `claude/visual-pass-batch3-841365`, cut from `visual-pass` at `6e4f126`. 
 - With the native render pass on (`m_UseNativeRenderPass: 1`), SSAO after opaque breaks pass merging and needs the depth texture copied. That is the expected cost to measure, not a fault.
 - `UNITY_BRANCH` on a uniform float (`_LayerTwo`) compiling to a real branch on GLES3 and Vulkan; at worst both samples run on Low.
 
+- `case ShiftMood.GoldenHour when _goldenSunVariant:` (a guarded case on an enum constant in a switch statement) ahead of the plain `case ShiftMood.GoldenHour:`.
+- `Menu.SetChecked` inside the validate function of `GoldenSunVariantMenu` (common Unity pattern, not used elsewhere in this project).
+- A sun at 7 degrees with 36 m shadow distance may show the shadow-distance edge or acne on the apron; check the variant's `stop` and `yard` pictures.
+
 ## What the fixer must run and capture
 
+**Setup (desktop, Unity in Edit Mode).**
+1. Merge this branch after batch 2. The only shared file line is the `SkyDome.Build(...)` call after `BuildShiftAtmosphere` in `BorderPostSceneBuilder.Build`. `ShiftAtmosphereController`, `DeviceQuality`, `ThermalGovernor` and `ReviewShots` changed here only.
+2. Compile: `Tools/Dev/cycle.ps1 -NoShots` and check that `Assembly-CSharp.dll` and `Assembly-CSharp-Editor.dll` were rewritten (`quick_compile.py` does not work on the desktop). Fix forward against the "Not sure of" list.
+3. Run **BorderCheck/Setup Ambient Occlusion (SSAO, High tier)** once (`Tools/Dev/editor_cmd.ps1 -Commands "BorderCheck/Setup Ambient Occlusion (SSAO, High tier)" -Done "Ambient occlusion set up"`), then rebuild with shots: `Tools/Dev/cycle.ps1`.
+4. Commit, by name: `Assets/Settings/Mobile_Renderer.asset` and `Assets/_Project/Settings/BorderPost_Volume.asset` (the D6 settings, not rebuild noise), the new `Art/Materials/M_CloudDome.mat`, `Art/Meshes/M_SkyDome.asset` and their `.meta`, and the rewritten `Art/Sky/T_CloudDeck.png.meta` (this branch has a minimal meta with a fixed GUID; Unity fills in the importer settings). As always, not the TMP fonts, `QualitySettings.asset`, `UnityConnectSettings.asset`, vehicle prefabs or `BorderPost.unity`.
+
+**Editor checks.**
+- `Builds/Shots/mood_01..04_*`: cloud shape in all four moods, with no seam or hard line at the horizon and no cloud showing in front of trees, hills or buildings. Dry views first (D3a).
+- `mood_*_rain_lane`: the sky fully covered (NightStorm rain; Dusk drizzle closes it too).
+- `mood_03_dusk_*_nopost`, `mood_04_night_storm_*_nopost`: still read, and without AO.
+- Tune `CloudDome.LookFor` (colours, cover, speed) here first; the table is starting values chosen without a render.
+
+**Phone (Pixel 7, `BorderCheck/Build Android APK`).** Pass lines are D16 and batch 3's.
+- **Ambient occlusion fps (D6):** cool phone (thermal status 0), dry, normal tier, uncapped, the five fixed views, once with AO and once with `-noao`, same build, same sitting. Normal fixed-view pictures will not show AO: the phone reaches thermal level 1 between launches, which now turns AO off. Pass `-uncapped` for every AO picture or figure. Pictures: `Tools/Dev/fixed_views.ps1 -Out visual_after_batch3_ao -Serial <serial> -Sets morning_dry,goldenhour_dry -Extra "-uncapped"` and `-Out visual_after_batch3_noao ... -Extra "-uncapped -noao"`. Frame rate the way batch 1 measured its 59.9. Pass: 55 fps or more with AO. If not, run **BorderCheck/Remove Ambient Occlusion (SSAO)**, rebuild and write it down here and in `AGENT_HANDOFF.md`. The plan also drops it if it costs more than 5 fps.
+- Logcat must show `Ambient occlusion on (tier High, thermal level 0)` with `-uncapped`, and `off` on `-qualityTier medium` and `-qualityTier low`.
+- **Full fixed-view set after batch 3:** `fixed_views.ps1 -Out visual_after_batch3 -Serial <serial>` (all moods and weathers). The sky shows cloud shape in all four moods and is fully covered in every rain set. The wet Dusk and NightStorm skies will differ from `visual_before` on purpose (clouds close over); their ground and light must still match.
+- **Low tier (D16):** `Tools/Dev/pixel_autoplay.ps1 -Serial <serial> -Extra "-mood nightstorm -weather rain -qualityTier low"`: median 29 fps or more, memory not above 625 MB (batch 1 already measured 646-665 MB on a warm phone; measure on a cool phone and compare with a `-noao` run if it is over). Logcat: `Ambient occlusion off (tier Low ...)`. The dome is one layer on Low and its texture about 0.15 MB at Low's half-resolution mips.
+- **Normal tier memory** not above 770 MB, **APK** not above 120 MB (was 113.8 MB), autoplay ends `[AutoPlay] done` with no exceptions.
+- **Heat:** a cold-start normal-tier `-autoplay -fps` run must reach `Thermal level 1` no sooner than batch 0's 172 s.
+- **Lightning:** one NightStorm rain view filmed for 30 s; the clouds flash with the sun.
+- **D8 pictures (do not ship):** today's look and the variant side by side in two folders:
+  - `fixed_views.ps1 -Out visual_goldenhour_variant\today -Serial <serial> -Views stop,farroad -Sets goldenhour_dry`
+  - `fixed_views.ps1 -Out visual_goldenhour_variant\variant -Serial <serial> -Views stop,farroad -Sets goldenhour_dry -Extra "-goldensun"`
+  - Editor: tick **BorderCheck/Dev/GoldenHour Sun Variant**, run Capture Review Shots, copy the GoldenHour shots into `Builds/Device/visual_goldenhour_variant/editor_variant/`, untick it and capture again for `editor_today/`.
+  - Logcat of the variant run must show `GoldenHour sun variant (D8, -goldensun)`. Then tell the owner the pictures are ready. Nothing to restore: the approved values were never changed.
+
 ## Questions for the owner
+
+1. **Clouds on Low-tier phones.** The plan gives every tier the clouds (D5, one layer on Low); the standing rule puts every decoration behind `TierOptional`, which by default removes it on Low. I gave the dome `TierOptional` with its minimum set to Low, so it shows everywhere and can be raised to Medium in one place. **Recommendation:** keep it on Low (one cheap draw that replaces a blank sky) unless the Low budget run says otherwise.
+2. **GoldenHour sun (D8, from the plan).** Keep the grey overcast GoldenHour, or ship the low warm sun once the pictures are ready? **Recommendation (the planner's):** the warm sun, for GoldenHour only.
+3. **Wet Dusk and NightStorm skies.** Their light was approved with their own drizzle and rain and is unchanged, but their sky now closes over with cloud in the wet. **Recommendation:** keep it; an open sky in the rain was the fault F3 named.
