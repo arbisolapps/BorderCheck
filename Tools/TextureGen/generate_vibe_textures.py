@@ -707,17 +707,24 @@ def notice_calendar():
     d = ImageDraw.Draw(im)
     ink = (64, 60, 56)
     d.rectangle([0, 0, w, 54], fill=(58, 72, 96))
-    d.text((w / 2, 28), "1992", font=font(46), fill=(224, 218, 196), anchor="mm")
-    d.text((w / 2, 72), "JANUARY", font=font(19, b"SemiBold Condensed"), fill=ink, anchor="mm")
+    # March 1993 (the game date). Invented month and weekday words, with the English month and year beneath.
+    d.text((w / 2, 28), "1993", font=font(46), fill=(224, 218, 196), anchor="mm")
+    d.text((w / 2, 68), "MARVEN", font=font(19, b"SemiBold Condensed"), fill=ink, anchor="mm")
+    d.text((w / 2, 86), "MARCH 1993", font=font(11, b"Condensed"), fill=(110, 104, 98), anchor="mm")
     cw, ch = 30, 27
-    x0, y0 = 10, 88
-    for i, dn in enumerate(("MO", "TU", "WE", "TH", "FR", "SA", "SU")):
-        d.text((x0 + i * cw + cw / 2, y0), dn, font=font(12, b"Condensed"), fill=(138, 36, 30) if i > 4 else ink, anchor="mm")
+    x0, y0 = 10, 104
+    for i, dn in enumerate(("PEL", "DOV", "STR", "KAN", "VUS", "ZOR", "NIM")):
+        d.text((x0 + i * cw + cw / 2, y0), dn, font=font(11, b"Condensed"), fill=(138, 36, 30) if i > 4 else ink, anchor="mm")
     for day in range(1, 32):
-        idx = day + 1                                   # 1 January 1992 was a Wednesday
+        idx = day - 1                                   # 1 March 1993 was a Monday
         r, c = idx // 7, idx % 7
         d.text((x0 + c * cw + cw / 2, y0 + 20 + r * ch), str(day), font=font(16, b"Condensed"), fill=(138, 36, 30) if c > 4 else ink, anchor="mm")
-    d.ellipse([x0 + 3 * cw + 2, y0 + 20 + 2 * ch - 12, x0 + 3 * cw + cw - 2, y0 + 20 + 2 * ch + 12], outline=(138, 36, 30), width=2)
+    # the 16th (a Tuesday) circled in red pen: two slightly uneven loops
+    r16, c16 = 15 // 7, 15 % 7
+    cx, cy = x0 + c16 * cw + cw / 2, y0 + 20 + r16 * ch
+    pen = (190, 28, 22)
+    d.ellipse([cx - 14, cy - 12, cx + 14, cy + 12], outline=pen, width=2)
+    d.ellipse([cx - 12, cy - 13, cx + 15, cy + 11], outline=pen, width=2)
     return im
 
 

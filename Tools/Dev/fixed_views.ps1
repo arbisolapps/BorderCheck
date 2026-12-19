@@ -10,7 +10,7 @@ if (-not $Serial) { Write-Error "Pass -Serial: several phones may be attached.";
 $allViews = [ordered]@{
     farroad = "0,1.7,-4,0,1.2,-60"            # down the inbound road from the entry barrier
     stop    = "4.5,1.7,5,1.5,0,-1"            # the lane: officer's side of a car at the inspection stop
-    desk    = "-3.55,1.65,-0.15,2.3,1.2,1.4"  # the booth desk view (PostOverview anchor)
+    desk    = "-3.85,1.45,0.3,-2.65,1.15,0.3" # the booth desk view (PostOverview anchor; batch 5 moved it, was -3.55,1.65,-0.15 to 2.3,1.2,1.4)
     yard    = "12,1.7,6,20,0.8,-8"            # the east yard toward the search hangar and impound
     pit     = "10.6,1.7,11.8,6.8,0.4,6.5"     # beside the pit bay: cones, sign, pit
 }

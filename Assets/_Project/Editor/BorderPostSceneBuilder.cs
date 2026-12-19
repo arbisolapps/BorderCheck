@@ -131,6 +131,8 @@ namespace BorderCheck.EditorTools
             BuildCompound(environment.transform, mats);
             BuildGuardPost(environment.transform, mats);
             BuildWearAndClutter(environment.transform, mats);
+            // The entry lever's visible box and handle, a metre ahead of the Hotspot_EntryLever stand-point (which stays put).
+            BuildEntryLeverBox(environment.transform, mats, new Vector3(4.15f, 0f, EntryZ + 1.1f));
             EnvironmentDetail.Apply(environment.transform, new[] { mats.Concrete, mats.ConcreteDark, mats.Plaster, mats.PaintedMetal, mats.Rust, mats.Corrugated, mats.Wood });
             var qp = BuildPathsAndCamera(paths.transform);
 
@@ -1518,6 +1520,7 @@ namespace BorderCheck.EditorTools
             Box("BarrierSwitch_Base", booth, new Vector3(0.68f, desk + 0.025f, 0.52f), new Vector3(0.24f, 0.05f, 0.24f), m.Hazard, castShadows: false);
             Box("BarrierSwitch_Box", booth, new Vector3(0.68f, desk + 0.075f, 0.52f), new Vector3(0.16f, 0.07f, 0.16f), m.ConcreteDark, castShadows: false);
             Cylinder("BarrierSwitch_Btn", booth, new Vector3(0.68f, desk + 0.13f, 0.52f), new Vector3(0.08f, 0.03f, 0.08f), m.ButtonRedGlow);
+            BuildDeskDressing(booth, m, desk);
 
             // Roof metal fascia trim so the booth slab has a crisp finished edge up close.
             Box("Roof_Fascia_E", booth, new Vector3((w + 0.9f) * 0.5f, top + 0.18f, 0f), new Vector3(0.04f, 0.38f, d + 0.94f), m.Rust, castShadows: false);
@@ -1536,6 +1539,87 @@ namespace BorderCheck.EditorTools
             lamp.range = 2.4f;
             lamp.shadows = LightShadows.None;
             lamp.renderMode = LightRenderMode.ForcePixel;
+        }
+
+        /// <summary>
+        /// Things on the officer's desk, in booth-local space: a closed-then-open ledger, an ink pad with its rubber stamp,
+        /// and a tin desk lamp. All of it sits at the radio/binocular end and the far (window) side so the barrier switch
+        /// and the walk to it stay clear. No colliders, no shadows: it is seen only from the desk view.
+        /// </summary>
+        private static void BuildDeskDressing(Transform booth, Mats m, float desk)
+        {
+            var paper = Flat("M_Desk_Paper", Hex("#CBBF9C"), 0.1f);
+            var cover = Flat("M_Desk_LedgerCover", Hex("#3A2A22"), 0.25f);
+            var ink = Flat("M_Desk_InkPad", Hex("#1E2233"), 0.55f);
+            var inkRed = Flat("M_Desk_InkPadRed", Hex("#7A2420"), 0.55f);
+
+            // Ledger, open, a little askew; cover, two page blocks and a spine strip.
+            var ledger = new GameObject("Desk_Ledger").transform;
+            ledger.SetParent(booth, false);
+            ledger.localPosition = new Vector3(0.40f, desk, -0.26f);
+            ledger.localRotation = Quaternion.Euler(0f, 9f, 0f);
+            Box("Ledger_Cover", ledger, new Vector3(0f, 0.012f, 0f), new Vector3(0.26f, 0.024f, 0.38f), cover, castShadows: false);
+            Box("Ledger_PagesL", ledger, new Vector3(0f, 0.03f, -0.088f), new Vector3(0.22f, 0.012f, 0.165f), paper, castShadows: false);
+            Box("Ledger_PagesR", ledger, new Vector3(0f, 0.03f, 0.088f), new Vector3(0.22f, 0.012f, 0.165f), paper, castShadows: false);
+            Box("Ledger_Spine", ledger, new Vector3(0f, 0.034f, 0f), new Vector3(0.23f, 0.012f, 0.012f), cover, castShadows: false);
+
+            // Ink pad (dark box, ink-soaked top) and the rubber stamp standing beside it.
+            var pad = new GameObject("Desk_StampPad").transform;
+            pad.SetParent(booth, false);
+            pad.localPosition = new Vector3(0.34f, desk, 0.26f);
+            pad.localRotation = Quaternion.Euler(0f, -12f, 0f);
+            Box("StampPad_Tin", pad, new Vector3(0f, 0.014f, 0f), new Vector3(0.12f, 0.028f, 0.17f), m.PaintedMetal, castShadows: false);
+            Box("StampPad_Ink", pad, new Vector3(0f, 0.03f, 0f), new Vector3(0.1f, 0.006f, 0.15f), ink, castShadows: false);
+            Cylinder("Stamp_Handle", pad, new Vector3(0.115f, 0.045f, 0f), new Vector3(0.04f, 0.045f, 0.04f), m.Wood);
+            Cylinder("Stamp_Plate", pad, new Vector3(0.115f, 0.0075f, 0f), new Vector3(0.06f, 0.0075f, 0.06f), inkRed);
+
+            // Tin desk lamp at the window end: weighted base, two-piece arm, conical shade and a warm bulb.
+            var lamp = new GameObject("Desk_Lamp").transform;
+            lamp.SetParent(booth, false);
+            lamp.localPosition = new Vector3(0.84f, desk, -0.34f);
+            lamp.localRotation = Quaternion.Euler(0f, 20f, 0f);
+            Cylinder("Lamp_Base", lamp, new Vector3(0f, 0.015f, 0f), new Vector3(0.16f, 0.015f, 0.16f), m.PaintedMetal);
+            Box("Lamp_ArmLow", lamp, new Vector3(0f, 0.16f, 0f), new Vector3(0.02f, 0.3f, 0.02f), m.PaintedMetal, castShadows: false);
+            var arm = Box("Lamp_ArmHigh", lamp, new Vector3(-0.06f, 0.31f, 0f), new Vector3(0.16f, 0.018f, 0.018f), m.PaintedMetal, castShadows: false);
+            arm.transform.localRotation = Quaternion.Euler(0f, 0f, 14f);
+            var shade = Cylinder("Lamp_Shade", lamp, new Vector3(-0.15f, 0.3f, 0f), new Vector3(0.14f, 0.045f, 0.14f), m.PaintedMetal);
+            shade.transform.localRotation = Quaternion.Euler(0f, 0f, 14f);
+            Cylinder("Lamp_Bulb", lamp, new Vector3(-0.15f, 0.268f, 0f), new Vector3(0.07f, 0.008f, 0.07f), m.BoothGlow);
+            foreach (var go in new[] { ledger, pad, lamp })
+                foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+        }
+
+        /// <summary>
+        /// The entry lever the officer pulls: a steel box on a short post in weathered paint, a handle arm with a red
+        /// knob on the lane-facing side. Visual only (no colliders); the gameplay hotspot stays Hotspot_EntryLever.
+        /// The arm hangs from the <c>EntryLever_Handle</c> pivot (the axle on the box face), so it can be swung later.
+        /// </summary>
+        private static void BuildEntryLeverBox(Transform parent, Mats m, Vector3 groundPos)
+        {
+            var root = new GameObject("EntryLever_Box").transform;
+            root.SetParent(parent);
+            root.position = groundPos;
+            root.rotation = Quaternion.identity;
+
+            Box("Lever_Footing", root, new Vector3(0f, 0.04f, 0f), new Vector3(0.3f, 0.08f, 0.3f), m.ConcreteDark, castShadows: false);
+            Box("Lever_Post", root, new Vector3(0f, 0.4f, 0f), new Vector3(0.1f, 0.65f, 0.1f), m.Rust);
+            // The box: green-painted steel with a hazard-striped lid edge and a rusty door strip.
+            Box("Lever_Housing", root, new Vector3(0f, 0.9f, 0f), new Vector3(0.34f, 0.4f, 0.22f), m.PaintedMetal);
+            Box("Lever_Lid", root, new Vector3(0f, 1.115f, 0f), new Vector3(0.37f, 0.04f, 0.25f), m.Rust);
+            Box("Lever_Stripe", root, new Vector3(0f, 0.76f, 0.111f), new Vector3(0.34f, 0.05f, 0.004f), m.Hazard, castShadows: false);
+            Box("Lever_Slot", root, new Vector3(0f, 0.93f, 0.111f), new Vector3(0.05f, 0.2f, 0.004f), m.SignalOff, castShadows: false);
+
+            // Handle on its pivot: axle at the face, arm tilted up toward the officer, red ball knob on top.
+            var pivot = new GameObject("EntryLever_Handle").transform;
+            pivot.SetParent(root, false);
+            pivot.localPosition = new Vector3(0f, 0.86f, 0.13f);
+            pivot.localRotation = Quaternion.Euler(25f, 0f, 0f);
+            Cylinder("Lever_Axle", pivot, Vector3.zero, new Vector3(0.07f, 0.025f, 0.07f), m.Rust).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Box("Lever_Arm", pivot, new Vector3(0f, 0.17f, 0f), new Vector3(0.035f, 0.34f, 0.035f), m.Rust);
+            Cylinder("Lever_Knob", pivot, new Vector3(0f, 0.37f, 0f), new Vector3(0.09f, 0.045f, 0.09f), m.BarrierRed);
+            MakeDynamic(pivot);
+
+            foreach (var c in root.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
         }
 
         /// <summary>
@@ -2348,8 +2432,11 @@ namespace BorderCheck.EditorTools
 
             var anchorsRoot = new GameObject("CameraAnchors").transform;
             anchorsRoot.SetParent(parent);
-            // The officer's standing spot on the island beside the stop, looking down the lane at the queue.
-            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.35f + BoothShift, 1.65f, -0.15f), new Vector3(2.3f, 1.2f, 1.4f));
+            // The booth desk view (also the overview): seated at the desk, eye 1.45 m, 1.2 m back from the front wall,
+            // looking straight at the service window and pitched ~12 degrees down so the desk top (ledger, stamp pad,
+            // radio, lamp, barrier switch) fills the lower third and the window the middle. Booth-local (0, 1.45, 0)
+            // looking at (1.2, 1.15, 0); the booth origin is at (-1.65 + BoothShift, 0, 0.3).
+            var booth = Anchor(anchorsRoot, "PostOverview", new Vector3(-1.65f + BoothShift, 1.45f, 0.3f), new Vector3(-1.65f + BoothShift + 1.2f, 1.15f, 0.3f));
             var window = Anchor(anchorsRoot, "DriverWindow", new Vector3(-0.3f, 1.45f, 0.2f), new Vector3(LaneX - 0.5f, 1.15f, 0.4f));
             var hood = Anchor(anchorsRoot, "Hood", new Vector3(LaneX, 2.3f, 5f), new Vector3(LaneX, 0.8f, 2.1f));
             var trunk = Anchor(anchorsRoot, "Trunk", new Vector3(LaneX, 2.1f, -4.6f), new Vector3(LaneX, 0.8f, -1.6f));
