@@ -221,9 +221,12 @@ namespace BorderCheck.EditorTools
                         if (mood == ShiftMood.Dusk || mood == ShiftMood.NightStorm)
                         {
                             // Low tier phones render without post-processing: the lighting alone must keep cars readable.
+                            // They have no ambient occlusion either (D6), which is not post-processing and would still draw.
                             camData.renderPostProcessing = false;
+                            float ao = AmbientOcclusionSetup.SwapSceneIntensity(0f);
                             Snap($"{file}_lane_nopost", new Vector3(5.6f, 1.7f, -4.5f), new Vector3(-1.0f, 2.0f, 2f));
                             Snap($"{file}_queue_nopost", new Vector3(-2.4f, 1.8f, -15f), new Vector3(2.4f, 0.8f, -28f));
+                            AmbientOcclusionSetup.SwapSceneIntensity(ao);
                             camData.renderPostProcessing = true;
                         }
                         if (mood == ShiftMood.GoldenHour)

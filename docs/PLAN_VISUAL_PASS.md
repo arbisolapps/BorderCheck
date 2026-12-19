@@ -65,7 +65,7 @@ Also in this decision: find the source of the warm close-up glare (torch off aga
 
 **D7. Daytime windows.** Lower the lit-window glow for Morning and GoldenHour so windows read as dim interiors, not night lamps.
 
-**D8. GoldenHour sun is the owner's call, shown not shipped.** Build a variant with a lower, warmer sun and longer shadows, capture it from the standard views beside today's look, and stop. It ships only on the owner's yes.
+**D8. GoldenHour sun is the owner's call, shown not shipped.** Build a variant with a lower, warmer sun and longer shadows, capture it from the standard views beside today's look, and stop. It ships only on the owner's yes. **Owner's yes, 2026-12-19:** the warm sun ships for GoldenHour; the grey look stays behind `-goldengrey` for comparison (batch 3, `docs/briefs/BATCH3_HANDOFF.md`).
 
 **D9. Environment finish.**
 - Spruce: break the cone silhouette (irregular tier radii and droop, a top leader, two more shapes, small lean). Triangle count per tree may rise by at most 20%.
@@ -110,7 +110,7 @@ Also in this decision: find the source of the warm close-up glare (torch off aga
 - the mood table in `ShiftAtmosphereController.cs` (lines 70-160);
 - the `lum.py` baselines recorded in `AGENT_HANDOFF.md` (GoldenHour lane: luma 82, saturation 0.17-0.18, red/blue 1.05-1.06);
 - the Low tier, which has no post-processing: check the `*_nopost` shots as well;
-- the approved reference `docs/scene/scene_pass_2.jpg` and the `docs/scene/2026-12-19_*.jpg` set. Dry Morning, Dusk and NightStorm must still match them. GoldenHour dry must match unless the owner approves D8.
+- the approved reference `docs/scene/scene_pass_2.jpg` and the `docs/scene/2026-12-19_*.jpg` set. Dry Morning, Dusk and NightStorm must still match them. GoldenHour dry no longer has to match: the owner approved D8 (warm sun). The clouds (D5) change every sky; the owner accepted that (2026-12-19), so the skies are judged on the batch 3 pictures and the ground and buildings against these references.
 
 ## 4. Batches, in order
 
@@ -170,5 +170,4 @@ Raise these when the owner reviews.
 
 | Question | Recommendation |
 |---|---|
-| GoldenHour sun (D8): keep grey overcast, or ship the low warm sun once the pictures are ready? | Warm sun, for GoldenHour only. |
 | Torch beam in close-ups: narrow from 62 to about 35 degrees so aiming matters? | Yes, tried on the phone first. Not in this pass unless approved. |

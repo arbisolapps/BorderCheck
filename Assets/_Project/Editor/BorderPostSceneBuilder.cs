@@ -181,6 +181,7 @@ namespace BorderCheck.EditorTools
             weatherSo.ApplyModifiedPropertiesWithoutUndo();
 
             BuildShiftAtmosphere(managers.transform, lighting.transform, environment.transform, weather, mats);
+            SkyDome.Build(lighting.transform, Object.FindAnyObjectByType<ShiftAtmosphereController>());
             BuildShift(managers.transform, queue, Object.FindAnyObjectByType<ShiftAtmosphereController>(), officer, faces, contraband);
             var showcase = new GameObject("Milestone1Showcase", typeof(Showcase.FpsOverlay)).AddComponent<Showcase.Milestone1Showcase>();
             showcase.transform.SetParent(managers.transform);
