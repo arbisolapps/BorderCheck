@@ -78,13 +78,16 @@ namespace BorderCheck.EditorTools
         }
 
         /// <summary>
-        /// Sets the scene volume's SSAO intensity in memory only (the asset is not marked dirty) and returns the previous
-        /// value, or -1 when the scene has no SSAO settings. For editor shots that stand in for Low-tier phones, which
-        /// never get ambient occlusion: set 0 before them and the returned value after.
+        /// Sets the SSAO intensity of the profile the scene's volume renders with, in memory only, and returns the
+        /// previous value, or -1 when it has no SSAO settings. For editor shots that stand in for Low-tier phones, which
+        /// never get ambient occlusion: set 0 before them and the returned value after. Once anything has read
+        /// <c>Volume.profile</c> (the mood grade does, in edit mode too) the volume renders from that runtime copy and
+        /// ignores the asset, so the copy is the one changed when it exists.
         /// </summary>
         public static float SwapSceneIntensity(float intensity)
         {
-            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath);
+            var volume = Object.FindFirstObjectByType<Volume>();
+            var profile = volume == null ? null : volume.HasInstantiatedProfile() ? volume.profile : volume.sharedProfile;
             if (profile == null || !profile.TryGet(out ScreenSpaceAmbientOcclusionVolumeOverride ssao) || intensity < 0f) return -1f;
             float previous = ssao.intensity;
             ssao.intensity = intensity;
