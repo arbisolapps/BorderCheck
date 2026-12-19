@@ -2882,7 +2882,7 @@ namespace BorderCheck.EditorTools
                 mat.SetColor("_BaseColor", Color.white);
                 mat.SetFloat("_Smoothness", 0.62f);
                 mat.SetFloat("_Metallic", 0f);
-                UrpSurface.Transparent(mat, UrpSurface.Blend.Alpha, preserveSpecular: true, -20);
+                UrpSurface.Transparent(mat, UrpSurface.Blend.Alpha, preserveSpecular: false, -20);
                 EditorUtility.SetDirty(mat);
                 oil[c] = mat;
             }
