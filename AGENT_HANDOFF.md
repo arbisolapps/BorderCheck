@@ -6,6 +6,23 @@
 
 ---
 
+## Visual pass (planned 2026-12-19 afternoon, desktop; nothing built yet)
+- **Now:** the owner asked for a visual pass before the next milestone: environment, lighting, weather and vehicle motion. Sound and progression wait for the next milestone.
+- **Plan (decisions D1-D17, batches 0-6, budgets, "not now"):** `docs/PLAN_VISUAL_PASS.md`. It wins over older notes on these topics.
+- **Worker brief (paste into the builder session):** `docs/briefs/VISUAL_PASS_WORKER_HANDOFF.md`.
+- **Evidence:** `docs/AUDIT_2026-12-19.md`. Phone pictures are under `Builds/Device/` on the desktop (`autoplay_prev_1314`, `autoplay_low_nightrain`, `autoplay_heat_0`, `autoplay_heat_1`, `visual_before`).
+- **Next step:** batch 0 (before pictures and the prop-bounds tool), then batch 1 (weather drives the light; fixes the sun staying on in rain).
+- **Found today, cause known:**
+  - Sun in rain: `WeatherController` never dims the sun, its shadows or the sky, and GoldenHour always brings drizzle (`ShiftAtmosphereController.cs:97-112`).
+  - Far road pale slab in rain: wetness is the trigger (same view dry and wet in `Builds/Device/visual_before/`); the reflection probe box is the likely cause, not yet proven.
+  - Pit walk "blocked after 14s": `Hotspot_PitSide` lies inside the car's body plus the walk planner's clearance.
+  - Torch aim and the UV beam are proven on the Pixel (`autoplay_low_nightrain/auto_d3_18_uv_mark.png` against `auto_d3_19_uv_beam_away.png`).
+  - GAZ pit-arrest U-turn: clear of the power pole and the south flag by more than 0.35 m against measured props (simulated, not filmed).
+- **Measured today (Pixel 7):** Low tier 600-613 MB and median 29.9 fps in NightStorm rain; normal tier 730-749 MB; the normal tier hit the 30 fps thermal cap 25 s into a session that followed a six-minute Low-tier run (cold-start time not measured).
+- **Waiting on the owner:** GoldenHour's weather (keep drizzle or go dry; plan section 8), the GoldenHour sun (pictures come in batch 3), and the items under "Decided for you, not yet shown" in the plan.
+- Sun-in-rain proof: `Builds/Device/visual_before/stop_morning_rain.png` and `stop_goldenhour_rain.png` (cast shadows in rain with every lamp off in Morning). The close-up glare source (torch or sun) is not yet isolated.
+- `Tools/Dev/real_clear.py` is an untracked prototype from the planning session; batch 0 finishes and commits it.
+
 ## Morning summary (2026-12-19, night run on the laptop)
 - **Pushed to `main`** (newest first):
   - After the 06:20 reset:
