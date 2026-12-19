@@ -144,7 +144,7 @@ namespace BorderCheck.EditorTools
 
         /// <summary>
         /// Full-bodied Eastern-European Spruce/Pine tree: dark tapering trunk with 6–8 stacked radiating tiers of drooping
-        /// conifer boughs (T_PineBough.png) tapering to a natural spire. ~220 triangles, mobile-friendly and lush.
+        /// conifer boughs (T_PineBough.png) in one of three silhouettes (conical, columnar, wind-thinned) with ragged tiers and a leader. ~190-270 triangles.
         /// </summary>
         public static GameObject Spruce(Transform parent, Vector3 pos, float height, int seed)
         {
@@ -162,45 +162,63 @@ namespace BorderCheck.EditorTools
                 leanDir * (lean * 0.25f) + Vector3.up * (height * 0.35f),
                 leanDir * (lean * 0.65f) + Vector3.up * (height * 0.72f),
                 leanDir * lean + Vector3.up * (height * 0.96f),
+                leanDir * (lean * 1.04f) + Vector3.up * (height * 0.99f), // top leader: thin upright tip
             };
-            trunk.Tube(0, pts, new[] { r0, r0 * 0.65f, r0 * 0.32f, 0.02f }, 6, 0.4f, 1f);
+            trunk.Tube(0, pts, new[] { r0, r0 * 0.65f, r0 * 0.32f, 0.022f, 0.006f }, 6, 0.4f, 1f);
+
+            // Silhouette profile, deterministic from the seed: half conical, a quarter narrow columnar, a quarter wind-thinned.
+            double profileRoll = rng.NextDouble(); int profile = profileRoll < 0.5 ? 0 : profileRoll < 0.75 ? 1 : 2;
+            float windYaw = F(rng, 0f, 360f);
+            float baseFrac = profile == 2 ? F(rng, 0.27f, 0.34f) : F(rng, 0.12f, 0.18f);
+            float maxRadius = height * F(rng, 0.22f, 0.28f) * (profile == 1 ? 0.75f : 1f);
+            float radiusEnd = profile == 1 ? 0.26f : 0.18f;
+            float radiusPow = profile == 1 ? 1.25f : 0.78f;
+            float droopScale = profile == 1 ? 0.75f : 1f;
 
             var foliage = new MeshBuilder(1);
             int tiers = Mathf.Clamp(Mathf.RoundToInt(height * 1.05f), 9, 14);
-            float baseFrac = F(rng, 0.12f, 0.18f);
-            float maxRadius = height * F(rng, 0.22f, 0.28f);
+            float step = 1f / (tiers - 1);
 
             for (int tier = 0; tier < tiers; tier++)
             {
                 float tf = tier / (float)(tiers - 1); // 0 = lowest wide tier, 1 = top spire
+                if (tier > 0 && tier < tiers - 1) tf += F(rng, -0.3f, 0.3f) * step; // uneven vertical spacing
                 float y = height * Mathf.Lerp(baseFrac, 0.96f, tf);
-                float radius = maxRadius * Mathf.Lerp(1.0f, 0.18f, Mathf.Pow(tf, 0.78f));
+                float tierJitter = F(rng, 0.8f, 1.2f); // ragged outline: radius varies tier to tier
+                float tierDroop = F(rng, -6f, 6f);
+                float radius = maxRadius * Mathf.Lerp(1.0f, radiusEnd, Mathf.Pow(tf, radiusPow)) * tierJitter;
                 int boughs = tf > 0.8f ? 4 : (tf > 0.45f ? 5 : 6);
                 float yawBase = tier * 43f + F(rng, 0f, 40f);
-                var center = leanDir * (lean * Mathf.Lerp(baseFrac, 0.96f, tf)) + Vector3.up * y;
+                float yFrac = y / height;
+                var center = leanDir * (lean * yFrac) + Vector3.up * y;
+                float skipChance = profile == 2 && tf < 0.5f ? 0.2f : 0.03f;
 
                 for (int b = 0; b < boughs; b++)
                 {
                     float yaw = yawBase + (360f / boughs) * b + F(rng, -16f, 16f);
-                    float droop = Mathf.Lerp(32f, 18f, tf) + F(rng, -5f, 6f);
+                    // always roll the dice so the sequence stays stable, then drop the bough
+                    if (rng.NextDouble() < skipChance && tf < 0.9f) continue;
+                    float droop = (Mathf.Lerp(32f, 18f, tf) + tierDroop + F(rng, -9f, 10f)) * droopScale;
                     float bLen = radius * F(rng, 0.98f, 1.22f);
+                    if (rng.NextDouble() < 0.14) bLen *= F(rng, 0.5f, 0.75f); // occasional short bough
+                    if (profile == 2) bLen *= 1f + 0.35f * Mathf.Cos((yaw - windYaw) * Mathf.Deg2Rad);
                     float bWid = bLen * F(rng, 0.85f, 1.08f);
                     var dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                     var bCentre = center + dir * (bLen * 0.42f) + Vector3.down * (bLen * 0.18f);
                     var rot = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(90f + droop, 0f, F(rng, -12f, 12f));
                     var n = (dir * 0.65f + Vector3.up * 0.75f).normalized;
                     foliage.Card(0, bCentre, rot, bWid, bLen, n);
-                    if (tf < 0.85f && b % 2 == 0)
+                    if (tf < 0.85f && b % 2 == 0 && rng.NextDouble() < 0.97)
                     {
                         var sideRot = Quaternion.Euler(0f, yaw + 90f, 0f) * Quaternion.Euler(F(rng, -10f, 10f), 0f, -droop);
                         foliage.Card(0, bCentre, sideRot, bLen * 0.9f, bWid * 0.62f, n);
                     }
                 }
             }
-            // Compact natural crown tip
-            var topPos = leanDir * lean + Vector3.up * (height * 0.965f);
-            foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f), 0f), height * 0.08f, height * 0.09f, Vector3.up);
-            foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f) + 90f, 0f), height * 0.08f, height * 0.09f, Vector3.up);
+            // Crown: a narrow upright spike (crossed card pair) that carries on into the thin trunk leader
+            var topPos = leanDir * (lean * 0.985f) + Vector3.up * (height * 0.955f);
+            foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f), 0f), height * 0.05f, height * 0.06f, Vector3.up);
+            foliage.Card(0, topPos, Quaternion.Euler(0f, F(rng, 0f, 180f) + 90f, 0f), height * 0.05f, height * 0.06f, Vector3.up);
 
             string key = $"Spruce_s{seed}_h{Mathf.RoundToInt(height * 10f)}";
             var trunkMesh = SaveMesh(trunk.ToMesh(key + "_Trunk", false), key + "_Trunk");
