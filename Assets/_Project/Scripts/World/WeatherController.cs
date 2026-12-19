@@ -89,6 +89,17 @@ namespace BorderCheck.World
         /// <summary>The weather currently shown.</summary>
         public Weather Current { get; private set; }
 
+        /// <summary>Raised after every weather change, the edit-mode rain preview included, so the light can follow.</summary>
+        public event Action<Weather> Changed;
+
+        /// <summary>How much of the sky the weather covers: dry 0, drizzle 0.6, rain 1. Also the cars' wetness.</summary>
+        public static float OvercastFor(Weather weather) => weather switch
+        {
+            Weather.Dry => 0f,
+            Weather.Drizzle => 0.6f,
+            _ => 1f,
+        };
+
         private void Awake()
         {
             // The mood may already have set the weather (Awake order between the two is not fixed); only pick when
@@ -141,10 +152,11 @@ namespace BorderCheck.World
             }
             if (Application.isPlaying) ApplyWetGround(weather);
             // Cars bead up and gloss over in the wet; the global is there for any shader that wants it.
-            float wetness = weather switch { Weather.Dry => 0f, Weather.Drizzle => 0.6f, _ => 1f };
+            float wetness = OvercastFor(weather);
             if (Application.isPlaying) BorderCheck.Vehicle.VehicleAppearance.SetWetness(wetness);
             Shader.SetGlobalFloat(GlobalWetnessId, wetness);
             Debug.Log($"[BorderCheck] Weather: {weather}, fog {RenderSettings.fogDensity:F4}");
+            Changed?.Invoke(weather);
         }
 
         private void LateUpdate()
@@ -252,6 +264,7 @@ namespace BorderCheck.World
         {
             Current = weather;
             ApplyRainExtras(weather);
+            Changed?.Invoke(weather);
             if (weather == Weather.Dry) return;
             for (int i = 0; i < 30; i++) Advance(cameraPosition, 1f / 30f);
             Debug.Log($"[BorderCheck] Rain preview: {weather}, {(ripples != null ? ripples.particleCount : 0)} ripples");

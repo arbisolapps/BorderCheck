@@ -34,6 +34,16 @@ namespace BorderCheck.World
         [Header("Default Mood")]
         [SerializeField] private ShiftMood defaultMood = ShiftMood.GoldenHour;
 
+        [Header("Weather over the day moods (Morning, GoldenHour)")]
+        [Tooltip("Share of the sun's intensity that full overcast (rain) takes away; drizzle takes 0.6 of it.")]
+        [SerializeField] private float overcastSunCut = 0.9f;
+        [Tooltip("Share of the sun's shadow strength that full overcast takes away.")]
+        [SerializeField] private float overcastShadowCut = 0.85f;
+        [Tooltip("Share of the sky's exposure that full overcast takes away.")]
+        [SerializeField] private float overcastSkyCut = 0.2f;
+        [Tooltip("Extra ambient (sky fill) under full overcast, so the scene does not go dark when the sun goes in.")]
+        [SerializeField] private float overcastAmbientLift = 0.15f;
+
         public ShiftMood CurrentMood { get; private set; }
         public event Action<ShiftMood> MoodChanged;
 
@@ -41,6 +51,21 @@ namespace BorderCheck.World
         private Volume _gradeVolume;
         private SphericalHarmonicsL2 _sceneAmbientProbe;
         private bool _sceneAmbientSaved;
+        private LightBase _base;
+        private bool _listening;
+
+        // The builder's lit-window albedo (BorderPostSceneBuilder.LitWindowMaterial), the dusk glow at which it is
+        // reached, and a dark interior seen through glass by day.
+        private const float DuskWindowGlow = 1.15f;
+        private static readonly Color LitWindowAlbedo = new Color(0.9f, 0.72f, 0.45f);
+        private static readonly Color DayWindowAlbedo = new Color(0.16f, 0.155f, 0.15f);
+
+        /// <summary>The mood's own values for everything the weather scales; the weather never writes these.</summary>
+        private struct LightBase
+        {
+            public Color SunColor, SkyTint, FogColor;
+            public float SunIntensity, ShadowStrength, SkyExposure, AmbientIntensity;
+        }
 
         private void Awake()
         {
@@ -55,6 +80,11 @@ namespace BorderCheck.World
                 StopCoroutine(_lightningRoutine);
                 _lightningRoutine = null;
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (_listening && weather != null) weather.Changed -= OnWeatherChanged;
         }
 
         public void ApplyMood(ShiftMood mood, bool updateWeather = true)
@@ -107,9 +137,11 @@ namespace BorderCheck.World
                         // Daylight: practicals barely on, so their pools do not paint the ground orange.
                         lampScale: 0.3f,
                         nightVisualsOn: false,
-                        windowEmissionScale: 0.72f
+                        // A lamp left on inside, not a lit night window.
+                        windowEmissionScale: 0.3f
                     );
-                    if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle, RenderSettings.fogDensity);
+                    // Dry (owner, 2026-12-19): the sunny GoldenHour look shows in play; rain comes with Dusk and NightStorm.
+                    if (updateWeather && weather != null) weather.SetWeather(Weather.Dry, RenderSettings.fogDensity);
                     break;
 
                 case ShiftMood.Dusk:
@@ -127,7 +159,7 @@ namespace BorderCheck.World
                         fogDensity: 0.0125f,
                         lampScale: 1.0f,
                         nightVisualsOn: true,
-                        windowEmissionScale: 1.15f
+                        windowEmissionScale: DuskWindowGlow
                     );
                     if (updateWeather && weather != null) weather.SetWeather(Weather.Drizzle, RenderSettings.fogDensity);
                     break;
@@ -158,6 +190,14 @@ namespace BorderCheck.World
                     if (Application.isPlaying) _lightningRoutine = StartCoroutine(StormLightningLoop());
                     break;
             }
+
+            // After the weather, which may have been forced by -weather; review shots keep the weather they had.
+            if (!_listening && weather != null)
+            {
+                weather.Changed += OnWeatherChanged;
+                _listening = true;
+            }
+            ApplyWeatherLight();
 
             ApplyGrade(mood);
             Debug.Log($"[BorderCheck] Shift mood: {mood}");
@@ -235,6 +275,11 @@ namespace BorderCheck.World
             Color fogColor, float fogDensity, float lampScale, bool nightVisualsOn, float windowEmissionScale,
             Color[] nightAmbient = null)
         {
+            _base = new LightBase
+            {
+                SunColor = sunColor, SunIntensity = sunIntensity, ShadowStrength = shadowStrength,
+                SkyExposure = skyExposure, SkyTint = skyTint, AmbientIntensity = ambientIntensity, FogColor = fogColor,
+            };
             if (keyLight != null)
             {
                 keyLight.color = sunColor;
@@ -304,8 +349,40 @@ namespace BorderCheck.World
             if (litWindowMaterial != null)
             {
                 litWindowMaterial.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.52f) * windowEmissionScale);
+                // By day a window is a dim room behind glass: the warm albedo (the lamp-lit room) would still read as
+                // an orange panel in sunlight with the glow off. Full warmth from the dusk glow upwards, as approved.
+                float lit = Mathf.Clamp01(windowEmissionScale / DuskWindowGlow);
+                litWindowMaterial.SetColor("_BaseColor", Color.Lerp(DayWindowAlbedo, LitWindowAlbedo, lit));
             }
+            // DynamicGI.UpdateEnvironment runs in ApplyWeatherLight, which ApplyMood calls straight after this.
+        }
 
+        private void OnWeatherChanged(Weather _) => ApplyWeatherLight();
+
+        /// <summary>
+        /// Clouds cover the sun in the day moods: drizzle and rain dim the sun and its shadows, grey the sun towards the
+        /// mood's fog and the sky towards neutral, and lift the sky fill a little so the scene does not go dark. Always
+        /// derived from the mood's own values, so changing the weather twice never compounds. Dusk and NightStorm were
+        /// approved with their own drizzle and rain, so they keep their values in any weather.
+        /// </summary>
+        private void ApplyWeatherLight()
+        {
+            bool day = CurrentMood == ShiftMood.Morning || CurrentMood == ShiftMood.GoldenHour;
+            float overcast = day && weather != null ? WeatherController.OvercastFor(weather.Current) : 0f;
+            if (keyLight != null)
+            {
+                keyLight.color = Color.Lerp(_base.SunColor, _base.FogColor, overcast);
+                keyLight.intensity = _base.SunIntensity * (1f - overcastSunCut * overcast);
+                keyLight.shadowStrength = _base.ShadowStrength * (1f - overcastShadowCut * overcast);
+            }
+            if (skyboxMaterial != null)
+            {
+                float grey = _base.SkyTint.grayscale;
+                skyboxMaterial.SetFloat("_Exposure", _base.SkyExposure * (1f - overcastSkyCut * overcast));
+                skyboxMaterial.SetColor("_Tint", Color.Lerp(_base.SkyTint, new Color(grey, grey, grey), overcast));
+            }
+            RenderSettings.ambientIntensity = _base.AmbientIntensity * (1f + overcastAmbientLift * overcast);
+            if (overcast > 0f) Debug.Log($"[BorderCheck] Overcast {overcast:F1} over {CurrentMood}: sun x{1f - overcastSunCut * overcast:F2}, shadow x{1f - overcastShadowCut * overcast:F2}");
             DynamicGI.UpdateEnvironment();
         }
 
