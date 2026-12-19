@@ -160,7 +160,11 @@ namespace BorderCheck.Player
         {
             var to = new Vector3(target.x, 0f, target.z);
             _waypoints.Clear();
-            if (avoid.HasValue) RouteAround(transform.position, to, avoid.Value, _waypoints);
+            if (avoid.HasValue)
+            {
+                to = NearestFreePoint(to, avoid.Value);
+                RouteAround(transform.position, to, avoid.Value, _waypoints);
+            }
             _waypoints.Add(to);
             _walkTarget = _waypoints[0];
             _waypoints.RemoveAt(0);
@@ -209,6 +213,24 @@ namespace BorderCheck.Player
             }
             if (a >= 0) route.Add(corners[a]);
             if (b >= 0) route.Add(corners[b]);
+        }
+
+        /// <summary>
+        /// <paramref name="to"/> if it lies outside <paramref name="box"/> grown by the clearance; otherwise the nearest
+        /// point on the grown box's edge, so a walk whose target is inside a car stops beside it instead of pushing on.
+        /// </summary>
+        private static Vector3 NearestFreePoint(Vector3 to, Bounds box)
+        {
+            float x0 = box.min.x - CarClearance, x1 = box.max.x + CarClearance;
+            float z0 = box.min.z - CarClearance, z1 = box.max.z + CarClearance;
+            if (to.x <= x0 || to.x >= x1 || to.z <= z0 || to.z >= z1) return to;
+            float left = to.x - x0, right = x1 - to.x, back = to.z - z0, front = z1 - to.z;
+            float m = Mathf.Min(Mathf.Min(left, right), Mathf.Min(back, front));
+            if (m == left) to.x = x0;
+            else if (m == right) to.x = x1;
+            else if (m == back) to.z = z0;
+            else to.z = z1;
+            return to;
         }
 
         /// <summary>Whether the flat segment p→q passes through the inside of the rectangle (touching an edge does not count).</summary>

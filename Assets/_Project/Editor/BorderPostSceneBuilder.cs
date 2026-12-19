@@ -2333,7 +2333,9 @@ namespace BorderCheck.EditorTools
                 // sits at the right edge of the view instead of in the lower middle.
                 EntryLever = Point(spots, "Hotspot_EntryLever", new Vector3(3.95f, 0f, EntryZ + 1.6f)),
                 Desk = Point(spots, "Hotspot_BoothDesk", new Vector3(-1.2f + BoothShift, 0f, -2.55f)),
-                PitSide = Point(spots, "Hotspot_PitSide", new Vector3(pit.x + 1.5f, 0f, pit.y)),
+                // Clear of the widest car's grown walk box (half width 1.17 plus the officer's 0.75 m), so a walk there
+                // ends on the spot instead of pressing into the van; the whole side of the car is in view from it.
+                PitSide = Point(spots, "Hotspot_PitSide", new Vector3(pit.x + 2.4f, 0f, pit.y)),
             };
 
             var camGo = rig.gameObject;
