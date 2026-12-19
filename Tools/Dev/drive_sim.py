@@ -80,7 +80,7 @@ def bay(z, x=21.8, r=5.5):
     return (GATE, 180, [(pc.LEG_X, z + r)] + arc(pc.LEG_X + r, z + r, r, 180, 270, 6)[1:] + [(x, z)])
 
 PATHS = {  # name: (start, heading deg, waypoints), as built
-    "ToPit": ((2, 0.3), 0, s_bend(1.2)),
+    "ToPit": ((2, 0.3), 0, s_bend(1.7)),
     "PitExit": ((7.0, 8.2), 0, arc(7 - pc.EXIT_R1, 8.2, pc.EXIT_R1, 0, pc.EXIT_T, 6)[1:] + arc(2.6 + pc.EXIT_R2, pc.EXIT_MZ, pc.EXIT_R2, 180 + pc.EXIT_T, 180, 6)[1:] + [(2, 19.0), (2, 23.0)]),
     "Arrest": ((2, 0.3), 0, [(2, 3.0)] + arc(7.5, 7.5, 5.5, 180, 0, 8) + SOUTH),
     "PitArrest": ((7, 8.2), 0, [(7, 9.5), (7, 10.2)] + arc(9.8, 10.2, 2.8, 180, 0, 10)[1:] + [(12.6, 7.2)] + SOUTH),

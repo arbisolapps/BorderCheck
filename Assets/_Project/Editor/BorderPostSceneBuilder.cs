@@ -1822,8 +1822,9 @@ namespace BorderCheck.EditorTools
             var sign = new GameObject("Sign_Inspection").transform;
             sign.SetParent(bay);
             // South of the cars' swing into the pit (a long van's corner came within 0.06 m of the old spot) and clear of
-            // the apron cone and the flag pole.
-            sign.position = new Vector3(pc.x + 1.9f, 0f, PitMin.y - 2.8f);
+            // the apron cone and the flag pole. 3.2 m short of the pit since the longer run-in into the pit (0.19 m to the
+            // GAZ, checked with real_clear.py).
+            sign.position = new Vector3(pc.x + 1.9f, 0f, PitMin.y - 3.2f);
             Box("Post", sign, new Vector3(0f, 1.1f, 0.085f), new Vector3(0.07f, 2.2f, 0.07f), m.PaintedMetal);
             Box("Board", sign, new Vector3(0f, 2.0f, 0.03f), new Vector3(1.0f, 0.52f, 0.03f), m.PaintedMetal);
             Quad("Face", sign, new Vector3(0f, 2.0f, 0.01f), new Vector2(0.98f, 0.5f), 0f, m.SignInspection);
@@ -2168,11 +2169,13 @@ namespace BorderCheck.EditorTools
             qp.LetIn = Path(parent, "Waypoints_LetIn", new[] { ("P0_PastExitBarrier", new Vector3(LaneX, 0f, ExitZ + 3.5f)) });
             Vector2 pit = (PitMin + PitMax) * 0.5f;
             // To the pit: an S-bend of two equal arcs, so a car leaves the stop and lines up over the pit without
-            // pivoting. It straightens 1.2 m short of the pit (radius ~3.9 m): VehiclePathMover keeps the rear axle on
+            // pivoting. It straightens 1.7 m short of the pit: VehiclePathMover keeps the rear axle on
             // the path, so a short straight run-in is what lets the car stop square over the pit. Checked with
             // Tools/Dev/drive_sim.py and Tools/Dev/real_clear.py.
             float side = pit.x - LaneX, run = pit.y - 0.3f;
-            const float runIn = 1.2f;
+            // 1.7 m stops every car within 2.4 degrees of square (1.2 m left the GAZ 8 degrees off, and the next path's
+            // start then swung it round on the spot), while the GAZ still clears the apron cone by 0.17 m.
+            const float runIn = 1.7f;
             float inTurn = 2f * Mathf.Atan2(side, run - runIn) * Mathf.Rad2Deg;
             float inR = (run - runIn) / (2f * Mathf.Sin(inTurn * Mathf.Deg2Rad));
             var toPit = new System.Collections.Generic.List<(string, Vector3)>();
@@ -2336,9 +2339,10 @@ namespace BorderCheck.EditorTools
                 // sits at the right edge of the view instead of in the lower middle.
                 EntryLever = Point(spots, "Hotspot_EntryLever", new Vector3(3.95f, 0f, EntryZ + 1.6f)),
                 Desk = Point(spots, "Hotspot_BoothDesk", new Vector3(-1.2f + BoothShift, 0f, -2.55f)),
-                // Clear of the widest car's grown walk box (half width 1.17 plus the officer's 0.75 m), so a walk there
-                // ends on the spot instead of pressing into the van; the whole side of the car is in view from it.
-                PitSide = Point(spots, "Hotspot_PitSide", new Vector3(pit.x + 2.4f, 0f, pit.y)),
+                // Clear of the widest car's grown walk box (half width 1.17 plus the officer's 0.75 m), and far enough
+                // back that the whole side of the van is in view (at 2.4 m only its middle was). Nothing stands east
+                // of the pit up to x 13.5.
+                PitSide = Point(spots, "Hotspot_PitSide", new Vector3(pit.x + 3.6f, 0f, pit.y)),
             };
 
             var camGo = rig.gameObject;
