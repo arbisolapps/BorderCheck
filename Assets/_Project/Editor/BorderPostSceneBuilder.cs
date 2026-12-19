@@ -1279,21 +1279,37 @@ namespace BorderCheck.EditorTools
                 PostDressing.GrassPatch(flora, grassStrips[i].centre, grassStrips[i].size, grassStrips[i].clumps, 401 + i);
         }
 
-        /// <summary>One realtime probe rendered once at startup, box-projected under the canopy so wet asphalt and cars reflect the warm lamps.</summary>
+        /// <summary>
+        /// Realtime probes rendered once at startup. The main one is box-projected under the canopy so wet asphalt and
+        /// cars reflect the warm lamps. Road tiles whose centre lies outside it fell back to the open sky, and in rain the
+        /// far road turned into a pale slab with a straight edge at a tile seam; one small probe over each far stretch of
+        /// road makes those tiles reflect the tree line instead. Low tier switches every probe off (DeviceQuality).
+        /// </summary>
         private static void BuildReflectionProbe(Transform parent)
         {
-            var probe = new GameObject("ReflectionProbe_Post").AddComponent<ReflectionProbe>();
+            const float mainZ = 0.3f, mainLength = 52f, roadEnd = 100.5f;
+            AddProbe(parent, "ReflectionProbe_Post", new Vector3(0.8f, 1.8f, mainZ), new Vector3(32f, 12f, mainLength), 256, true, 0.85f);
+            float south = mainZ - mainLength * 0.5f, north = mainZ + mainLength * 0.5f;
+            AddProbe(parent, "ReflectionProbe_RoadSouth", new Vector3(-2.75f, 1.8f, (south - roadEnd) * 0.5f),
+                new Vector3(24f, 12f, roadEnd + south), 64, false, 0.85f);
+            AddProbe(parent, "ReflectionProbe_RoadNorth", new Vector3(-2.75f, 1.8f, (north + roadEnd) * 0.5f),
+                new Vector3(24f, 12f, roadEnd - north), 64, false, 0.85f);
+        }
+
+        private static void AddProbe(Transform parent, string name, Vector3 pos, Vector3 size, int resolution, bool boxProjection, float intensity)
+        {
+            var probe = new GameObject(name).AddComponent<ReflectionProbe>();
             probe.transform.SetParent(parent);
-            probe.transform.position = new Vector3(0.8f, 1.8f, 0.3f);
+            probe.transform.position = pos;
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
-            probe.resolution = 256;
-            probe.size = new Vector3(32f, 12f, 52f);
-            probe.boxProjection = true;
+            probe.resolution = resolution;
+            probe.size = size;
+            probe.boxProjection = boxProjection;
             probe.hdr = true;
             probe.shadowDistance = 0f;
-            probe.intensity = 0.85f;
+            probe.intensity = intensity;
         }
 
         /// <summary>Staggered concrete barriers on the approach make arriving cars weave and slow down.</summary>
