@@ -55,7 +55,20 @@
     - Low tier (`-qualityTier low`, autoplay days 21-22): median 28.4 fps, p10 21.5; memory 610-636 MB PSS. **Both still just over their lines (29 fps, 625 MB)**, as in batch 1 (28.6, 646-665): not made worse. Note that autoplay plays the rolled moods, so `-mood nightstorm -weather rain` does not force the storm there; the Low storm figure needs a fixed-view run.
   - **Not checked:** the heat line (cold-start time to thermal level 1 against batch 0's 172 s); the lightning film; warm against grey GoldenHour side by side and new GoldenHour `lum.py` figures; the `*_nopost` editor shots; road probes reflecting the clouds.
 
-- **Next: batch 4 (rain quality, D14), on the laptop.** Owner, 2026-12-19 evening: batches 2 and 3 merged into `main` and pushed (`main` and `visual-pass` are the same commit); the next batches continue on the other laptop. Start there with `git pull`, open Unity in Edit Mode, run `Tools/Dev/cycle.ps1 -NoShots` once (it rebuilds the scene and prefabs; their diffs are rebuild noise, never commit them).
+- **Batch 4: done (laptop, 2026-12-19 evening).** Commits `8121a67` (shallower paint beads), `ef3d4d7` (puddled wet road, gusting slanted rain, lamp mist), plus the gloss tuning commit after it.
+  - **What changed:**
+    - Wet road: each road layout has a wet gloss map (`Tools/TextureGen/generate_wet_road_gloss.py`, 512x1024, linear, ASTC 6x6), remapped from the dry smoothness: puddles 0.95, the rest 0.62-0.74. The weather scales it (drizzle 0.85, rain 1). Aprons and kerbs keep the constant smoothness.
+    - Streaks: a Perlin gust moves the slant between 5 and 12 degrees (`WeatherController.Gust`). All near drops share the slant, each has its own speed (9-15 m/s), and the drops thin by up to 30% in a lull. The distant sheets skew with the same wind (`RainSheet.shader`, `_Wind`).
+    - Mist: lamp-coloured puffs on the road under the 5 street lamps, only in rain, faded by daylight. Medium tier and up.
+    - Paint beads at 0.4 strength (was 1); window beads unchanged.
+  - **Checked on the Pixel** (`Tools/Dev/rain_films.ps1`; stills, 12 s films and frame rates in `Builds/Device/rain_before/`, `rain_after/`, `rain_after2/`; side-by-side sheets in `Builds/Device/rain_compare/`; not in git):
+    - Rain slants visibly in GoldenHour rain; beads no longer read as blisters; mist shows under the outbound lamp at night.
+    - The first gloss values (rest 0.5-0.64) made the night road read less wet: the queued car's headlight reflections went dim. Raised to 0.62-0.74; the second pass (`rain_after2`) matches the old reflections.
+    - NightStorm rain, lane view, cool phone: normal tier uncapped 59.8 median before, 59.8 after (p10 59.8 to 59.4). Low tier 29.9 both.
+    - Memory, one sample each: normal 635 to 637 MB, Low 507 to 541 MB. All within budget (770, 625); the Low +34 MB is one sample each and not proven to be the batch (three 0.3 MB textures and one 64 px texture were added). Re-measure with several samples.
+    - APK 116.2 MB (was 115.5).
+  - **Not checked:** puddle mirrors are hard to see from the fixed views (overcast sky reflects as flat grey; there is no direct comparison of a puddle close-up); drizzle; Low-tier autoplay over two shifts; the heat line; the mist in the editor shots (editor shots skip weather).
+  - **Differs from the plan:** the three D14 items share one commit (`WeatherController` and the builder carry all three); the beads have their own. Frame rates were measured on fixed views, not an autoplay.
 
 ## Visual pass (planned 2026-12-19 afternoon, desktop; nothing built yet)
 - **Now:** the owner asked for a visual pass before the next milestone: environment, lighting, weather and vehicle motion. Sound and progression wait for the next milestone.
