@@ -95,6 +95,8 @@ namespace BorderCheck.EditorTools
             {
                 bool changed = false;
                 if (ti.textureType != TextureImporterType.Default) { ti.textureType = TextureImporterType.Default; changed = true; }
+                // A minimal meta was upgraded on first import as a cubemap; the dome needs a flat 2D texture.
+                if (ti.textureShape != TextureImporterShape.Texture2D) { ti.textureShape = TextureImporterShape.Texture2D; changed = true; }
                 if (ti.sRGBTexture) { ti.sRGBTexture = false; changed = true; }
                 if (ti.alphaSource != TextureImporterAlphaSource.None) { ti.alphaSource = TextureImporterAlphaSource.None; changed = true; }
                 if (ti.wrapMode != TextureWrapMode.Repeat) { ti.wrapMode = TextureWrapMode.Repeat; changed = true; }
