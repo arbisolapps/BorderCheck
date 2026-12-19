@@ -8,6 +8,7 @@
 
 ## Morning summary (2026-12-19, night run on the laptop)
 - **Pushed to `main`** (newest first):
+  - After the 06:20 reset: `2aa8240` back-seat search, then a ThermalGovernor editor fix.
   - `6e80d3e`, `0abe197`: follow-up fixes and reference pictures.
   - `e216171`: free-aim torch.
   - `9f00b18`: batch 3.
@@ -22,7 +23,12 @@
   - the close-up exit when the car leaves;
   - the torch drag in close-ups, with chalk marks glowing only in the UV beam;
   - the flickering lamp and fire drum light.
-- **Not started:** the interior (cabin) search, lanes A and B in `docs/PLAN_SEARCH_GAMEPLAY.md`. No car has a side-door mesh, so the cabin will be framed through the driver's window.
+- **Back-seat search, built (`2aa8240`).** It is framed from the rear door, since no car has a door mesh that opens.
+  - Four cars have it: the Ukrainer, both Fairheavens and the Riverside. The vans and trucks have no rear seat.
+  - A coat, a blanket and a string bag lie along the bench. A package can hide under one of them, from day 4.
+  - Close-up framing was checked in shots (`Builds/Shots/closeups/*_cabin.png`, not in the repo). The tap flow was never run.
+- **Editor autoplay cannot run unattended.** Play mode stalls while Unity is unfocused, so it stopped at the day 6 decree.
+  - It also found a bug: the ThermalGovernor static initialiser threw in the editor, which broke every use of the governor in play mode. Fixed; the Pixel was not affected.
 - **Waiting on the user:**
   - Pixel checks, listed in "Night run results".
   - Was the "far road" complaint the bare horizon? If not, what was it?
@@ -84,16 +90,19 @@ Everything is pushed to `main` (last commit: the handoff commit after `046dab4`)
     - **Differs from plan decision 8:** no delay was added before the car moves, because the car covers only about 0.2 m during the 0.38 s camera glide. Show this to the user.
   - The pit view stands under the car's rear third.
   - Added: oil stains, worn line paint, a sandbag nest, a pallet stack, a fire drum with a flickering light, two bills on the west fence, and a faulty outbound lamp (`LampFlicker`).
-- **Batch 4 (in progress).**
+- **Batch 4 (done, apart from the Pixel checks).**
   - Plan written: `docs/PLAN_SEARCH_GAMEPLAY.md`. It maps what exists against what is missing.
   - Built: free-aim torch. In a close-up, a drag swings the beam (`InspectionTorch.AimBy`), and chalk marks glow only inside the UV cone (`InspectionTorch.UvLights`).
-  - **Next:** lanes A and B in that plan (interior close-up, then cabin covers: door card, seat, mat).
-    - Door check done: no model has a side-door mesh, so the cabin is framed through the driver's window (plan decision 2).
-    - Prefab diffs that carry the new `StashSpot_Cabin` / `CloseUp_Cabin` are real changes. Commit them; do not revert them as noise.
+  - Built: back-seat search (`2aa8240`). It runs through `VehiclePrefabs.BuildCabin`, `InspectionCameraPreset.Cabin` and the `Hotspot_Cabin` standing spot; the stash id is `Cabin`, from day 4.
+    - **Framing differs from plan decision 2:** the view is from the rear door, not the driver's window, because the driver's head blocks the back seat from there. The three things run along the bench, and the view looks steeply down on them.
+    - **Covers differ from plan decision 2:** a coat, a blanket and a string bag lie on the seat, instead of a door card and a floor mat.
+    - The interior meshes now show on the Low tier, because they are searched; the LOD group still drops them at a distance.
+  - Still open from the plan: the spare wheel as a boot cover, and varied cargo per model.
 - **Pixel checks owed:**
   - `-pitverdict arrest`, plus arrests on two days so both bays fill;
   - the window close-up exit after each verdict;
   - the torch drag in the bonnet and boot close-ups;
+  - the back seat: walk to the rear door, "Search back seat", tap the three things; a day 4+ smuggler with a back-seat package;
   - the rain in GoldenHour and NightStorm;
   - frame time at the road ends with the new spruce (about 70 trees added).
 - **Left for the user:**
@@ -394,6 +403,8 @@ Expand `SaveData` in `SaveManager.cs` and implement `Assets/_Project/Scripts/Wor
   - Never mark moving parts (`BarrierArm`, `SearchlightSweep`, `RotatingBeacon`, `FlagWindWave`) as `Static` or Android static batching freezes them.
   - `desk_lamp_arm_01` was intentionally dropped (broken nested rig scale).
   - Unity `6000.7` may auto-add `com.unity.ai.*` packages to `Packages/manifest.json` — keep them removed before committing.
+- **Never `git checkout` the scene while Unity has it open.** Unity then shows a "modified externally" dialog, which blocks every command until someone presses Reload. To drop scene noise, rebuild it again instead, or close the scene first.
+- **The editor autoplay needs Unity focused.** With the editor in the background, play mode barely ticks, and `CommandFileRunner` skips commands during play. Use the Pixel for autoplay runs. To leave play mode from outside, use Edit > Play Mode > Play.
 - **2-PC Git Discipline (Desktop + Ryzen 5 7320U / 16 GB RAM Laptop):**
   - Always `git pull` before opening Unity; always commit `.meta` files together with assets; keep exact Unity `6000.7.0f1` on both machines.
 

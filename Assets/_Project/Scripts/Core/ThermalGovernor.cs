@@ -83,7 +83,13 @@ namespace BorderCheck.Core
         }
 
         /// <summary>Test switch <c>-uncapped</c>: the governor never steps down, so frame rates show the real cost.</summary>
-        private static readonly bool Uncapped = LaunchArgs.Has("-uncapped");
+        /// <remarks>
+        /// Read on first use, not in a static initialiser: in the editor LaunchArgs reads SessionState, which Unity
+        /// refuses while a MonoBehaviour is being constructed, and the failed type initialiser then broke every use of
+        /// the governor (PanelCovering included) for the whole play session.
+        /// </remarks>
+        private static bool Uncapped => _uncapped ??= LaunchArgs.Has("-uncapped");
+        private static bool? _uncapped;
 
         private void Update()
         {

@@ -15,8 +15,8 @@
 | Torch and UV, switched from the HUD | Built, fixed aim | `InspectionTorch.cs` (spot light on the camera) |
 | Torch aimed by dragging in a close-up | Built 2026-12-19 | `OfficerActions.ReadTap` → `InspectionTorch.AimBy` |
 | Which stash holds a package | Built | `NPCDataGenerator` (`ContrabandEntry.stashId` from the car's `stashIds`) |
-| Interior close-up (through the driver's window, seats, door cards) | Missing | needs a new `InspectionCameraPreset`, per-car anchors from the prefab bounds |
-| Door-panel and under-seat hiding spots | Missing | new stash ids `DoorPanel`, `UnderSeat`; covers as interior parts |
+| Interior close-up (back seat, from the rear door) | Built 2026-12-19 (`2aa8240`) | `VehiclePrefabs.BuildCabin`, `InspectionCameraPreset.Cabin`; Ukrainer, both Fairheavens and the Riverside |
+| Door-panel and under-seat hiding spots | Partly | Built as a coat, a blanket and a string bag on the back seat (stash `Cabin`, from day 4). Door cards are not built |
 | Spare wheel and battery tray as hiding spots | Partly (battery case cover exists) | add the spare wheel as a cover in the boot |
 | Varied cargo for each car, some of it hiding goods | Partly (cargo box on the truck) | cargo sets per model |
 | Contraband never in plain view | Holds (checked 2026-12-19) | only the bonnet and boot ever get packages (`ShiftController.Assign`), and `HideAndCover` puts every one under a cover; the cargo box never carries one |
