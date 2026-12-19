@@ -135,6 +135,9 @@ namespace BorderCheck.EditorTools
             BuildEntryLeverBox(environment.transform, mats, new Vector3(4.15f, 0f, EntryZ + 1.1f));
             EnvironmentDetail.Apply(environment.transform, new[] { mats.Concrete, mats.ConcreteDark, mats.Plaster, mats.PaintedMetal, mats.Rust, mats.Corrugated, mats.Wood });
             var qp = BuildPathsAndCamera(paths.transform);
+            // Ground cover goes last among the environment: it reads the bounds of everything built and keeps clear of every vehicle path.
+            GroundCover.Build(environment.transform, new[] { qp.Slots, qp.Enter, qp.LetIn, qp.Pit, qp.PitExit, qp.Depart, qp.TurnBack, qp.PitTurnBack, qp.Arrest, qp.PitArrest }
+                .Select(leg => leg.Where(t => t != null).Select(t => t.position).ToArray()).ToArray());
 
             var queue = new GameObject("VehicleQueueController").AddComponent<VehicleQueueController>();
             queue.transform.SetParent(managers.transform);
