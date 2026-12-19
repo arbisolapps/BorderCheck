@@ -35,12 +35,17 @@
     - Close-up shots of all four cars: `docs/scene/2026-12-19_back_seat.jpg`.
     - An editor autoplay of days 6 and 7: on day 7 a drugs package was found under the back-seat blanket and seized by a tap (`docs/scene/2026-12-19_back_seat_play.jpg`).
   - The near cover sits partly under the hint and Back bar; its top is still tappable.
-- **Pixel run 2026-12-19 10:51 (fresh install, save wiped with the user's OK; build from this laptop): FAILED on day 1.**
-  - Command: `Tools/Dev/pixel_autoplay.ps1 -Extra "-pitverdict arrest"`. 30 fps throughout, no exceptions.
-  - Car 2 (Fairheaven LT80, VK 6158) was sent to the pit and the forced ARRESTED stamp was slammed, but no `Decision Arrest` line was logged: the car never left the pit, so the shift never ended ("waited 60s for the end-of-shift summary").
-  - Next step: find why `DocumentsView.Slam(Arrest)` at `CarSpot.Pit` did nothing. Suspects: `IsOpen` false or `_slamming` still true after `OpenPapers(..., CarSpot.Pit)`, or `ShiftController.Decide(Pit, Arrest)` rejecting it. Look at `Builds/Device/autoplay/auto_d1_14_pit_verdict.png` (not in the repo; rerun to get it). The earlier `046dab4` Pixel run arrested in the pit fine, so check what changed since.
-  - Not reached: day 2, rain, the fire drum, the close-up exit on later cars.
-  - Each PC signs with its own debug key: the desktop must `adb uninstall com.arbisolapps.bordercheck` before installing its own build.
+- **Pixel run 2026-12-19 10:51 failed on day 1. Fixed on the desktop the same day.**
+  - Cause: arrests start on day 2 (`DailyDecree.arrestsAllowed = day >= 2`), and the game hides the Arrest button before then. The `-pitverdict arrest` test switch skipped that check. `DocumentsView.Slam` still stamped ARRESTED and closed the papers, then `ShiftController.Decide` silently refused the decision. The car never left the pit, so the shift never ended. A player could not hit this. The earlier `046dab4` run passed only because its save was on day 19.
+  - Fix:
+    - `Slam` refuses an arrest the decree forbids, as `SlamPit` already does.
+    - `Decide` logs a warning when it refuses one.
+    - The autoplay falls back to the expected verdict, with a log line, when the forced verdict is not allowed that day.
+  - Checked on the Pixel (desktop build, uninstall first because of the other PC's key; 2 days, `-pitverdict arrest`, `[AutoPlay] done`, 0 exceptions):
+    - Day 1 logs the fallback, then Deny.
+    - Day 2 arrests the Shvan in the pit, and it drives to Bay_1 (steer 33, rear slip 1).
+    - Two arrests at the stop go to Bay_0. Each one replaces the bay's earlier car only once it is out of view, which is by design.
+  - Still showing: "walk to the pit bay blocked after 14s; placed there" (parked issue). The `pit_side` shot is pressed against the van's flank.
 - **Editor autoplay works again, unattended.** It had stalled at the decree because the ThermalGovernor static initialiser threw in the editor (fixed in `fe5116e`). After the fix it played days 6 and 7 in the background at 30-40 fps.
   - It went 8 of 10 right; the two misses were its deliberate wrong calls.
   - "Walk to the pit bay blocked after 14s" still shows; that issue was parked earlier.

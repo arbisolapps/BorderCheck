@@ -347,6 +347,12 @@ namespace BorderCheck.Shift
             // Test switch -pitverdict approve|deny|arrest drives a chosen way out of the pit (exit, turn back, impound).
             var verdict = LaunchArgs.TryGet("-pitverdict", out var forced) && Enum.TryParse(forced, true, out InspectionDecision chosen)
                 ? chosen : t.Expected;
+            // The decree hides the Arrest button before day 2; a player cannot arrest then, so neither may the test.
+            if (verdict == InspectionDecision.Arrest && !shift.Decree.arrestsAllowed)
+            {
+                Log($"pit verdict arrest not allowed on day {shift.Day} (arrests start on day 2); using {t.Expected}");
+                verdict = t.Expected;
+            }
             if (verdict != t.Expected) Log($"pit verdict forced to {verdict} (expected {t.Expected})");
             ui.Documents.Slam(verdict);
             yield return new WaitForSeconds(MotionTokens.StampDrop + MotionTokens.StampHold + 0.4f);

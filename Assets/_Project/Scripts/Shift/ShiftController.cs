@@ -170,7 +170,11 @@ namespace BorderCheck.Shift
         public InspectionResult Decide(CarSpot spot, InspectionDecision decision)
         {
             if (State != ShiftState.Open || decision == InspectionDecision.None) return null;
-            if (decision == InspectionDecision.Arrest && !Decree.arrestsAllowed) return null;
+            if (decision == InspectionDecision.Arrest && !Decree.arrestsAllowed)
+            {
+                Debug.LogWarning($"[BorderCheck] Arrest refused at the {spot}: today's decree does not allow arrests");
+                return null;
+            }
             var t = TravellerAt(spot);
             if (t == null) return null;
 

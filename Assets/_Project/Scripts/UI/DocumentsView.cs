@@ -724,6 +724,8 @@ namespace BorderCheck.UI
         public void Slam(InspectionDecision decision)
         {
             if (_slamming || !IsOpen) return;
+            // Mirrors the hidden Arrest button: a stamp the shift would refuse must not land and close the papers.
+            if (decision == InspectionDecision.Arrest && !_shift.Decree.arrestsAllowed) return;
             var spot = _spot;
             string word = decision switch
             {
